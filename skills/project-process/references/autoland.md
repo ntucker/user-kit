@@ -28,7 +28,8 @@ here stands for its default branch.
     sign-off, the PR waits for the person. Anything else, a review still running included, means
     wait. Threads never write anything that could read as a sign-off.
   - The review below approves.
-- A PR that ends a queue item or an issue says `Closes #N` and repeats the item's source.
+- A PR that ends a GitHub issue says `Closes #N` with that issue's number; one that ends a queue
+  item names the item and repeats its source. A queue item's number is never a `Closes` number.
 - Nothing waits on the person: no unanswered question or hold from anyone on the PR or in the
   thread, no "merge #N first", no dependency in a form `PROJECTS.md` says must not merge.
 
