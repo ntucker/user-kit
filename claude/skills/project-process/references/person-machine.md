@@ -6,7 +6,7 @@ there).
 
 Android checks run a development build on GLADOS's one emulator: ask the other threads in your
 project before using it. `expo prebuild --clean` drops `cmake.dir` from `android/local.properties`; put
-`cmake.dir=C:\Program Files\CMake` back, or Gradle fails on Windows' path-length limit.
+`cmake.dir=C:/Program Files/CMake` back (forward slashes: the file drops single backslashes), or Gradle fails on Windows' path-length limit.
 
 A release build (`gradlew assembleRelease` or `bundleRelease`) runs out of memory on GLADOS with the
 defaults. Cap Metro's workers in `android/app/build.gradle` (`extraPackagerArgs = ["--max-workers",

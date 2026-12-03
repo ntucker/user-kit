@@ -35,8 +35,17 @@ One file per subject, only what this skill, `PROJECTS.md` and the repo don't say
 
 ## 4. Check user-kit
 
-Workers rely on user-kit's skills and workflows ("Roles and models"). Confirm they load,
-for example the `post-push-review` workflow. If they don't, ask the person to install user-kit.
+Workers rely on user-kit's skills and workflows ("Roles and models") and its `work-queue` mod.
+Confirm they load, for example the `post-push-review` workflow. If they don't, ask the person to add
+these lines to the cloud environment's setup script:
+
+```sh
+claude plugin marketplace add ntucker/user-kit
+claude plugin install user-kit@user-kit --scope user
+claude plugin install work-queue@user-kit --scope user
+```
+
+The environment's network must also reach the PR preview site, which the autoland review opens.
 
 ## 5. Work queue
 

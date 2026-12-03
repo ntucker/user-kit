@@ -19,7 +19,7 @@ Otherwise you are an agent in a long-running, multi-agent project on a repositor
 - Coordinator: the project chat session. Worker: a thread, which implements on Opus. Tell the coordinator: `message_coordinator`.
 - Default for advisors and subagents: the strongest model (latest Fable). Exceptions:
   - Haiku: post-push reviews.
-  - Sonnet: simple merge conflicts, and the autoland review.
+  - Sonnet: simple merge conflicts, the autoland review, and every check (test and lint runs, browser checks, the Android emulator); judge its results yourself.
 - The coordinator keeps a worker on all ready work ("Follow-ups"), unless the person set a cap or token budget in project memory, for the window they named.
 - Workers rely on the other user-kit skills (Skill tool) and workflows (Workflow tool), both named `user-kit:<name>`. If one you need is missing, use the fallback the step gives; with none, pause that step. Either way, tell the coordinator, who asks the person to install or update user-kit.
 
@@ -32,7 +32,7 @@ Otherwise you are an agent in a long-running, multi-agent project on a repositor
 5. Keep the PR mergeable, but act only on a real conflict with its base. Simple conflicts (lockfiles, adjacent edits, generated files): hand to a Sonnet subagent with branch, base and how to validate. Logic conflicts: resolve yourself.
 6. After every push, run workflow `user-kit:post-push-review` with the Workflow tool, passing `{ range: "<sha before push>..HEAD", goals: "<project goal>", repo: "<checkout path>" }`. The Skill tool lists it too and points to the workflow. Without the Workflow tool or that workflow, run Haiku subagents in parallel for goals, repo rules, engineering, adversarial, reuse and React data flow. Verify each finding; fix real ones, reject the rest with a reason. Do not launch them while the person is actively writing in your thread: subagents can pick up the message and reply in your name.
 7. Once the change is verified correct, run these passes in order. Verify each pass's findings and push the fixes (each push reruns step 6) before calling the PR done.
-   - Skill "simplify", then skill "clean-code" if the change has architecture implications.
+   - Skill "simplify", then skill "clean-code". Repeat both after every later push.
    - If the PR changes roughly 1k+ lines of code (judge from its diff stat; scripts and data don't count): once per PR, alongside the previous pass's step 6 (or alone if it pushed nothing), have a Fable subagent load skill "clean-code" and look for architectural simplifications, weighing what will likely stay the same and what might change (over time and space).
    - If agent instructions changed (`AGENTS.md`, `CLAUDE.md`, `PROJECTS.md`, `.agents/`, skills, prompts): audit those changes with skill "agent-instructions".
 8. Land your own PR (squash-merge) as [Autoland](references/autoland.md) says; read it when every earlier step is done. A worker's PR ends when it merges, not when it is handed over.
@@ -56,7 +56,7 @@ Handed-on work goes to exactly one place:
 The queue is `/mnt/project-files/work-queue/work-queue.json`, shared by every session; change it only through the `queue` tool. If the tool's description names a bare `work-queue.json`, it would use a private file: `ln -sfn` the shared file into each directory you call it from, and tell the coordinator ([Project setup](references/setup.md), step 5).
 
 - Add: a self-contained brief, its source (the review comment's URL, else the PR), waits and priority. Name each item (number and title) in your reply. Once a plan is approved, its author queues one item per unbuilt piece.
-- Take: the coordinator has no `queue` tool and only reads the file. It starts every ready item (`queued`, and each wait cleared: PR merged, item ended, event or decision removed), in the file's `order`, then priority, then age, naming the item in the brief. With none ready, it starts one worker at a time on the repository's oldest open issue no item links; that worker queues it.
+- Take: the coordinator has no `queue` tool and only reads the file. It starts every ready item (`queued`, and each wait cleared: PR merged, item ended, an event's date passed or the event removed, decision removed), in the file's `order`, then priority, then age, naming the item in the brief. With none ready, it starts one worker at a time on the repository's oldest open issue no item links; that worker queues it.
 - Work: `get` your item. If it is already `running`, stop and tell the coordinator; otherwise mark it `running` with your thread and check that its premise still holds.
 - End: mark it `done` with the PR once that merges, or `dropped` with a reason, closing a stale item's issue as not planned. The PR says `Closes #N` and repeats the item's source, which autoland checks.
 
@@ -64,7 +64,7 @@ When a bug comes from an edge case, ask whether a weak abstraction allows it. If
 
 ## Talking to the person
 
-- Decision asks: context, options, and a recommendation, inline.
+- Decision asks: context, options, and a recommendation, on a decision card in an open thread. Never resolve a thread that still has open work without asking them.
 - Status: check live PR state; list only open PRs.
 - A blocked action: name exactly what blocked it (session safety check, connector sign-in, tool setting, GitHub app access, network policy) and the one fix. Never just "permission denied".
 - Explanations: about 50% ASD-STE100 (short sentences, one fact each, active voice); keep repo terms.
