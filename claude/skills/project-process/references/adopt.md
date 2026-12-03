@@ -21,7 +21,11 @@ names what that process leaves to the repository.
 
 - Repository: `<owner>/<repo>`, default branch `main`.
 - Required checks: <the check name of every job in the CI and deploy workflows>, `Cursor Bugbot`.
-- Sign-off review: <who posts it, and what its approval of a head commit looks like>.
+- Sign-off review: Staff, posting on the person's account. Its verdict is the most recently edited
+  comment that starts with `**Staff Reviewer:**`, not counting those that go on `superseded by` or
+  `adversarial`. It approves when it reads `LGTM <head>` or `LGTM+FOLLOW_UP <head>` (`at <head>`
+  also counts; `<head>` is 7 or more characters of the head SHA). `reviewing` means wait, and so
+  does an `adversarial` comment that reads `CHANGE_THIS_PR`.
 - PR preview: `<site URL>/pr-preview/pr-<N>/`.
 - Waits for the person: <scripts the deploy workflow runs, and any other path that decides what lands>.
 
@@ -74,4 +78,4 @@ Add what is missing in the same pull request:
   4. For Android checks, link your computer to the project.
   ````
 
-Ask the person how a sign-off review is recognized on this repository: who posts it, and what it says when it approves a head commit (for example, a reviewer bot whose comment reads `LGTM <head sha>`). Write their answer on the "Sign-off review" line. Until they name one, the line says `none yet`, and every PR waits for their merge. Setting up that reviewer and Cursor Bugbot on the repository are steps only they can do: list both. After they merge the pull request, tell them to send the line from step 3 in their project chat.
+The sign-off defaults to the person's Staff reviewer, as the template describes it. Tell them so and ask whether they want a different one; if they do, the line says who posts it and what its approval of a head commit looks like. Putting the reviewer and Cursor Bugbot on the repository are steps only they can do: list both, with the [Staff Reviewer bot template](https://x.ai/bot/qxiHkZRVsbD_Xo7-Faxxi) for setting Staff up where they don't have it yet. Until a sign-off reviews the repository, every PR waits for their merge. After they merge the pull request, tell them to send the line from step 3 in their project chat.
