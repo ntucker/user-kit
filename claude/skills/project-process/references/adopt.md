@@ -1,23 +1,29 @@
 # Adopting the process
 
-A repository adopts the process with one pull request, which the person merges by hand: no agent lands a change to these files. Fill each `<placeholder>` from the repository itself.
+One pull request, which the person merges by hand, adds the three files below. Fill each `<placeholder>` from the repository.
+
+The process also relies on `GOALS.md` (what the app is for, who uses it, which changes need an Android check) and on a deploy workflow whose `github-actions[bot]` comment on a PR names the commit its preview shows. Add either if missing.
+
+In your reply:
+
+- Say the sign-off defaults to their Staff reviewer and ask whether they want a different one. For a different one, the "Sign-off review" line says who posts it and what its approval of a head commit looks like.
+- List the steps only they can do: put Staff ([bot template](https://x.ai/bot/qxiHkZRVsbD_Xo7-Faxxi)) and Cursor Bugbot on the repository, since without both every PR waits for their merge; then, once this pull request is merged, send the setup line from the README in their project chat.
 
 ## `PROJECTS.md`
 
-It holds only what is the repository's own. Leave out a section that has nothing to say.
+Only what is the repository's own. Delete a section with nothing to say.
 
 ````markdown
 # <App> projects
 
 Read this only when your instructions tell you to: you are an agent in a long-running, multi-agent
-project that works on this repo. Plain agent sessions in this repo follow `AGENTS.md` alone.
+project on this repo. Plain agent sessions follow `AGENTS.md` alone.
 
-Load skill "project-process" from user-kit (`user-kit:project-process`) and follow it. A session
-that can't load skills (the project chat) reads it from
-`https://raw.githubusercontent.com/ntucker/user-kit/main/skills/project-process/SKILL.md`, with its
+Follow skill "project-process" from user-kit (`user-kit:project-process`), with the values below.
+The project chat, which can't load skills, reads it from
+`https://raw.githubusercontent.com/ntucker/user-kit/main/skills/project-process/SKILL.md` and the
 `references/` beside it. A worker without the skill stops and tells the coordinator, who asks the
-person to [install user-kit](https://github.com/ntucker/user-kit#install-in-claude-code). This file
-names what that process leaves to the repository.
+person to [install user-kit](https://github.com/ntucker/user-kit#install-in-claude-code).
 
 - Repository: `<owner>/<repo>`, default branch `main`.
 - Required checks: <the check name of every job in the CI and deploy workflows>, `Cursor Bugbot`.
@@ -36,46 +42,39 @@ names what that process leaves to the repository.
 
 ## Rules of this repository
 
-<Process rules only this repository needs. Delete the section when there are none.>
+<Process rules only this repository needs.>
 ````
 
-## What the process expects of the repository
+## `docs/plans/README.md`
 
-Add what is missing in the same pull request:
+```markdown
+# Approved plans
 
-- `docs/plans/README.md`:
+A plan in this folder is approved: the person approves a plan by merging it here. Each piece of
+work a plan breaks down into has a heading such as `### Piece K: <title>`. Piece ids are letters,
+digits and dashes.
 
-  ```markdown
-  # Approved plans
+A PR that builds a piece says so in a `Plan piece: <plan>/<piece>` line (`<plan>` is a file name
+here without `.md`), and explains any difference from the plan in a `Plan deviations:` line. The
+piece is its approval to autoland.
+```
 
-  A plan in this folder is approved: the person approves a plan by merging it here. Each piece of
-  work a plan breaks down into has a heading such as `### Piece K: <title>`. Piece ids are letters,
-  digits and dashes.
+## README
 
-  A PR that builds a piece says so in a `Plan piece: <plan>/<piece>` line (`<plan>` is a file name
-  here without `.md`), and explains any difference from the plan in a `Plan deviations:` line. The
-  piece is its approval to autoland.
-  ```
+It says how to build and serve the app locally as the deploy does, where the latest Android build of `main` is, and:
 
-- `GOALS.md`: what the app is for, who uses it, and which changes need an Android check.
-- A README section that says how to build and serve the app locally as the deploy does, and where the latest Android build of `main` is.
-- A deploy workflow whose `github-actions[bot]` comment on a pull request names the commit its preview shows.
-- A README section "Contributing with Claude":
+````markdown
+## Contributing with Claude
 
-  ````markdown
-  ## Contributing with Claude
+To work on this repo through a Claude project on claude.ai:
 
-  To work on this repo through a Claude project on claude.ai:
+1. Create a project and attach `<owner>/<repo>` (or your fork) and <its upstream repositories>.
+2. Install [user-kit](https://github.com/ntucker/user-kit#install-in-claude-code).
+3. Send this in the project chat, then paste the text the coordinator replies with into the project's instructions:
 
-  1. Create a project and attach `<owner>/<repo>` (or your fork) and <its upstream repositories>.
-  2. Install [user-kit](https://github.com/ntucker/user-kit#install-in-claude-code).
-  3. Send this in the project chat, then paste the text the coordinator replies with into the project's instructions:
+   ```text
+   Set up this project: follow the project setup in skill "project-process" from user-kit for <owner>/<repo>.
+   ```
 
-     ```text
-     Set up this project: load skill "project-process" from user-kit and follow its project setup for <owner>/<repo>.
-     ```
-
-  4. For Android checks, link your computer to the project.
-  ````
-
-The sign-off defaults to the person's Staff reviewer, as the template describes it. Tell them so and ask whether they want a different one; if they do, the line says who posts it and what its approval of a head commit looks like. Putting the reviewer and Cursor Bugbot on the repository are steps only they can do: list both, with the [Staff Reviewer bot template](https://x.ai/bot/qxiHkZRVsbD_Xo7-Faxxi) for setting Staff up where they don't have it yet. Until a sign-off reviews the repository, every PR waits for their merge. After they merge the pull request, tell them to send the line from step 3 in their project chat.
+4. For Android checks, link your computer to the project.
+````

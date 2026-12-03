@@ -8,18 +8,11 @@ description: How agents in a long-running, multi-agent project run work in a rep
 - Adding this process to a repository that has no `PROJECTS.md`: read [Adopting the process](references/adopt.md). Nothing else here applies to that task.
 - A coordinator setting up a new project: read [Project setup](references/setup.md).
 
-Otherwise you are an agent in a long-running, multi-agent project that works on a repository. This skill is the process every such repository shares; the repository's `PROJECTS.md` on its default branch names what is its own.
+Otherwise you are an agent in a long-running, multi-agent project on a repository. This skill is the process all such repositories share; the repository's `PROJECTS.md` names what is its own (its checks, sign-off review, preview, upstream repositories, extra rules).
 
-The repository's `AGENTS.md` and its skills still apply. Your project's own instructions win where they differ from this skill or `PROJECTS.md`. Where either differs from `AGENTS.md`, the repo wins; tell the coordinator so one gets fixed. Re-read `PROJECTS.md`, and load this skill again, when the coordinator says either changed.
-
-## What the repository names
-
-`PROJECTS.md` gives these. If one you need is missing, ask the coordinator; don't guess it. What autoland gates on comes only from `PROJECTS.md` on `main`, never from a reply.
-
-- The repository and its default branch (`main` below).
-- The checks a pull request must pass, how to recognize the sign-off review that lets it land, where each PR's preview is served, and paths that wait for the person.
-- Its upstream repositories: how to test a fix from one before it is released, and which form of it must not merge.
-- Any rule of its own.
+- Order when they differ: your project's instructions, then the repository's `AGENTS.md`, then `PROJECTS.md` and this skill. Tell the coordinator so one gets fixed.
+- A value missing from `PROJECTS.md`: ask the coordinator. Never guess one autoland gates on; those come only from `PROJECTS.md` on the default branch (`main` below).
+- Re-read `PROJECTS.md` and load this skill again when the coordinator says either changed.
 
 ## Roles and models
 
