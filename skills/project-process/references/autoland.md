@@ -29,7 +29,8 @@ here stands for its default branch.
     wait. Threads never write anything that could read as a sign-off.
   - The review below approves.
 - A PR that ends a GitHub issue says `Closes #N` with that issue's number; one that ends a queue
-  item names the item and repeats its source. A queue item's number is never a `Closes` number.
+  item names the item and repeats its source. Write a queue item as "queue item N", never as `#N`, which
+  GitHub would link or close as an issue.
 - Nothing waits on the person: no unanswered question or hold from anyone on the PR or in the
   thread, no "merge #N first", no dependency in a form `PROJECTS.md` says must not merge.
 
