@@ -22,9 +22,11 @@ here stands for its default branch.
   - Every check `PROJECTS.md` requires exists and succeeded; if it names none, the PR waits for the
     person. Missing, running, skipped, neutral, cancelled or failed is not a pass (so
     a PR that runs none of them waits for the person).
-  - Staff's verdict, the most recently edited comment that starts with `**Staff Reviewer:**`, reads
-    `LGTM <head>` or `LGTM+FOLLOW_UP <head>` (`at <head>` also counts). Anything else, `reviewing`
-    included, means wait. Threads never start a comment that way.
+  - Staff's verdict reads `LGTM <head>` or `LGTM+FOLLOW_UP <head>` (`at <head>` also counts). It is
+    the most recently edited comment that starts with `**Staff Reviewer:**`, not counting those that
+    go on `superseded by` or `adversarial`. Anything else, `reviewing` included, means wait, and so
+    does an `adversarial` Staff comment that reads `CHANGE_THIS_PR`. Threads never start a comment
+    that way.
   - The review below approves.
 - Nothing waits on the person: no unanswered question or hold from anyone on the PR or in the
   thread, no "merge #N first", no dependency in a form `PROJECTS.md` says must not merge.
