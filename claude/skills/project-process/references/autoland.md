@@ -21,8 +21,9 @@ here stands for its default branch.
   - Steps 3-7 are done (so the PR is ready for review and mergeable), and its base is `main`.
   - Every check `PROJECTS.md` requires exists and succeeded; if it names none, the PR waits for the
     person. Missing, running, skipped, neutral, cancelled or failed is not a pass (so
-    a PR that runs none of them waits for the person). One exception: a neutral `Cursor Bugbot`
-    passes once every Bugbot thread is answered and resolved.
+    a PR that runs none of them waits for the person). One exception: a `Cursor Bugbot` that is
+    neutral because it reported findings on the head passes once each of those threads is answered
+    and resolved; a run that was cancelled or reviewed nothing is not a pass.
   - The sign-off review approves the head, recognized the way `PROJECTS.md` says; if it names no
     sign-off, the PR waits for the person. Anything else, a review still running included, means
     wait. Threads never write anything that could read as a sign-off.

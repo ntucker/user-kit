@@ -51,15 +51,17 @@ The environment's network must also reach the PR preview site, which the autolan
 
 The `queue` tool reads `work-queue.json` from the current directory unless its `file` option is set,
 and options come only from user settings. Ask the person to add this to the cloud environment's
-setup script (the key is the plugin id, `work-queue@synced` when synced from their account):
+setup script (the key is the plugin id: `work-queue@user-kit` from the install above,
+`work-queue@synced` when synced from their account):
 
 ```sh
 mkdir -p ~/.claude && python3 - <<'PY'
 import json, os
 p = os.path.expanduser('~/.claude/settings.json')
 s = json.load(open(p)) if os.path.exists(p) else {}
-q = s.setdefault('pluginConfigs', {}).setdefault('work-queue@synced', {})
-q.setdefault('options', {})['file'] = '/mnt/project-files/work-queue/work-queue.json'
+for plugin in ('work-queue@user-kit', 'work-queue@synced'):
+    q = s.setdefault('pluginConfigs', {}).setdefault(plugin, {})
+    q.setdefault('options', {})['file'] = '/mnt/project-files/work-queue/work-queue.json'
 json.dump(s, open(p, 'w'), indent=2)
 PY
 ```
