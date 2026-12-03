@@ -21,6 +21,7 @@ names what that process leaves to the repository.
 
 - Repository: `<owner>/<repo>`, default branch `main`.
 - Required checks: <the check name of every job in the CI and deploy workflows>, `Cursor Bugbot`.
+- Sign-off review: <who posts it, and what its approval of a head commit looks like>.
 - PR preview: `<site URL>/pr-preview/pr-<N>/`.
 - Waits for the person: <scripts the deploy workflow runs, and any other path that decides what lands>.
 
@@ -73,4 +74,4 @@ Add what is missing in the same pull request:
   4. For Android checks, link your computer to the project.
   ````
 
-Autoland also needs two reviewers only the person can set up: Cursor Bugbot on the repository, and their Staff reviewer. List both among their steps. After they merge the pull request, tell them to send the line from step 3 in their project chat.
+Ask the person how a sign-off review is recognized on this repository: who posts it, and what it says when it approves a head commit (for example, a reviewer bot whose comment reads `LGTM <head sha>`). Write their answer on the "Sign-off review" line. Until they name one, the line says `none yet`, and every PR waits for their merge. Setting up that reviewer and Cursor Bugbot on the repository are steps only they can do: list both. After they merge the pull request, tell them to send the line from step 3 in their project chat.

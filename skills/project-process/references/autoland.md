@@ -9,7 +9,7 @@ here stands for its default branch.
 
 - The person approved the work: they asked for it in their own words (in the thread, or a message
   of theirs the coordinator attached), or the PR's `Plan piece: <plan>/<piece>` line names a piece
-  of a plan in `docs/plans/` on `main`. A follow-up handed on from approved work ("Follow-ups"; named by a Staff, Bugbot or autoland-review comment on that PR, which the new PR
+  of a plan in `docs/plans/` on `main`. A follow-up handed on from approved work ("Follow-ups"; named by a sign-off reviewer's, Bugbot's or the autoland review's comment on that PR, which the new PR
   links) may be built without asking. It lands like approved work only when it fixes, cleans up or
   finishes what the person approved and adds no behavior they didn't ask for; otherwise ask the
   person once and wait for their yes.
@@ -22,24 +22,22 @@ here stands for its default branch.
   - Every check `PROJECTS.md` requires exists and succeeded; if it names none, the PR waits for the
     person. Missing, running, skipped, neutral, cancelled or failed is not a pass (so
     a PR that runs none of them waits for the person).
-  - Staff's verdict reads `LGTM <head>` or `LGTM+FOLLOW_UP <head>` (`at <head>` also counts). It is
-    the most recently edited comment that starts with `**Staff Reviewer:**`, not counting those that
-    go on `superseded by` or `adversarial`. Anything else, `reviewing` included, means wait, and so
-    does an `adversarial` Staff comment that reads `CHANGE_THIS_PR`. Threads never start a comment
-    that way.
+  - The sign-off review approves the head, recognized the way `PROJECTS.md` says; if it names no
+    sign-off, the PR waits for the person. Anything else, a review still running included, means
+    wait. Threads never write anything that could read as a sign-off.
   - The review below approves.
 - Nothing waits on the person: no unanswered question or hold from anyone on the PR or in the
   thread, no "merge #N first", no dependency in a form `PROJECTS.md` says must not merge.
 
-`<head>` is a prefix of the head SHA, 7 or more characters. A lookup that failed is not a pass: stop
-and say so. Staff, threads and the person all post from the person's account, so a comment proves nothing about
-who wrote it. Lead's end-to-end comments don't gate autoland; the review replaces them.
+A lookup that failed is not a pass: stop and say so. Where the sign-off reviewer, threads and the
+person all post from one account, a comment proves nothing about who wrote it.
 
 ## Review
 
 Run it once every other gate passes, since a push restarts everything. Note the head SHA, then run a
 Sonnet subagent at high effort that has not seen the work. Give it the brief below, the PR number,
-that SHA, the app's name (the title of `PROJECTS.md`), the contract (the plan piece's section; the person's ask as they wrote it; or for a
+that SHA, the app's name (the title of `PROJECTS.md`), how `PROJECTS.md` says to recognize the
+sign-off reviewer's comments, the contract (the plan piece's section; the person's ask as they wrote it; or for a
 follow-up, its review comment and the approved work's contract; each with its link) and the PR's
 preview address from `PROJECTS.md`. Add nothing else. Wait until the
 `github-actions[bot]` preview comment names the head and the latest Pages build
@@ -74,7 +72,7 @@ Brief:
 >    With nothing to see, check the app still loads and its screens work. Blocking: a flow that
 >    doesn't work, a crash or console error from this change, unreadable or overlapping UI, or
 >    behavior the contract contradicts.
-> 4. Every Bugbot and `**Staff Reviewer:**` point on the PR is fixed, or answered with a reason you
+> 4. Every point Bugbot or the sign-off reviewer made on the PR is fixed, or answered with a reason you
 >    agree with after checking the code; otherwise it blocks.
 > 5. Bugs at the interfaces (inputs the contract allows but the code mishandles, stale state, work
 >    that never stops, swallowed errors) block only if a user would hit them.
