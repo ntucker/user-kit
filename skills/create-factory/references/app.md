@@ -34,7 +34,7 @@ Beyond what every factory's `AGENTS.md` has, it carries the choices above that l
 
 ## What its process files add
 
-- `PROJECTS.md`, "This repository": the PR preview is `<site URL>/pr-preview/pr-<N>/`, and the deploy workflow's `github-actions[bot]` comment on a PR names the commit the preview shows.
+- `PROJECTS.md`, "This repository": the PR preview is `<site URL>/pr-preview/pr-<N>/`.
 - `.agents/projects/person-machine.md` gains:
 
 ```markdown

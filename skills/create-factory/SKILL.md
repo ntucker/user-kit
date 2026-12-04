@@ -15,11 +15,11 @@ A factory is a repository where agents in a Claude project take work from idea t
 
 ## Before starting
 
-For an app, read [App scaffold](references/app.md) first: it adds questions. Ask once, with the answer you would assume for each: the name and one-line purpose, the repository and its visibility, and the kind of project. Create the repository only once they have named it and its visibility.
+If the request is for an app, read [App scaffold](references/app.md) first: it adds questions. Ask once, with the answer you would assume for each: the name and one-line purpose, the repository and its visibility, and the kind of project. Create the repository only once they have named it and its visibility, with an empty first commit on `main` so the setup can be a pull request.
 
 Every factory has two files, which the process and every later task read. Add whichever is missing:
 
-- `GOALS.md`: the purpose the person gave, who it is for, and which changes need a check on a device. The product is theirs, so features, principles and taglines come from them.
+- `GOALS.md`: the purpose the person gave, who it is for, and which changes need a check on a device, if any. The product is theirs, so features, principles and taglines come from them.
 - `AGENTS.md`: opens by pointing to `GOALS.md`, then carries the choices later work must keep and how to run the checks.
 
 ## The kind of project
@@ -38,7 +38,7 @@ python3 <skill-dir>/scripts/sync_process.py <checkout>
 It needs `git` and network access to `github.com/ntucker/user-kit`. It adds `PROJECTS.md`, `.agents/projects/` and `docs/plans/README.md`, and records the template version in `.agents/projects/template-version`. Don't copy or compare the templates by hand. Then:
 
 1. In `PROJECTS.md`, fill in the title, the "This repository" list and the upstream list. Where the repository has none of something (a PR preview, an upstream repository), write "none": the steps that use a value say what happens without it. Leave the other angle-bracket words (`<head>`, `<N>`) and every `{word}` in the other files; the agent doing the work later fills those.
-2. A PR preview needs a deploy workflow whose `github-actions[bot]` comment on a PR names the commit the preview shows. Add it if missing.
+2. A PR preview is served from GitHub Pages by a deploy workflow whose `github-actions[bot]` comment on the PR names the commit the preview shows; autoland waits on both. Add the workflow if the repository has a site and lacks it.
 3. Add the README section below.
 
 If the script says it `kept` a file, the repository already had process files of its own, and it recorded no version. Ask the person whether to bring those files level with the template; if yes, rewrite each kept file as the template with the repository's values and rules, then run the script again with `--record`.
