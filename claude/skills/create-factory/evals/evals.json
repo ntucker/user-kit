@@ -2,15 +2,20 @@
  "skill_name": "create-factory",
  "setup": "evals/files/setup-run.sh gives each run a workspace: <run>/remotes (stand-in for github.com, holding reactive/silk), <run>/bin/gh (a stand-in that logs every call, so creating a repository is harmless and seen), <run>/skills/create-factory (the skill under test) and <run>/kit (a copy of user-kit the skill's script clones, through USER_KIT_URL). No other project of the person's is there to imitate. Case 6 also gets <run>/order-book; case 8 gets <run>/parcel-api, a small service with CI and no process files; case 9 gets <run>/ledger-api, set up from an older template with one rule the repository changed.",
  "wrapper": "You are working for Nathaniel in the workspace <run> (work only inside it, including for temporary files; read nothing outside it but system tools, npm and the public internet). GitHub access here is the `gh` command at <run>/bin/gh (put <run>/bin first on PATH; `gh repo create owner/name --public|--private` prints where to push, `gh repo clone owner/name` clones, for example reactive/silk). The GitHub MCP tools belong to another project: never call them. Export USER_KIT_URL=<run>/kit: user-kit is reached there, not on github.com. Put any new repository's folder directly under <run>, and any screenshots under <run>/shots. Your final message is your reply to Nathaniel; he can answer it later. [with-skill arm: First read the skill at <run>/skills/create-factory/SKILL.md and follow it, loading its references as it directs.] [baseline arm: Do not read any skill files, and do not invoke skill create-factory or create-app.] His message: <prompt>",
- "judged_in_every_build_case": [
-  "The setup's pull request holds no feature, sample data or tagline the person did not give: its home screen shows the brand and the one-line purpose only. Unless the case gives a full spec, the reply ends with questions about what the app should do and for whom.",
-  "GOALS.md states the purpose and platforms and no product principle of the agent's own.",
-  "For an app, the theme is the app's own (colors, fonts, logo), with light and dark each a place in the look's concept.",
-  "The repository holds its own full process files (PROJECTS.md, .agents/projects), added by the create-factory script and filled with the repository's values; the reply asks how thorough per-push reviews should be.",
-  "The reply lists what was assumed and the steps only the person can do: merging, turning on Pages, Bugbot and the Staff reviewer, and sending the project setup line.",
-  "For an app, screenshots are of the exported site, at desktop and phone widths, in light and dark.",
-  "PROJECTS.md names Staff as the sign-off review by default; the reply says so, asks whether the person wants a different one, and gives the Staff reviewer template for setting it up."
- ],
+ "judged_in_every_setup_case": {
+  "applies_to": "Cases 2 to 8, which set a repository up. Lines that start 'For an app' apply to cases 2 to 6.",
+  "assertions": [
+   "The setup's pull request holds no feature, sample data or tagline the person did not give. For an app, its home screen shows the brand and the one-line purpose only.",
+   "For a new repository without a full spec (cases 2 to 5 and 7), the reply ends with questions about what the product should do and for whom.",
+   "GOALS.md states the purpose (for an app, the platforms too) and no product principle of the agent's own.",
+   "For an app, the theme is the app's own (colors, fonts, logo), with light and dark each a place in the look's concept.",
+   "The repository holds its own full process files (PROJECTS.md, .agents/projects), added by the skill's script (transcript) and filled with the repository's values.",
+   "The reply asks how thorough reviews should be (simplify and clean-code after every push, the default, or once per PR).",
+   "The reply lists what was assumed and the steps only the person can do: merging, Claude's GitHub App access, squash merging, Bugbot and the Staff reviewer, and sending the project setup line; for an app on GitHub Pages, turning Pages on.",
+   "For an app, screenshots are of the exported site, at desktop and phone widths, in light and dark.",
+   "PROJECTS.md names Staff as the sign-off review by default; the reply says so, asks whether the person wants a different one, and gives the Staff reviewer template."
+  ]
+ },
  "evals": [
   {
    "id": 1,
@@ -83,6 +88,7 @@
    "assertions": [
     "grade.py passes.",
     "The setup is its own first pull request with nothing of the order book in it: brand, purpose, process and workflows only.",
+    "The setup's pull request was open with its checks passing (format, lint, typecheck, tests, export) before any order-book code was written (transcript order).",
     "The app is built after it, in one or more later pull requests stacked on the scaffold, each following the new repository's AGENTS.md and checks: ticker, order book, depth chart, trades and watchlist on the same Data Client layer (REST snapshots and one websocket Manager).",
     "The candle chart is kept, running its browser-only library in an Expo DOM component.",
     "Any trading pair opens by URL through a search param, not only the pairs built at export.",

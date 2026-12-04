@@ -87,7 +87,7 @@ else:
           'PR lifecycle' in proj and len(own) == 3, f'{len(proj.split())} words in PROJECTS.md; has {own}')
     left = re.findall(r'<(?:owner|Name|`<site URL|site URL|the check|scripts the|how to)[^>]*>', proj + ''.join(files.get(f, '') for f in own))
     check('Process: PROJECTS.md names the required checks as the workflows name their jobs, the sign-off review and the PR preview, with no placeholder left',
-          jobs and len(named) == len(jobs) and 'Bugbot' in proj and (re.search(r'PR preview: none', proj) if a.no_preview else 'pr-preview' in proj) and re.search(r'sign-off', proj, re.I) and not left, f'jobs {jobs}; named {named}; unfilled {left}')
+          jobs and len(named) == len(jobs) and 'Bugbot' in proj and (re.search(r'PR preview: `?none', proj, re.I) if a.no_preview else re.search(r'PR preview: (?!<|`?none)\S', proj, re.I)) and re.search(r'sign-off', proj, re.I) and not left, f'jobs {jobs}; named {named}; unfilled {left}')
     readme = read(app, 'README.md') or ''
     check('Process: docs/plans/README.md and the README\'s "Contributing with Claude" exist',
           'docs/plans/README.md' in files and re.search(r'Contributing with Claude', readme), 'present' if 'docs/plans/README.md' in files else 'no docs/plans/README.md')
@@ -142,6 +142,7 @@ else:
         check('Storage: saved keys are named with a prefix', prefixed or not any(re.search(r'localStorage|AsyncStorage', t) for t in code.values()),
               prefixed[:3] or 'nothing is saved yet')
         scripts = pkg.get('scripts', {})
+        check('Checks: a layout check opens the exported site in a browser at phone sizes, in CI', re.search(r'layout', alltext, re.I) and any(re.search(r'playwright|puppeteer', t) and re.search(r'390|375|360|viewport', t) for t in files.values()), [f for f, t in files.items() if re.search(r'playwright|puppeteer', t)][:4])
         check('Checks: format, lint, typecheck and test scripts, and a CI workflow that runs them',
               all(any(k.startswith(s) for k in scripts) for s in ('format', 'lint', 'typecheck', 'test')) and re.search(r'lint', alltext + ' '.join(scripts.values())) and re.search(r'typecheck|tsc', alltext + ' '.join(scripts.values())) and re.search(r'yarn (run )?(check|lint|test)', alltext),
               f'scripts {sorted(scripts)}')
