@@ -15,6 +15,8 @@ Cursor hooks and `/cut-cloud` stay in the separate `cursor-skills-sync` engine.
 | Claude Code (terminal, desktop app, or the extension in Cursor or VS Code) | [Add the marketplace and install the plugin](#install-in-claude-code) |
 | Claude Code cloud sessions | [Run the same commands in the environment setup script](#claude-code-cloud-sessions) |
 
+To start a new project with it, see [Set up a factory](#set-up-a-factory).
+
 ## Install in Cursor
 
 > [!WARNING]
@@ -106,6 +108,20 @@ claude plugin install user-kit@user-kit --scope user
 ```
 
 Use this instead of the GitHub marketplace on the authoring machine, not alongside it, since both are named `user-kit`. For a one-off session, `claude --plugin-dir ~/.cursor/plugins/local/user-kit/claude` also works. Either way, run the build script below after editing, since Claude Code reads the copies in `claude/`.
+
+## Set up a factory
+
+A factory is a repository where agents in a Claude project take work from idea to merged pull request. The `create-factory` skill sets one up: the project process (`PROJECTS.md`, autoland, review passes) and, for an app, the app scaffold.
+
+With [user-kit installed](#install-in-claude-code), for each new project you:
+
+1. Create a project on claude.ai. Attach the repository if it exists, and the upstream repositories it builds on that you own, such as `reactive/silk` for an app.
+2. Send what to build in the project chat, such as `/user-kit:create-factory a new app for tracking stock trades`, and answer its questions (name, purpose, repository, visibility).
+3. Add a Staff reviewer for the repository from [the bot template](https://x.ai/bot/qxiHkZRVsbD_Xo7-Faxxi), merge the setup pull request, and follow the last steps Claude gives you.
+
+Claude does the rest: the repository, its goals, scaffold and process files, the setup pull request, project memory and the weekly process update.
+
+To bring a factory up to the latest process later, send `/user-kit:create-factory update this repo's process to the latest` in its project chat.
 
 ## Layout
 
