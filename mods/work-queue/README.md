@@ -68,7 +68,7 @@ Each change to the queue first moves items that ended more than `archiveAfterDay
 
 ## Sharing the file
 
-The file is re-read when its modification time changes (checked every 20 seconds). Each change re-reads it first, and runs again on the newer file if its content changed while the change ran, so sessions sharing the file through a synced or network folder keep each other's edits; after three tries the change fails with an error rather than overwrite. Waits are removed by what they name, never by position. Two writes in the same instant can still race, and the last one wins. Dates (`started`, `ended`, notes, an event's `after`) are the local calendar day.
+The file is re-read when its modification time changes (checked every 20 seconds). Each change re-reads it first, and runs again on the newer file if its content changed while the change ran, so sessions sharing the file through a synced or network folder keep each other's edits; after three tries the change fails with an error rather than overwrite. Waits are removed by what they name, never by position. Marking an item `running` names the thread doing the work, and is refused while another thread runs it, so of two sessions taking the same item, only the first succeeds. Two writes in the same instant can still race, and the last one wins. Dates (`started`, `ended`, notes, an event's `after`) are the local calendar day.
 
 ### Why not Claude Code's task list
 

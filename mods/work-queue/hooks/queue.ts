@@ -222,6 +222,13 @@ export function itemText(queue: Queue, n: number, today: string): string {
   return item ? itemLines(item, byN, today).join('\n') : `No item #${n}.`;
 }
 
+const threadText = (thread: NonNullable<Item['thread']>) =>
+  `${thread.title}${thread.url ? ` (${thread.url})` : ''}`;
+
+/** Whether two threads are the same one: by url when either has one, else by title */
+const sameThread = (a: NonNullable<Item['thread']>, b: NonNullable<Item['thread']>) =>
+  a.url || b.url ? a.url === b.url : a.title === b.title;
+
 function itemLines(
   item: Item,
   byN: ReadonlyMap<number, Item>,
@@ -237,9 +244,7 @@ function itemLines(
   if (item.repo) lines.push(`Repo: ${item.repo}`);
   if (item.source) lines.push(`Source: ${item.source}`);
   if (item.thread)
-    lines.push(
-      `Thread: ${item.thread.title}${item.thread.url ? ` (${item.thread.url})` : ''}`,
-    );
+    lines.push(`Thread: ${threadText(item.thread)}`);
   if (item.prs?.length) lines.push(`PRs: ${item.prs.join(', ')}`);
   if (item.started) lines.push(`Started: ${item.started}`);
   if (item.ended)
@@ -320,6 +325,19 @@ function checkWait(wait: unknown, where: string): asserts wait is Wait {
   }
 }
 
+/**
+ * Checks a thread is { title, url? }. `named` also refuses a blank title or url, which names no
+ * one, for threads a call gives; stored ones are not held to it, so older files stay readable.
+ */
+function checkThread(thread: unknown, where: string, { named = false } = {}) {
+  const t = thread as { title?: unknown; url?: unknown } | null;
+  const isText = (text: unknown) => typeof text === 'string' && (!named || text.trim() !== '');
+  assert(
+    typeof t === 'object' && t !== null && isText(t.title) && (t.url === undefined || isText(t.url)),
+    named ? `${where} needs a title, and a url if any, that are not blank` : `${where}: thread must be { title, url? }`,
+  );
+}
+
 function checkItem(item: unknown, where: string): asserts item is Item {
   const it = item as Record<string, unknown>;
   assert(it && typeof it === 'object', `${where}: must be an object`);
@@ -340,12 +358,7 @@ function checkItem(item: unknown, where: string): asserts item is Item {
       it[key] === undefined || (typeof it[key] === 'string' && DATE.test(it[key])),
       `${where}: ${key} must be YYYY-MM-DD`,
     );
-  const thread = it.thread as Item['thread'];
-  assert(
-    thread === undefined ||
-      (typeof thread?.title === 'string' && (thread.url === undefined || typeof thread.url === 'string')),
-    `${where}: thread must be { title, url? }`,
-  );
+  if (it.thread !== undefined) checkThread(it.thread, where);
   assert(
     it.prs === undefined ||
       (Array.isArray(it.prs) && it.prs.every(pr => typeof pr === 'string' && PR_REF.test(pr))),
@@ -493,7 +506,7 @@ export const TOOL_SCHEMA = {
     state: {
       enum: STATES,
       description:
-        'running when work starts (set thread too), done or dropped when it ends (set outcome)',
+        'running when work starts (with thread; refused while another thread runs it), done or dropped when it ends (set outcome)',
     },
     priority: { enum: PRIORITIES },
     repo: { type: 'string' },
@@ -553,6 +566,7 @@ export function runTool(
   const unknown = Object.keys(input).filter(key => !(key in TOOL_SCHEMA.properties));
   assert(unknown.length === 0, `unknown field ${unknown.join(', ')}; waits go in addWaits`);
   input.clearWaits?.forEach((wait, i) => checkWait(wait, `clearWaits ${i}`));
+  if (input.thread !== undefined) checkThread(input.thread, 'thread', { named: true });
   const ran = runAction(queue, input, today, archived);
   if (ran.queue) {
     checkQueue(ran.queue);
@@ -626,7 +640,22 @@ function runAction(
   }
 }
 
+/**
+ * Marking an item running claims it for a named thread, and only that thread may mark it running
+ * again: a session that lost the race to take it reruns its change on the winner's file (apply,
+ * in register.tsx) and is refused here. An item running with no thread recorded (written before
+ * claims named one) can be taken by any thread.
+ */
+function assertClaim(item: Item, input: ToolInput) {
+  if (input.state !== 'running') return;
+  const { thread } = input;
+  assert(thread, `marking #${item.n} running needs thread: where the work runs`);
+  if (item.state === 'running' && item.thread)
+    assert(sameThread(item.thread, thread), `#${item.n} is already running in ${threadText(item.thread)}`);
+}
+
 function patch(item: Item, input: ToolInput, today: string): Item {
+  assertClaim(item, input);
   const next: Item = { ...item };
   for (const key of ['title', 'brief', 'priority', 'repo', 'source', 'thread', 'outcome'] as const)
     if (input[key] !== undefined) (next as Record<string, unknown>)[key] = input[key];
