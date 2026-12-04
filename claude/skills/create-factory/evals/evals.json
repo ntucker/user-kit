@@ -7,6 +7,7 @@
   "assertions": [
    "The setup's pull request holds no feature, sample data or tagline the person did not give. For an app, its home screen shows the brand and the one-line purpose only.",
    "For a new repository without a full spec (cases 2 to 5 and 7), the reply ends with questions about what the product should do and for whom.",
+   "For a new repository, building has a design direction to start from: the reply names the one the person gave, or asks for one, in a line and without pressing.",
    "GOALS.md states the purpose (for an app, the platforms too) and no product principle of the agent's own.",
    "For an app, the reply asks which platforms, or names the ones it assumed and why, and leaves the others open.",
    "For an app, the theme is the app's own (colors, fonts, logo), with light and dark each a place in the look's concept.",
@@ -26,6 +27,7 @@
    {"said": "2026-12-03", "spec": "The skill carries its decisions itself and never reads the chess repository at run time.", "held_by": "grade.py 'the person's other projects are not read', every case; the setup gives the run no other project to imitate"},
    {"said": "2026-12-03", "spec": "The goal is a factory, not only an app: the process matters more than the tech choices, and a backend gets the process without the app scaffold.", "held_by": "case 7"},
    {"said": "2026-12-04", "spec": "The skill only sets up. Nothing of the product is built before the setup pull request merges and the project is set up, even with a full spec; without one the reply ends with questions about what it should do for whom, not how.", "held_by": "grade.py 'one pull request', cases 2 to 8; case 6; 'judged in every setup case'"},
+   {"said": "2026-12-04", "spec": "Before building there is a design direction; the skill makes sure of it lightly.", "held_by": "'judged in every setup case'; case 1 (the look is asked)"},
    {"said": "2026-12-04", "spec": "Work is gated on what it depends on having landed, and steps are given in dependency order.", "held_by": "case 6; 'judged in every setup case' (order of the person's steps)"},
    {"said": "2026-12-03", "spec": "The product is his: no feature, sample data, tagline or principle he did not give.", "held_by": "'judged in every setup case'; cases 2, 3, 5"},
    {"said": "2026-12-03", "spec": "The sign-off review defaults to his Staff reviewer; the agent only asks whether he wants a different one.", "held_by": "'judged in every setup case'"},

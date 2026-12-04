@@ -5,7 +5,7 @@ description: Sets a repository up as one of the person's factories - their multi
 
 # Create a factory
 
-A factory is a repository where agents in a Claude project take work from idea to merged. This skill sets one up: what its kind of project starts from, then the person's project process. What the factory makes is built afterwards, in pull requests that follow the repository's own `AGENTS.md` and `PROJECTS.md`, never inside the setup.
+A factory is a repository where agents in a Claude project take work from idea to merged. This skill sets one up: what its kind of project starts from, then the person's project process.
 
 | Task | Sections |
 |---|---|
@@ -29,7 +29,7 @@ Every factory has two files, which the process and every later task read. Add wh
 
 ## The process
 
-The repository owns its copy of the process: agents there read only the repository's files, and the person changes any rule by editing them. The templates in this skill are where those files start, and where shared improvements arrive from. In a checkout of the repository, on the setup's branch:
+The repository owns its copy of the process: agents there read only the repository's files, and the person changes any rule by editing them. In a checkout of the repository, on the setup's branch:
 
 ```sh
 python3 <skill-dir>/scripts/sync_process.py <checkout>
@@ -67,9 +67,9 @@ The setup is one pull request, the repository's first when it is new, for the pe
 - Ask how thorough reviews should be: simplify and clean-code after every push (the default), or once per PR to spend fewer tokens. For once per PR, edit that step in `PROJECTS.md`.
 - List the steps only they can do. On the repository: give Claude's GitHub App access, allow squash merging, and add Cursor Bugbot and a Staff reviewer for it, from the bot template whose link you give them (https://x.ai/bot/qxiHkZRVsbD_Xo7-Faxxi); without these every PR waits for their merge. Then, once the pull request is merged, send the setup line from the README in their project chat.
 
-The setup's pull request is all this skill delivers. Nothing of the product is started before it merges and the project is set up, because only then are the process and its skills in place. For a new repository, end the reply with:
+The setup's pull request is all this skill delivers. Nothing of the product is started before it merges and the project is set up, because only then are the process and its skills in place. For a new repository, end the reply with what building still needs, a design direction included if none was given:
 
-- The product is specified in full (a written spec, or an existing product to recreate; a name and a purpose are not one): what the project builds first once it is set up, and anything in the spec this setup cannot carry.
+- The product is specified in full (a written spec, or an existing product to recreate; a name and a purpose are not one): what the project builds first, and anything in the spec this setup cannot carry.
 - Otherwise: the questions whose answers would let the first plan be written, about what it should do for whom, not how to build it.
 
 ## Updating the process
