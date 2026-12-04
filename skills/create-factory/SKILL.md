@@ -5,7 +5,7 @@ description: Sets a repository up as one of the person's factories - their multi
 
 # Create a factory
 
-A factory is a repository where agents in a Claude project take work from idea to merged. This skill sets one up: what its kind of project starts from, then the person's project process. What the factory makes is built afterwards by that project, in pull requests that follow the repository's own `AGENTS.md` and `PROJECTS.md`, never inside the setup.
+A factory is a repository where agents in a Claude project take work from idea to merged. This skill sets one up: what its kind of project starts from, then the person's project process. What the factory makes is built afterwards, in pull requests that follow the repository's own `AGENTS.md` and `PROJECTS.md`, never inside the setup.
 
 | Task | Sections |
 |---|---|
@@ -67,9 +67,9 @@ To work on this repo through a Claude project on claude.ai:
 
 ## Delivering
 
-The setup is one pull request, the repository's first when it is new, for the person to merge: what you assumed, and the steps only they can do. Building the product is the project's work after that merge, not yours.
+The setup is one pull request, the repository's first when it is new, for the person to merge: what you assumed, and the steps only they can do.
 
-For a new repository whose product they have not specified in full, end the reply with the questions whose answers would let the first plan be written: what it should do for whom, not how to build it.
+For a new repository, what follows depends on what they gave. With the product specified in full, go on to build it, in pull requests after the setup's that follow the repository's `AGENTS.md` and `PROJECTS.md`. Otherwise end the reply with the questions whose answers would let the first plan be written: what it should do for whom, not how to build it.
 
 ## Updating the process
 

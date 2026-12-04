@@ -1,0 +1,122 @@
+[
+  {
+    "query": "ok chess is in a good place. next i want the same kind of app but for poker, a hand-reading trainer. call it Tells",
+    "should_trigger": true
+  },
+  {
+    "query": "new app: sudoku coach. usual setup",
+    "should_trigger": true
+  },
+  {
+    "query": "can you clone this whole setup for a new app? same expo stack, same PROJECTS.md process, different domain (recipes)",
+    "should_trigger": true
+  },
+  {
+    "query": "new repo, set up exactly how we set up Opening Night, for a guitar chord trainer. android + web again",
+    "should_trigger": true
+  },
+  {
+    "query": "fork the chess app's scaffolding into a blackjack counting trainer, i don't want any of the chess code just the infrastructure and agent workflow",
+    "should_trigger": true
+  },
+  {
+    "query": "two things. first fix the typo in the README. then spin up a repo for a go (board game) trainer the way this one is, autoland and all, i'll give you the look later",
+    "should_trigger": true
+  },
+  {
+    "query": "make me a poker app like the chess one but host it on cloudflare instead of pages",
+    "should_trigger": true
+  },
+  {
+    "query": "i want one like Tells but for blackjack",
+    "should_trigger": true
+  },
+  {
+    "query": "bootsrap ntucker/flashcards frm this repo: config, CI, deploys, GOALS/AGENTS/PROJECTS",
+    "should_trigger": true
+  },
+  {
+    "query": "stock app next. same deal as chess",
+    "should_trigger": true
+  },
+  {
+    "query": "do another one of these for the Caro-Kann",
+    "should_trigger": false
+  },
+  {
+    "query": "fork ntucker/chess so i can send a PR from my other account",
+    "should_trigger": false
+  },
+  {
+    "query": "port chess's storage module into tells, it still has none",
+    "should_trigger": false
+  },
+  {
+    "query": "bring tells up to chess's new CI, it's a few workflow changes behind",
+    "should_trigger": false
+  },
+  {
+    "query": "what would a poker version of this take? just thinking out loud, don't build anything",
+    "should_trigger": false
+  },
+  {
+    "query": "add checkers as a second game in this app",
+    "should_trigger": false
+  },
+  {
+    "query": "set up a Claude project with autoland on my existing repo reactive/silk",
+    "should_trigger": true
+  },
+  {
+    "query": "make me a quick app that charts this CSV of my portfolio",
+    "should_trigger": false
+  },
+  {
+    "query": "create a new repo for a python CLI that pulls my lichess games into a spreadsheet",
+    "should_trigger": false
+  },
+  {
+    "query": "prototype a poker equity calculator as an artifact so i can play with it",
+    "should_trigger": false
+  },
+  {
+    "query": "create a new expo app with create-expo-app so i can reproduce this reanimated bug in isolation",
+    "should_trigger": false
+  },
+  {
+    "query": "rename this app from Opening Night to something else and redo the logo",
+    "should_trigger": false
+  },
+  {
+    "query": "another app like this one, but a reddit clone. call it Commons",
+    "should_trigger": true
+  },
+  {
+    "query": "start a project for the Sicilian lessons in this repo",
+    "should_trigger": false
+  },
+  {
+    "query": "spin up a backend for webhook retries, set up like chess is: same agents, same autoland",
+    "should_trigger": true
+  },
+  {
+    "query": "silk's PROJECTS.md is way behind what chess has now, pull in the latest process",
+    "should_trigger": true
+  },
+  {
+    "query": "new library repo for my chess notation parser, run it the way we run everything else",
+    "should_trigger": true
+  },
+  {
+    "query": "change our autoland rule so docs-only PRs don't need the Staff review",
+    "should_trigger": false
+  },
+  {
+    "query": "i just made a new Claude project for chess, set it up",
+    "should_trigger": false
+  },
+  {
+    "query": "why is my PR waiting? autoland says the sign-off isn't on the head",
+    "should_trigger": false
+  }
+]
