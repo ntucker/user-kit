@@ -114,11 +114,12 @@ Use this instead of the GitHub marketplace on the authoring machine, not alongsi
 A factory is a repository where agents in a Claude project take work from idea to merged pull request. The `create-factory` skill sets one up: the project process (`PROJECTS.md`, autoland, review passes) and, for an app, the app scaffold.
 
 1. [Install user-kit in Claude Code](#install-in-claude-code).
-2. In Claude Code, run the skill with what you want, for example `/user-kit:create-factory a new app for tracking stock trades` or, in an existing repository, `/user-kit:create-factory add the project process to this repo`. It asks for the name, purpose, repository and visibility, creates the repository if needed, and opens one setup pull request.
-3. On the GitHub repository, give Claude's GitHub App access, allow squash merging, and add Cursor Bugbot and a Staff reviewer. Then merge the setup pull request.
-4. Create a project on claude.ai, attach the repository, and send the setup line from the factory's README (its "Contributing with Claude" section) in the project chat. Paste the text the coordinator replies with into the project's instructions.
+2. Create a project on claude.ai. For an existing repository, attach it.
+3. In the project chat, send what you want, for example `/user-kit:create-factory a new app for tracking stock trades` or `/user-kit:create-factory add the project process to this repo`. It asks for the name, purpose, repository and visibility, creates and attaches the repository if needed, and opens one setup pull request.
+4. On the GitHub repository, give Claude's GitHub App access, allow squash merging, and add Cursor Bugbot and a Staff reviewer. Then merge the setup pull request.
+5. In the same project chat, send the setup line from the factory's README (its "Contributing with Claude" section), and paste the text the coordinator replies with into the project's instructions.
 
-To bring a factory up to the latest process later, run `/user-kit:create-factory update this repo's process to the latest`.
+To bring a factory up to the latest process later, send `/user-kit:create-factory update this repo's process to the latest` in its project chat.
 
 ## Layout
 
