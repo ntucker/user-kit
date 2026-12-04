@@ -24,7 +24,7 @@ The scaffold's home screen shows the brand and the purpose, nothing more. `GOALS
 
 ## What the new `AGENTS.md` carries
 
-It opens by pointing to `GOALS.md`, then carries the choices above that later work must keep, and these:
+Beyond what every factory's `AGENTS.md` has, it carries the choices above that later work must keep, and these:
 
 - Expo changes with every SDK: before using an Expo or React Native API, read the docs for the installed major (`https://docs.expo.dev/versions/v<major>.0.0/`), or the package's types when the docs can't be reached.
 - Add packages with `npx expo install`, which picks versions that match the SDK (`EXPO_OFFLINE=1` when Expo's servers can't be reached). Prefer Expo's own modules; no iOS-only code, and no library without Android support.

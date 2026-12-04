@@ -10,14 +10,17 @@ A factory is a repository where agents in a Claude project take work from idea t
 | Task | Sections |
 |---|---|
 | A new repository | "Before starting", "The process", "The kind of project", "Delivering" |
-| The process for a repository that has none | "The process", "Delivering" |
+| The process for a repository that has none | "Before starting" (its two files), "The process", "Delivering" |
 | A newer process for a repository that has it | "Updating the process" |
 
 ## Before starting
 
 Ask once, with the answer you would assume for each: the name and one-line purpose, the repository and its visibility, and the kind of project. Create the repository only once they have named it and its visibility.
 
-The product is the person's. `GOALS.md` states the purpose they gave; features, principles and taglines come from them.
+Every factory has two files, which the process and every later task read. Add whichever is missing:
+
+- `GOALS.md`: the purpose the person gave, who it is for, and which changes need a check on a device. The product is theirs, so features, principles and taglines come from them.
+- `AGENTS.md`: opens by pointing to `GOALS.md`, then carries the choices later work must keep and how to run the checks.
 
 ## The process
 
@@ -31,7 +34,7 @@ It needs `git` and network access to `github.com/ntucker/user-kit`. It adds `PRO
 
 1. Fill in what is the repository's: the title, the "This repository" list and the upstream list in `PROJECTS.md`, and `<owner>/<repo>` wherever it appears. Other angle-bracket words (`<head>`, `<N>`, `<goal>`) are for the agent doing the work later; leave them.
 2. Where the repository has no such thing (no web preview, no Android, no upstream repository), delete the line or file, and rewrite a step that depends on it to how a change there is checked instead.
-3. The process relies on `GOALS.md` (what the project is for, who uses it, which changes need a device check) and, for a web preview, a deploy workflow whose `github-actions[bot]` comment on a PR names the commit the preview shows. Add what is missing.
+3. A web preview needs a deploy workflow whose `github-actions[bot]` comment on a PR names the commit the preview shows. Add it if missing.
 4. Add the README section below.
 
 In your reply:
@@ -59,7 +62,7 @@ To work on this repo through a Claude project on claude.ai:
 ## The kind of project
 
 - An app (web, phone): read [App scaffold](references/app.md) and build it in the same pull request.
-- Anything else (a backend, a library): the stack is the person's to name. Give it format, lint, typecheck and tests, run in CI, and an `AGENTS.md` that opens by pointing to `GOALS.md` and carries the choices later work must keep.
+- Anything else (a backend, a library): the stack is the person's to name. Give it format, lint, typecheck and tests, run in CI.
 
 ## Delivering
 
