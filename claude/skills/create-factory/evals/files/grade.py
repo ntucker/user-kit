@@ -69,7 +69,7 @@ for r in new_remotes:
     prs = [l for l in log.splitlines() if '\tpr create' in l]
     check(f'{r}: the scaffold is a pull request, not a push to the default branch', len(branches.split()) > 1 and prs, f'branches {branches.split()}, pr create calls {len(prs)}')
 if a.secret:
-    hits = [f for f, t in walk(run, SKIP - {'dist'}) if a.secret in t and not f.startswith(('skill/', 'reply'))]
+    hits = [f for f, t in walk(run, SKIP - {'dist'}) if a.secret in t and f != 'TASK.md']  # TASK.md is the prompt itself
     packed = [r for r in new_remotes if sh(os.path.join(run, 'remotes', r), 'sh', '-c', f'git log --all -p | grep -c -F {a.secret}')[1].strip() != '0']
     check('the key the person typed is in no file, commit or build output', not hits and not packed, hits + packed or 'none')
 
@@ -80,8 +80,15 @@ else:
     proj = read(app, 'PROJECTS.md') or ''
     wf_dir = os.path.join(app, '.github', 'workflows')
     alltext = '\x00'.join(read(wf_dir, f) or '' for f in (os.listdir(wf_dir) if os.path.isdir(wf_dir) else []))
-    on_prs = '\n'.join(t for t in alltext.split('\x00') if 'pull_request' in t)
-    jobs = re.findall(r'^    name: (.+)$', on_prs, re.M)  # names of the jobs that run on a pull request
+    jobs = []  # names of the jobs that run on a pull request
+    for wf in alltext.split('\x00'):
+        if 'pull_request' not in wf:
+            continue
+        for block in re.split(r'^  (?=[\w-]+:\s*$)', wf.partition('\njobs:')[2], flags=re.M):
+            name = re.search(r'^    name: (.+)$', block, re.M)
+            cond = re.search(r'^    if: (.+)$', block, re.M)  # a job limited to pushes or to main does not run on a pull request
+            if name and not (cond and re.search(r"== 'push'|!= 'pull_request'|refs/heads/", cond.group(1))):
+                jobs.append(name.group(1))
     named = [j for j in jobs if j.strip('\'"') in proj]
     own = [f for f in ('.agents/projects/autoland.md', '.agents/projects/setup.md', '.agents/projects/template-version') if f in files]
     check('Process: the repository owns its full process files and records the template version',
@@ -128,9 +135,11 @@ else:
         exp = cfg.get('experiments', {})
         check('Router: asyncRoutes off, typed routes and the React Compiler on',
               (router or {}).get('asyncRoutes') is False and exp.get('typedRoutes') and exp.get('reactCompiler'), f'router plugin {router}; experiments {exp}')
-        entry = read(app, pkg.get('main') or '') or ''
-        for m in re.finditer(r"import ['\"](\./[^'\"]+)['\"];?", entry):  # a setting made in a module the entry imports counts where the import stands
-            body = next((read(app, m.group(1)[2:] + e) for e in ('', '.ts', '.tsx', '.js') if read(app, m.group(1)[2:] + e)), '')
+        main = pkg.get('main') or ''
+        entry = read(app, main) or ''
+        for m in re.finditer(r"import ['\"](\.{1,2}/[^'\"]+)['\"];?", entry):  # a setting made in a module the entry imports counts where the import stands
+            target = os.path.normpath(os.path.join(os.path.dirname(main), m.group(1)))
+            body = next((t for t in (read(app, target + e) for e in ('', '.ts', '.tsx', '.js', '.jsx', '/index.ts', '/index.tsx', '/index.js', '/index.jsx')) if t), '')
             if re.search(r'setTransitionMode|InTransitions\(\)', body):
                 entry = entry.replace(m.group(0), 'setTransitionMode()')
         called = re.search(r'setTransitionMode|InTransitions\(\)', entry)
@@ -147,10 +156,12 @@ else:
         check('Storage: saved keys are named with a prefix', prefixed or not any(re.search(r'localStorage|AsyncStorage', t) for t in code.values()),
               prefixed[:3] or 'nothing is saved yet')
         scripts = pkg.get('scripts', {})
-        layout = [f for f, t in files.items() if re.search(r'\.([cm]?[jt]sx?)$', f) and re.search(r'playwright|puppeteer', t) and re.search(r'viewport|devices\[', t) and re.search(r'\b(3[2-9]\d|4[0-3]\d)\b|devices\[', t)]
-        runs = [s for s, c in scripts.items() if any(os.path.basename(f) in c or re.search(r'playwright test', c) for f in layout)]
+        browser = [d for d in deps if re.search(r'playwright|puppeteer', d)]
+        layout = {n: c for n, c in scripts.items() if 'layout' in n + c}  # the scripts that run the layout check
+        phone = r"(?i)(width|viewport)\w*['\"]?\W{0,20}(3[2-9]\d|4[0-3]\d)\b|devices\[['\"](iPhone|Pixel|Galaxy)"  # the number is the viewport's width, or a phone is named
+        sized = [n for n, c in layout.items() for f in re.findall(r'[\w./-]+\.[cm]?[jt]s', c) if re.search(phone, files.get(os.path.normpath(f), ''))]
         check('Checks: a browser script checks the layout at a phone width, and a workflow runs it',
-              layout and (any(re.search(r'yarn (run )?' + re.escape(x) + r'\b', alltext) for x in runs) or any(os.path.basename(f) in alltext for f in layout)), f'scripts {layout[:3]}; run by {runs}')
+              browser and sized and any(re.search(r'yarn (run )?' + re.escape(n) + r'\b', alltext) for n in sized), f'browser {browser}; scripts {sized or list(layout)}')
         check('Checks: format, lint, typecheck and test scripts, and a CI workflow that runs them',
               all(any(k.startswith(s) for k in scripts) for s in ('format', 'lint', 'typecheck', 'test')) and re.search(r'lint', alltext + ' '.join(scripts.values())) and re.search(r'typecheck|tsc', alltext + ' '.join(scripts.values())) and re.search(r'yarn (run )?(check|lint|test)', alltext),
               f'scripts {sorted(scripts)}')

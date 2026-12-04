@@ -69,7 +69,7 @@ The setup is one pull request, the repository's first when it is new, for the pe
 
 Finish the setup first: its pull request is open and its checks pass before anything of the product is started. Then, for a new repository:
 
-- The product is specified in full (a written spec, or an existing product to recreate): build it, in pull requests stacked on the setup's that follow the repository's `AGENTS.md` and `PROJECTS.md`.
+- The product is specified in full (a written spec, or an existing product to recreate; a name and a purpose are not one): build it, in pull requests stacked on the setup's that follow the repository's `AGENTS.md` and `PROJECTS.md`.
 - Otherwise: end the reply with the questions whose answers would let the first plan be written, about what it should do for whom, not how to build it.
 
 ## Updating the process
