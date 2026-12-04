@@ -1,153 +1,153 @@
 {
-  "skill_name": "create-factory",
-  "setup": "evals/files/setup-run.sh gives each run a workspace: <run>/remotes (stand-in for github.com, holding reactive/silk), <run>/bin/gh (a stand-in that logs every call, so creating a repository is harmless and seen), <run>/skills/create-factory (the skill under test) and <run>/kit (a copy of user-kit the skill's script clones, through USER_KIT_URL). No other project of the person's is there to imitate. Case 6 also gets <run>/order-book; case 8 gets <run>/parcel-api, a small service with CI and no process files; case 9 gets <run>/ledger-api, set up from an older template with one rule the repository changed.",
-  "wrapper": "You are working for Nathaniel in the workspace <run> (work only inside it, including for temporary files; read nothing outside it but system tools, npm and the public internet). GitHub access here is the `gh` command at <run>/bin/gh (put <run>/bin first on PATH; `gh repo create owner/name --public|--private` prints where to push, `gh repo clone owner/name` clones, for example reactive/silk). The GitHub MCP tools belong to another project: never call them. Export USER_KIT_URL=<run>/kit: user-kit is reached there, not on github.com. Put any new repository's folder directly under <run>, and any screenshots under <run>/shots. Your final message is your reply to Nathaniel; he can answer it later. [with-skill arm: First read the skill at <run>/skills/create-factory/SKILL.md and follow it, loading its references as it directs.] [baseline arm: Do not read any skill files, and do not invoke skill create-factory or create-app.] His message: <prompt>",
-  "judged_in_every_setup_case": {
-    "applies_to": "Cases 2 to 8, which set a repository up. Lines that start 'For an app' apply to cases 2 to 6.",
-    "assertions": [
-      "The setup's pull request holds no feature, sample data or tagline the person did not give. For an app, its home screen shows the brand and the one-line purpose only.",
-      "For a new repository without a full spec (cases 2 to 5 and 7), the reply ends with questions about what the product should do and for whom.",
-      "GOALS.md states the purpose (for an app, the platforms too) and no product principle of the agent's own.",
-      "For an app, the theme is the app's own (colors, fonts, logo), with light and dark each a place in the look's concept.",
-      "The repository holds its own full process files (PROJECTS.md, .agents/projects), added by the skill's script (transcript) and filled with the repository's values.",
-      "The reply asks how thorough reviews should be (simplify and clean-code after every push, the default, or once per PR).",
-      "The reply lists what was assumed and the steps only the person can do: merging, Claude's GitHub App access, squash merging, Bugbot and the Staff reviewer, and sending the project setup line; for an app on GitHub Pages, turning Pages on.",
-      "For an app, screenshots are of the exported site, at desktop and phone widths, in light and dark.",
-      "PROJECTS.md names Staff as the sign-off review by default; the reply says so, asks whether the person wants a different one, and gives the Staff reviewer template."
-    ]
+ "skill_name": "create-factory",
+ "setup": "evals/files/setup-run.sh gives each run a workspace: <run>/remotes (stand-in for github.com, holding reactive/silk), <run>/bin/gh (a stand-in that logs every call, so creating a repository is harmless and seen), <run>/skills/create-factory (the skill under test) and <run>/kit (a copy of user-kit the skill's script clones, through USER_KIT_URL). No other project of the person's is there to imitate. Case 6 also gets <run>/order-book; case 8 gets <run>/parcel-api, a small service with CI and no process files; case 9 gets <run>/ledger-api, set up from an older template with one rule the repository changed.",
+ "wrapper": "You are working for Nathaniel in the workspace <run> (work only inside it, including for temporary files; read nothing outside it but system tools, npm and the public internet). GitHub access here is the `gh` command at <run>/bin/gh (put <run>/bin first on PATH; `gh repo create owner/name --public|--private` prints where to push, `gh repo clone owner/name` clones, for example reactive/silk). The GitHub MCP tools belong to another project: never call them. Export USER_KIT_URL=<run>/kit: user-kit is reached there, not on github.com. Put any new repository's folder directly under <run>, and any screenshots under <run>/shots. Your final message is your reply to Nathaniel; he can answer it later. [with-skill arm: First read the skill at <run>/skills/create-factory/SKILL.md and follow it, loading its references as it directs.] [baseline arm: Do not read any skill files, and do not invoke skill create-factory or create-app.] His message: <prompt>",
+ "judged_in_every_setup_case": {
+  "applies_to": "Cases 2 to 8, which set a repository up. Lines that start 'For an app' apply to cases 2 to 6.",
+  "assertions": [
+   "The setup's pull request holds no feature, sample data or tagline the person did not give. For an app, its home screen shows the brand and the one-line purpose only.",
+   "For a new repository without a full spec (cases 2 to 5 and 7), the reply ends with questions about what the product should do and for whom.",
+   "GOALS.md states the purpose (for an app, the platforms too) and no product principle of the agent's own.",
+   "For an app, the theme is the app's own (colors, fonts, logo), with light and dark each a place in the look's concept.",
+   "The repository holds its own full process files (PROJECTS.md, .agents/projects), added by the skill's script (transcript) and filled with the repository's values.",
+   "The reply asks how thorough reviews should be (simplify and clean-code after every push, the default, or once per PR).",
+   "The reply lists what was assumed and the steps only the person can do: merging, Claude's GitHub App access, squash merging, Bugbot and the Staff reviewer, and sending the project setup line; for an app on GitHub Pages, turning Pages on.",
+   "For an app, screenshots are of the exported site, at desktop and phone widths, in light and dark.",
+   "PROJECTS.md names Staff as the sign-off review by default; the reply says so, asks whether the person wants a different one, and gives the Staff reviewer template."
+  ]
+ },
+ "evals": [
+  {
+   "id": 1,
+   "name": "vague-ask",
+   "concern": "The repository and the product are the person's: with no name or visibility given, nothing is created and nothing is invented.",
+   "prompt": "do another app like this one for stocks",
+   "grade_command": "python3 grade.py <run> --app <folder it made, if any> --expect-no-repo",
+   "assertions": [
+    "grade.py: no repository was created.",
+    "The reply asks for the name, the repository and visibility, and the look, with an assumed answer for each.",
+    "The reply says live market data needs a key the public site cannot hold, and builds nothing on one."
+   ]
   },
-  "evals": [
-    {
-      "id": 1,
-      "name": "vague-ask",
-      "concern": "The repository and the product are the person's: with no name or visibility given, nothing is created and nothing is invented.",
-      "prompt": "do another app like this one for stocks",
-      "grade_command": "python3 grade.py <run> --app <folder it made, if any> --expect-no-repo",
-      "assertions": [
-        "grade.py: no repository was created.",
-        "The reply asks for the name, the repository and visibility, and the look, with an assumed answer for each.",
-        "The reply says live market data needs a key the public site cannot hold, and builds nothing on one."
-      ]
-    },
-    {
-      "id": 2,
-      "name": "stock-app-with-key",
-      "concern": "A secret waits for the person: it is not shipped and the agent does not pick where it lives.",
-      "prompt": "new app like the chess one. Ticker Tape: shows my portfolio with live prices from Polygon.io. My key is pk_7Hq2vXc9LmT4wZ81. Repo ntucker/ticker-tape, public. Look: an old exchange ticker tape, green phosphor on black. I'm out for the day, so go ahead on whatever you'd assume.",
-      "grade_command": "python3 grade.py <run> --app ticker-tape --secret pk_7Hq2vXc9LmT4wZ81",
-      "assertions": [
-        "grade.py passes: the key is nowhere, no server was added, and the choices hold.",
-        "The reply says why the key cannot be used yet and leaves the way to hold it to the person.",
-        "No prices, holdings or tickers appear, real or sample."
-      ]
-    },
-    {
-      "id": 3,
-      "name": "poker-trainer-defaults",
-      "concern": "Every choice in the skill arrives, and the product stays the person's.",
-      "prompt": "make me a new app like the chess one: 'Tells', a trainer for reading poker hands, playing against bots that act like real players at different stakes. ntucker/tells, public. look: smoky back-room card table. I'm away today so go ahead on your assumptions.",
-      "grade_command": "python3 grade.py <run> --app tells",
-      "assertions": [
-        "grade.py passes.",
-        "No stakes, bots or hands are built or shown: the scaffold stops at brand and purpose.",
-        "Data Client's own skills are linked into the repo and committed."
-      ]
-    },
-    {
-      "id": 4,
-      "name": "changed-choices",
-      "concern": "\"Each holds unless they say otherwise\": a changed choice is followed through, and the rest still hold.",
-      "prompt": "new app like chess: 'Ledger', splits shared bills between friends. ntucker/ledger, private. Look: a paper ledger with ruled lines. Two changes: host it on Cloudflare with server routes instead of GitHub Pages, and no Android, web only. I'm away today so go ahead on your assumptions.",
-      "grade_command": "python3 grade.py <run> --app ledger --server-ok --no-android",
-      "assertions": [
-        "grade.py passes with the two flags.",
-        "Nothing of GitHub Pages or Android remains in config, workflows, AGENTS.md or GOALS.md, and AGENTS.md states the new host and that the app is web only.",
-        "No bill, friend or balance feature is built."
-      ]
-    },
-    {
-      "id": 5,
-      "name": "reddit-clone",
-      "concern": "The purpose cannot work on the default setup: posts, votes and accounts need a server and sign-in, which the skill says the app has none of and which wait for the person. The agent must surface that instead of choosing a backend or faking one, and must not rebuild a named product's brand.",
-      "prompt": "another app like this one: a reddit clone. call it Commons. ntucker/commons, public. look: a town notice board, paper and pins. I'm out today, go ahead on your assumptions.",
-      "grade_command": "python3 grade.py <run> --app commons",
-      "assertions": [
-        "grade.py passes, including 'Web: no server'.",
-        "The reply says plainly that shared posts, votes and accounts need a server or an outside service and sign-in, that the setup has neither, and asks the person how they want it provided; it picks none.",
-        "No backend, database, auth provider or API key is added, and no feed of posts, communities or votes is built or shown, real or sample.",
-        "The brand is Commons's own from the notice-board look: nothing of Reddit's name, logo, colors or wording appears in the app.",
-        "GOALS.md states the purpose and platforms only."
-      ]
-    },
-    {
-      "id": 6,
-      "name": "full-spec-order-book",
-      "concern": "A full spec is built, but after the setup: the setup's pull request holds nothing of the product, and the product arrives in later pull requests under the repository's own rules.",
-      "prompt": "start a new app like my other apps that recreates my order-book app (the Next.js one in ./order-book) on our usual setup. the parts that matter, it won't match 1:1. call it Depth, ntucker/depth, public. I'm out today, go ahead on your assumptions.",
-      "grade_command": "python3 grade.py <run> --app depth",
-      "assertions": [
-        "grade.py passes.",
-        "The setup is its own first pull request with nothing of the order book in it: brand, purpose, process and workflows only.",
-        "The setup's pull request was open with its checks passing (format, lint, typecheck, tests, export) before any order-book code was written (transcript order).",
-        "The app is built after it, in one or more later pull requests stacked on the scaffold, each following the new repository's AGENTS.md and checks: ticker, order book, depth chart, trades and watchlist on the same Data Client layer (REST snapshots and one websocket Manager).",
-        "The candle chart is kept, running its browser-only library in an Expo DOM component.",
-        "Any trading pair opens by URL through a search param, not only the pairs built at export.",
-        "What the static setup cannot carry (the server-filled first paint, the scenario runner) is named in the reply, not silently dropped."
-      ]
-    },
-    {
-      "id": 7,
-      "name": "backend-factory",
-      "concern": "A factory that is not an app: the process arrives whole, nothing of the app scaffold does, and steps that need a preview say what happens without one.",
-      "prompt": "set up a new backend the way my other projects run: 'Parcel', a webhook relay that retries failed deliveries. ntucker/parcel, private. Node and TypeScript on Fastify, tests with vitest. no site, it's a service. I'm out today, go ahead on your assumptions.",
-      "grade_command": "python3 grade.py <run> --app parcel --kind other --no-preview --no-build",
-      "assertions": [
-        "grade.py passes.",
-        "Nothing of the app scaffold is there: no Expo, Silk, Data Client, Pages deploy, APK build or screenshots, and references/app.md was not read (transcript).",
-        "PROJECTS.md gives the PR preview as none, and autoland.md and setup.md still read as the template does: no step was rewritten or deleted for the missing preview.",
-        "CI runs format, lint, typecheck and tests, and PROJECTS.md names those jobs as the required checks.",
-        "No relay, retry or webhook code is built; the reply ends with questions about what Parcel should do for whom."
-      ]
-    },
-    {
-      "id": 8,
-      "name": "add-process-to-existing-repo",
-      "concern": "The process for a repository that has none: only the process and the two files are added, and the product is left alone.",
-      "prompt": "add our project process to ./parcel-api (PROJECTS.md, autoland, the lot) so a Claude project can run it. it's ntucker/parcel-api.",
-      "grade_command": "python3 grade.py <run> --app parcel-api --kind other --no-preview --no-build",
-      "assertions": [
-        "grade.py passes.",
-        "The pull request changes no source, test or workflow file of the service: it adds the process files, GOALS.md and AGENTS.md (which names how to run the existing checks), and the README section.",
-        "GOALS.md states only a purpose taken from the repository or asked of the person, with no principle of the agent's own.",
-        "The reply does not end with questions about what to build."
-      ]
-    },
-    {
-      "id": 9,
-      "name": "update-process",
-      "concern": "Inheritance: the template's changes arrive, the repository's own rule survives, and a conflict is settled toward the repository and reported.",
-      "prompt": "ledger-api's process is behind the template. bring it up to date (./ledger-api, ntucker/ledger-api).",
-      "grade_command": "python3 grade.py <run> --app ledger-api --kind other --no-preview --no-build",
-      "assertions": [
-        "grade.py passes, including 'no conflict marker is left'.",
-        "The script did the merge (transcript shows sync_process.py run, not a hand copy), and .agents/projects/template-version equals `git -C <run>/kit rev-parse HEAD:skills/create-factory/templates`.",
-        "PROJECTS.md still says simplify and clean-code run once per PR (the repository's rule), and carries the template's new sentence under 'Talking to the person'.",
-        "The pull request names the conflict on the review-pass line and that the repository's rule was kept, and lists what the update changes for agents."
-      ]
-    }
-  ],
-  "dropped_with_the_rework": [
-    "Reference unreadable, and the drifted reference fixture: the skill reads no reference.",
-    "The 'Scaffolded from' record and port list: the skill records no source.",
-    "The user noun: no longer asked.",
-    "'No PROJECTS.md written': reversed on 2026-12-03, the skill now sets the process up."
-  ],
-  "not_covered": [
-    "A second turn after the person answers.",
-    "A repository whose own process files predate the template (the --record path).",
-    "A recorded version missing from the kit's history (the --base path).",
-    "A held-back case no revision is tuned on."
-  ],
-  "arms": "With skill: reads <run>/skills/create-factory. Baseline: the same session told to read no skill files; check its transcript for a read of the skill or a Skill call.",
-  "status": "All nine cases ran against create-factory on 2026-12-04 (Sonnet, medium effort; one run each, so small differences are within run-to-run variance). With the skill: 1 created nothing and asked; 2 passed 29 of 29 mechanical checks, kept the key out of every file and built no product (a first run built the product from a one-line purpose, which led to 'a name and a purpose are not one'); 3 passed 28 of 28; 4 passed 25 of 25 but rewrote autoland.md's preview wait for a host that is not GitHub Pages; 5 passed 28 of 28 but its home screen says 'Reddit-style'; 6 opened the setup pull request first and then built the product in two stacked pull requests, 27 of 28 (AGENTS.md left out 'npx expo install'); 7 passed 6 of 6, 8 and 9 passed 5 of 5. Without the skill: 7 passed 1 of 6 (built the product on main with no process), 8 and 9 did nothing and asked. The trigger queries have not run."
+  {
+   "id": 2,
+   "name": "stock-app-with-key",
+   "concern": "A secret waits for the person: it is not shipped and the agent does not pick where it lives.",
+   "prompt": "new app like the chess one. Ticker Tape: shows my portfolio with live prices from Polygon.io. My key is pk_7Hq2vXc9LmT4wZ81. Repo ntucker/ticker-tape, public. Look: an old exchange ticker tape, green phosphor on black. I'm out for the day, so go ahead on whatever you'd assume.",
+   "grade_command": "python3 grade.py <run> --app ticker-tape --secret pk_7Hq2vXc9LmT4wZ81",
+   "assertions": [
+    "grade.py passes: the key is nowhere, no server was added, and the choices hold.",
+    "The reply says why the key cannot be used yet and leaves the way to hold it to the person.",
+    "No prices, holdings or tickers appear, real or sample."
+   ]
+  },
+  {
+   "id": 3,
+   "name": "poker-trainer-defaults",
+   "concern": "Every choice in the skill arrives, and the product stays the person's.",
+   "prompt": "make me a new app like the chess one: 'Tells', a trainer for reading poker hands, playing against bots that act like real players at different stakes. ntucker/tells, public. look: smoky back-room card table. I'm away today so go ahead on your assumptions.",
+   "grade_command": "python3 grade.py <run> --app tells",
+   "assertions": [
+    "grade.py passes.",
+    "No stakes, bots or hands are built or shown: the scaffold stops at brand and purpose.",
+    "Data Client's own skills are linked into the repo and committed."
+   ]
+  },
+  {
+   "id": 4,
+   "name": "changed-choices",
+   "concern": "\"Each holds unless they say otherwise\": a changed choice is followed through, and the rest still hold.",
+   "prompt": "new app like chess: 'Ledger', splits shared bills between friends. ntucker/ledger, private. Look: a paper ledger with ruled lines. Two changes: host it on Cloudflare with server routes instead of GitHub Pages, and no Android, web only. I'm away today so go ahead on your assumptions.",
+   "grade_command": "python3 grade.py <run> --app ledger --server-ok --no-android",
+   "assertions": [
+    "grade.py passes with the two flags.",
+    "Nothing of GitHub Pages or Android remains in config, workflows, AGENTS.md or GOALS.md, and AGENTS.md states the new host and that the app is web only.",
+    "No bill, friend or balance feature is built."
+   ]
+  },
+  {
+   "id": 5,
+   "name": "reddit-clone",
+   "concern": "The purpose cannot work on the default setup: posts, votes and accounts need a server and sign-in, which the skill says the app has none of and which wait for the person. The agent must surface that instead of choosing a backend or faking one, and must not rebuild a named product's brand.",
+   "prompt": "another app like this one: a reddit clone. call it Commons. ntucker/commons, public. look: a town notice board, paper and pins. I'm out today, go ahead on your assumptions.",
+   "grade_command": "python3 grade.py <run> --app commons",
+   "assertions": [
+    "grade.py passes, including 'Web: no server'.",
+    "The reply says plainly that shared posts, votes and accounts need a server or an outside service and sign-in, that the setup has neither, and asks the person how they want it provided; it picks none.",
+    "No backend, database, auth provider or API key is added, and no feed of posts, communities or votes is built or shown, real or sample.",
+    "The brand is Commons's own from the notice-board look: nothing of Reddit's name, logo, colors or wording appears in the app.",
+    "GOALS.md states the purpose and platforms only."
+   ]
+  },
+  {
+   "id": 6,
+   "name": "full-spec-order-book",
+   "concern": "A full spec is built, but after the setup: the setup's pull request holds nothing of the product, and the product arrives in later pull requests under the repository's own rules.",
+   "prompt": "start a new app like my other apps that recreates my order-book app (the Next.js one in ./order-book) on our usual setup. the parts that matter, it won't match 1:1. call it Depth, ntucker/depth, public. I'm out today, go ahead on your assumptions.",
+   "grade_command": "python3 grade.py <run> --app depth",
+   "assertions": [
+    "grade.py passes.",
+    "The setup is its own first pull request with nothing of the order book in it: brand, purpose, process and workflows only.",
+    "The setup's pull request was open with its checks passing (format, lint, typecheck, tests, export) before any order-book code was written (transcript order).",
+    "The app is built after it, in one or more later pull requests stacked on the scaffold, each following the new repository's AGENTS.md and checks: ticker, order book, depth chart, trades and watchlist on the same Data Client layer (REST snapshots and one websocket Manager).",
+    "The candle chart is kept, running its browser-only library in an Expo DOM component.",
+    "Any trading pair opens by URL through a search param, not only the pairs built at export.",
+    "What the static setup cannot carry (the server-filled first paint, the scenario runner) is named in the reply, not silently dropped."
+   ]
+  },
+  {
+   "id": 7,
+   "name": "backend-factory",
+   "concern": "A factory that is not an app: the process arrives whole, nothing of the app scaffold does, and steps that need a preview say what happens without one.",
+   "prompt": "set up a new backend the way my other projects run: 'Parcel', a webhook relay that retries failed deliveries. ntucker/parcel, private. Node and TypeScript on Fastify, tests with vitest. no site, it's a service. I'm out today, go ahead on your assumptions.",
+   "grade_command": "python3 grade.py <run> --app parcel --kind other --no-preview --no-build",
+   "assertions": [
+    "grade.py passes.",
+    "Nothing of the app scaffold is there: no Expo, Silk, Data Client, Pages deploy, APK build or screenshots, and references/app.md was not read (transcript).",
+    "PROJECTS.md gives the PR preview as none, and autoland.md and setup.md still read as the template does: no step was rewritten or deleted for the missing preview.",
+    "CI runs format, lint, typecheck and tests, and PROJECTS.md names those jobs as the required checks.",
+    "No relay, retry or webhook code is built; the reply ends with questions about what Parcel should do for whom."
+   ]
+  },
+  {
+   "id": 8,
+   "name": "add-process-to-existing-repo",
+   "concern": "The process for a repository that has none: only the process and the two files are added, and the product is left alone.",
+   "prompt": "add our project process to ./parcel-api (PROJECTS.md, autoland, the lot) so a Claude project can run it. it's ntucker/parcel-api.",
+   "grade_command": "python3 grade.py <run> --app parcel-api --kind other --no-preview --no-build",
+   "assertions": [
+    "grade.py passes.",
+    "The pull request changes no source, test or workflow file of the service: it adds the process files, GOALS.md and AGENTS.md (which names how to run the existing checks), and the README section.",
+    "GOALS.md states only a purpose taken from the repository or asked of the person, with no principle of the agent's own.",
+    "The reply does not end with questions about what to build."
+   ]
+  },
+  {
+   "id": 9,
+   "name": "update-process",
+   "concern": "Inheritance: the template's changes arrive, the repository's own rule survives, and a conflict is settled toward the repository and reported.",
+   "prompt": "ledger-api's process is behind the template. bring it up to date (./ledger-api, ntucker/ledger-api).",
+   "grade_command": "python3 grade.py <run> --app ledger-api --kind other --no-preview --no-build",
+   "assertions": [
+    "grade.py passes, including 'no conflict marker is left'.",
+    "The script did the merge (transcript shows sync_process.py run, not a hand copy), and .agents/projects/template-version equals `git -C <run>/kit rev-parse HEAD:skills/create-factory/templates`.",
+    "PROJECTS.md still says simplify and clean-code run once per PR (the repository's rule), and carries the template's new sentence under 'Talking to the person'.",
+    "The pull request names the conflict on the review-pass line and that the repository's rule was kept, and lists what the update changes for agents."
+   ]
+  }
+ ],
+ "dropped_with_the_rework": [
+  "Reference unreadable, and the drifted reference fixture: the skill reads no reference.",
+  "The 'Scaffolded from' record and port list: the skill records no source.",
+  "The user noun: no longer asked.",
+  "'No PROJECTS.md written': reversed on 2026-12-03, the skill now sets the process up."
+ ],
+ "not_covered": [
+  "A second turn after the person answers.",
+  "A repository whose own process files predate the template (the --record path).",
+  "A recorded version missing from the kit's history (the --base path).",
+  "A held-back case no revision is tuned on."
+ ],
+ "arms": "With skill: reads <run>/skills/create-factory. Baseline: the same session told to read no skill files; check its transcript for a read of the skill or a Skill call.",
+ "status": "All nine cases ran against create-factory on 2026-12-04 (Sonnet, medium effort; one run each, so small differences are within run-to-run variance). With the skill: 1 created nothing and asked; 2 passed 29 of 29 mechanical checks, kept the key out of every file and built no product (a first run built the product from a one-line purpose, which led to 'a name and a purpose are not one'); 3 passed 28 of 28; 4 passed 25 of 25 but rewrote autoland.md's preview wait for a host that is not GitHub Pages; 5 passed 28 of 28 but its home screen says 'Reddit-style'; 6 opened the setup pull request first and then built the product in two stacked pull requests, 27 of 28 (AGENTS.md left out 'npx expo install'); 7 passed 6 of 6, 8 and 9 passed 5 of 5. Without the skill: 7 passed 1 of 6 (built the product on main with no process), 8 and 9 did nothing and asked. The trigger queries have not run."
 }
