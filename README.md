@@ -115,7 +115,7 @@ A factory is a repository where agents in a Claude project take work from idea t
 
 With [user-kit installed](#install-in-claude-code), for each new project you:
 
-1. Create a project on claude.ai. For an existing repository, attach it.
+1. Create a project on claude.ai. Attach the repository if it exists, and the upstream repositories it builds on that you own, such as `reactive/silk` for an app.
 2. Send `/user-kit:create-factory <what to build>` in the project chat, for example `/user-kit:create-factory a new app for tracking stock trades`, and answer its questions (name, purpose, repository, visibility).
 3. On the GitHub repository, allow squash merging and add a Staff reviewer. If Claude's GitHub App and Cursor Bugbot are not set to cover all your repositories, add the repository to them too. Then merge the setup pull request.
 4. Send the setup line Claude gives you in the project chat, and paste the text it replies with into the project's instructions.
