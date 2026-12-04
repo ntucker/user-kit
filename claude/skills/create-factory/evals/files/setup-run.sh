@@ -11,7 +11,7 @@ set -euo pipefail
 run=$1 silk=$2 kit=$3 book=${4:-}
 here=$(cd "$(dirname "$0")" && pwd)
 as() { git -c user.name=eval -c user.email=eval@example.com "$@"; }
-rm -rf "$run" && mkdir -p "$run/bin" "$run/remotes/reactive" "$run/skills"
+rm -rf "$run" && mkdir -p "$run/bin" "$run/remotes/reactive" "$run/remotes/ntucker" "$run/skills"
 cp "$here/gh-shim.sh" "$run/bin/gh" && chmod +x "$run/bin/gh"
 git clone --quiet "$silk" "$run/silk.tmp"
 git clone --quiet --bare "$run/silk.tmp" "$run/remotes/reactive/silk.git" && rm -rf "$run/silk.tmp"
@@ -46,5 +46,9 @@ as -C "$run/ledger-api" add -A && as -C "$run/ledger-api" commit --quiet -m "add
 t="$run/kit/skills/create-factory/templates/PROJECTS.md"
 sed -i 's#Repeat both after every later push\.#Repeat both after every later push, before asking for review.#; s#^- Status: check live PR state; list only open PRs\.#- Status: check live PR state; list only open PRs, oldest first.#' "$t"
 as -C "$run/kit" commit --quiet -am "templates: review order, status order"
+for r in parcel-api ledger-api; do  # both exist on the stand-in GitHub, so a pull request can be opened
+  git clone --quiet --bare "$run/$r" "$run/remotes/ntucker/$r.git" && git -C "$run/$r" remote add origin "$run/remotes/ntucker/$r.git"
+  git -C "$run/$r" fetch --quiet origin && git -C "$run/$r" branch --quiet -u origin/main main
+done
 cp "$t" "$run/skills/create-factory/templates/PROJECTS.md"
 echo "$run"

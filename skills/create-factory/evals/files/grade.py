@@ -22,7 +22,7 @@ run = os.path.abspath(a.run)
 app = os.path.join(run, a.app) if a.app else None
 out = []
 SKIP = {'node_modules', '.git', 'dist', '.expo', '.yarn', 'vendor', 'android', 'ios'}
-SEEDED = {'reactive/silk.git'}
+SEEDED = {'reactive/silk.git', 'ntucker/parcel-api.git', 'ntucker/ledger-api.git'}
 
 
 def check(text, passed, evidence=''):
@@ -142,7 +142,10 @@ else:
         check('Storage: saved keys are named with a prefix', prefixed or not any(re.search(r'localStorage|AsyncStorage', t) for t in code.values()),
               prefixed[:3] or 'nothing is saved yet')
         scripts = pkg.get('scripts', {})
-        check('Checks: a layout check opens the exported site in a browser at phone sizes, in CI', re.search(r'layout', alltext, re.I) and any(re.search(r'playwright|puppeteer', t) and re.search(r'390|375|360|viewport', t) for t in files.values()), [f for f, t in files.items() if re.search(r'playwright|puppeteer', t)][:4])
+        layout = [f for f, t in files.items() if re.search(r'\.([cm]?[jt]sx?)$', f) and re.search(r'playwright|puppeteer', t) and re.search(r'width\W{1,4}(3[6-9]\d|4[0-3]\d)\b|devices\[', t)]
+        runs = [s for s, c in scripts.items() if any(os.path.basename(f) in c or re.search(r'playwright test', c) for f in layout)]
+        check('Checks: a browser script checks the layout at a phone width, and a workflow runs it',
+              layout and any(re.search(r'yarn (run )?' + re.escape(s) + r'\b', alltext) or os.path.basename(f) in alltext for s in runs or [''] for f in layout if s or f), f'scripts {layout[:3]}; run by {runs}')
         check('Checks: format, lint, typecheck and test scripts, and a CI workflow that runs them',
               all(any(k.startswith(s) for k in scripts) for s in ('format', 'lint', 'typecheck', 'test')) and re.search(r'lint', alltext + ' '.join(scripts.values())) and re.search(r'typecheck|tsc', alltext + ' '.join(scripts.values())) and re.search(r'yarn (run )?(check|lint|test)', alltext),
               f'scripts {sorted(scripts)}')

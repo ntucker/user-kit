@@ -43,12 +43,6 @@ It needs `git` and network access to `github.com/ntucker/user-kit`. It adds `PRO
 
 If the script says it `kept` a file, the repository already had process files of its own, and it recorded no version. Ask the person whether to bring those files level with the template; if yes, rewrite each kept file as the template with the repository's values and rules, then run the script again with `--record`.
 
-In your reply:
-
-- Say the sign-off defaults to their Staff reviewer and ask whether they want a different one. For a different one, rewrite the "Sign-off review" value: who posts it and what its approval of a head commit looks like.
-- Ask how thorough reviews should be: simplify and clean-code after every push (the default), or once per PR to spend fewer tokens. For once per PR, edit that step in `PROJECTS.md`.
-- List the steps only they can do. On the repository: give Claude's GitHub App access, allow squash merging, and add Cursor Bugbot and a Staff reviewer for it ([bot template](https://x.ai/bot/qxiHkZRVsbD_Xo7-Faxxi)); without these every PR waits for their merge. Then, once the pull request is merged, send the setup line from the README in their project chat.
-
 The README says how to build and run the project locally as CI does, and:
 
 ````markdown
@@ -67,7 +61,11 @@ To work on this repo through a Claude project on claude.ai:
 
 ## Delivering
 
-The setup is one pull request, the repository's first when it is new, for the person to merge: what you assumed, and the steps only they can do.
+The setup is one pull request, the repository's first when it is new, for the person to merge. In your reply, say what you assumed, and:
+
+- Say the sign-off defaults to their Staff reviewer and ask whether they want a different one. For a different one, rewrite the "Sign-off review" value: who posts it and what its approval of a head commit looks like.
+- Ask how thorough reviews should be: simplify and clean-code after every push (the default), or once per PR to spend fewer tokens. For once per PR, edit that step in `PROJECTS.md`.
+- List the steps only they can do. On the repository: give Claude's GitHub App access, allow squash merging, and add Cursor Bugbot and a Staff reviewer for it, from the bot template whose link you give them (https://x.ai/bot/qxiHkZRVsbD_Xo7-Faxxi); without these every PR waits for their merge. Then, once the pull request is merged, send the setup line from the README in their project chat.
 
 Finish the setup first: its pull request is open and its checks pass before anything of the product is started. Then, for a new repository:
 

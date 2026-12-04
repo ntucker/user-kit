@@ -46,15 +46,17 @@ def files_at(kit: Path, commit: str) -> dict[str, str]:
 
 def commit_with_tree(kit: Path, wanted: str) -> str | None:
     for commit in git(kit, "log", "--format=%H", "--", TEMPLATES).splitlines():
-        if tree_id(kit, commit) == wanted:
+        found = subprocess.run(["git", "rev-parse", "--verify", "--quiet", f"{commit}:{TEMPLATES}"], cwd=kit, capture_output=True, text=True)
+        if found.stdout.strip() == wanted:  # empty for a commit that removed the folder
             return commit
     return None
 
 
 def merge(ours: Path, base: str, theirs: str, tmp: Path) -> bool:
     """Merge the template's change into `ours` in place; False when it left conflict markers."""
-    (tmp / "base").write_text(base)
-    (tmp / "theirs").write_text(theirs)
+    crlf = b"\r\n" in ours.read_bytes()  # a CRLF checkout: give the template sides the same line endings
+    for name, text in (("base", base), ("theirs", theirs)):
+        (tmp / name).write_bytes((text.replace("\n", "\r\n") if crlf else text).encode())
     done = subprocess.run(
         ["git", "merge-file", "--diff3", "-L", "this repository", "-L", "old template", "-L", "new template",
          str(ours), str(tmp / "base"), str(tmp / "theirs")],
@@ -121,7 +123,8 @@ def main() -> None:
                     f"Template version {old_id} is not in the history of {KIT}. "
                     "Pass --base <the kit commit whose templates this repository last took>."
                 )
-            base = files_at(kit, base_commit)
+            known = subprocess.run(["git", "cat-file", "-e", f"{base_commit}^{{commit}}"], cwd=kit, capture_output=True).returncode == 0
+            base = files_at(kit, base_commit) if known else {}
             if not base:
                 sys.exit(f"{base_commit} has no {TEMPLATES}: name a kit commit that has the templates.")
             for name, text in new.items():
