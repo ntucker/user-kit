@@ -1,7 +1,7 @@
 # Project setup
 
-Run once, when a new Claude project starts working on a repository that has a `PROJECTS.md`. The
-coordinator follows these steps; workers don't. `<owner>/<repo>` is that repository.
+Run once, when a new Claude project starts working on `<owner>/<repo>`. The coordinator follows these
+steps; workers don't.
 
 ## 1. Learn the project
 
