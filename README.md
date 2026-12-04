@@ -116,10 +116,10 @@ A factory is a repository where agents in a Claude project take work from idea t
 With [user-kit installed](#install-in-claude-code), for each new project you:
 
 1. Create a project on claude.ai. Attach the repository if it exists, and the upstream repositories it builds on that you own, such as `reactive/silk` for an app.
-2. Send `/user-kit:create-factory <what to build>` in the project chat, for example `/user-kit:create-factory a new app for tracking stock trades`, and answer its questions (name, purpose, repository, visibility).
+2. Send what to build in the project chat, such as `/user-kit:create-factory a new app for tracking stock trades`, and answer its questions (name, purpose, repository, visibility).
 3. Add a Staff reviewer for the repository from [the bot template](https://x.ai/bot/qxiHkZRVsbD_Xo7-Faxxi), merge the setup pull request, and follow the last steps Claude gives you.
 
-Claude does the rest: it creates and attaches the repository, writes its goals, scaffold and process files, opens the setup pull request, and sets up project memory and the weekly process update.
+Claude does the rest: the repository, its goals, scaffold and process files, the setup pull request, project memory and the weekly process update.
 
 To bring a factory up to the latest process later, send `/user-kit:create-factory update this repo's process to the latest` in its project chat.
 
