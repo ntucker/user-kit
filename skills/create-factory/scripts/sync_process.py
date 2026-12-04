@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Copy the project-process templates into a repository, or merge their upstream changes into it.
+"""Copy the project process templates into a repository, or merge their upstream changes into it.
 
     python3 sync_process.py <repository checkout>
 
@@ -19,7 +19,7 @@ import tempfile
 from pathlib import Path
 
 KIT = os.environ.get("USER_KIT_URL", "https://github.com/ntucker/user-kit")
-TEMPLATES = "skills/project-process/templates"
+TEMPLATES = "skills/create-factory/templates"
 RECORD = ".agents/projects/template-version"
 
 

@@ -88,5 +88,5 @@ Work needing the person's PC (local tools, Android builds and checks): read [Per
 
 - When the person sets or corrects a process rule (PRs, reviews, models, reporting, follow-ups), save it to project memory now and tell the coordinator.
 - When a rule here is wrong or out of date, tell the coordinator the same way.
-- The coordinator batches these into one small `docs:` PR to these files for the person to review, then deletes the memories it replaced. A rule every repository would want also goes to the template these files came from (skill "project-process" in `ntucker/user-kit`; a queue item holding the draft when the project can't write there), so other projects get it.
+- The coordinator batches these into one small `docs:` PR to these files for the person to review, then deletes the memories it replaced. A rule every repository would want also goes to the template these files came from (skill "create-factory" in `ntucker/user-kit`; a queue item holding the draft when the project can't write there), so other projects get it.
 - Rules with at most a one-clause reason; history stays in memory. Keep this file to what every task needs: a section only some tasks need moves to `.agents/projects/<topic>.md`, with a one-line pointer here saying when to read it.
