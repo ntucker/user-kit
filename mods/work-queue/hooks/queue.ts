@@ -558,6 +558,7 @@ export function runTool(
   const unknown = Object.keys(input).filter(key => !(key in TOOL_SCHEMA.properties));
   assert(unknown.length === 0, `unknown field ${unknown.join(', ')}; waits go in addWaits`);
   input.clearWaits?.forEach((wait, i) => checkWait(wait, `clearWaits ${i}`));
+  if (input.thread !== undefined) checkNamedThread(input.thread);
   const ran = runAction(queue, input, today, archived);
   if (ran.queue) {
     checkQueue(ran.queue);
@@ -640,12 +641,23 @@ function runAction(
 function assertClaim(item: Item, input: ToolInput) {
   if (input.state !== 'running') return;
   const { thread } = input;
-  assert(
-    thread && thread.title.trim() && (thread.url === undefined || thread.url.trim()),
-    `marking #${item.n} running needs thread, with a title (and url, if any) that is not blank: where the work runs`,
-  );
+  assert(thread, `marking #${item.n} running needs thread: where the work runs`);
   if (item.state === 'running' && item.thread)
     assert(sameThread(item.thread, thread), `#${item.n} is already running in ${threadText(item.thread)}`);
+}
+
+const isFilled = (text: unknown) => typeof text === 'string' && text.trim() !== '';
+
+/**
+ * A thread a call names: a blank title or url names no one, so it could never be told apart.
+ * Stored threads are not held to this, so a file written before it stays readable.
+ */
+function checkNamedThread(thread: unknown) {
+  const t = thread as Record<string, unknown> | null;
+  assert(
+    typeof t === 'object' && t !== null && isFilled(t.title) && (t.url === undefined || isFilled(t.url)),
+    'thread needs a title, and a url if any, that are not blank',
+  );
 }
 
 function patch(item: Item, input: ToolInput, today: string): Item {
