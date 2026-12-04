@@ -225,9 +225,9 @@ export function itemText(queue: Queue, n: number, today: string): string {
 const threadText = (thread: NonNullable<Item['thread']>) =>
   `${thread.title}${thread.url ? ` (${thread.url})` : ''}`;
 
-/** Whether `b` is thread `a`: by url when either has one, else by title */
-const sameThread = (a: NonNullable<Item['thread']>, b: Item['thread']) =>
-  b !== undefined && (a.url || b.url ? a.url === b.url : a.title === b.title);
+/** Whether two threads are the same one: by url when either has one, else by title */
+const sameThread = (a: NonNullable<Item['thread']>, b: NonNullable<Item['thread']>) =>
+  a.url || b.url ? a.url === b.url : a.title === b.title;
 
 function itemLines(
   item: Item,
@@ -498,7 +498,7 @@ export const TOOL_SCHEMA = {
     state: {
       enum: STATES,
       description:
-        'running when work starts (set thread too; refused while another thread runs it), done or dropped when it ends (set outcome)',
+        'running when work starts (with thread; refused while another thread runs it), done or dropped when it ends (set outcome)',
     },
     priority: { enum: PRIORITIES },
     repo: { type: 'string' },
@@ -632,10 +632,14 @@ function runAction(
 }
 
 function patch(item: Item, input: ToolInput, today: string): Item {
-  // only the thread an item runs in may mark it running again: a session that lost the race
-  // to take it reruns its change on the winner's file (apply) and is refused here
-  if (input.state === 'running' && item.state === 'running' && item.thread)
-    assert(sameThread(item.thread, input.thread), `#${item.n} is already running in ${threadText(item.thread)}`);
+  // a claim names its thread, and only that thread may mark the item running again: a session
+  // that lost the race to take it reruns its change on the winner's file (apply, in register.tsx)
+  // and is refused here
+  if (input.state === 'running') {
+    assert(input.thread, `marking #${item.n} running needs thread: where the work runs`);
+    if (item.state === 'running' && item.thread)
+      assert(sameThread(item.thread, input.thread), `#${item.n} is already running in ${threadText(item.thread)}`);
+  }
   const next: Item = { ...item };
   for (const key of ['title', 'brief', 'priority', 'repo', 'source', 'thread', 'outcome'] as const)
     if (input[key] !== undefined) (next as Record<string, unknown>)[key] = input[key];
