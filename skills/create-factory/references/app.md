@@ -31,7 +31,7 @@ The scaffold's home screen shows the brand and the purpose, nothing more. `GOALS
 
 The app's workflows come from this skill, so don't write them: add `--sets app,pages,android` to the command in "The process", leaving out `pages` when the web is not on GitHub Pages and `android` when there is no Android. That adds CI, the Pages deploy with previews, and the APK build. Write a workflow only for what no set covers (another host, iOS).
 
-Read the added workflows for what they call, and leave them as they are: the formatter skips the files a set adds. They need:
+Read the added workflows for what they call, and leave them as they are: add the files a set adds to the formatter's ignore file. They need:
 
 - Scripts `format:check`, `lint`, `typecheck`, `test`, and `check:layout <export folder> <screenshot folder>`, which serves the export under `PAGES_BASE_PATH` and opens it with Playwright.
 - An app config that takes its base path from `PAGES_BASE_PATH` and sets `android.package`, and saved data named with `EXPO_PUBLIC_STORAGE_PREFIX` in front of the app's prefix.

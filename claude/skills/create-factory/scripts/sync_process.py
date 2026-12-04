@@ -14,6 +14,8 @@ marker remains.
 
 --sets <a>,<b>  also take these sets. Recorded sets are taken without being named. To drop a set,
                 delete its line from the record and the files the repository no longer wants.
+                A set's folder is its name in every repository's record, so it is never renamed:
+                add a new set and retire the old one.
 --record        write the current version of each set taken and change nothing else: for a
                 repository whose own files were brought level with the template by hand.
 --base <commit> merge from the templates at that kit commit, when a recorded version is no longer

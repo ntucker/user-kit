@@ -60,6 +60,8 @@ Brief:
 > it is for and who uses it. If you approve, the PR merges with no person looking at it, so approve only
 > what you would merge yourself. Judge from the contract, the code at the head SHA you were given,
 > and the running project, not from what the PR says about itself. Don't edit, commit, push or post.
+> To check out the head, add your own git worktree: this checkout is the worker's, and switching it
+> would move the worker off its branch.
 >
 > 1. Read the contract and note every interface it names: exports, props, file and data formats,
 >    routes, settings, and which module owns what.
