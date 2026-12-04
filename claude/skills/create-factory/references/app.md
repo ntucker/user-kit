@@ -5,7 +5,7 @@ The person's apps start from these choices. Each holds unless they say otherwise
 Ask with the rest in "Before starting":
 
 - The look, as a short concept ("a theater at curtain-up").
-- The platforms: web, Android, iOS, or any mix. The assumed answer is web first plus the phone platforms their computer can build (the process file `person-machine.md` names it): Android on any computer, iOS only on a Mac. Say which you assumed and that the others stay open.
+- The platforms: web, Android, iOS, or any mix. Unanswered, assume web plus the phone platforms their computer can build.
 
 And say what the idea needs that a public site with no server can't give (a server, accounts, shared data, a secret), and ask how they want it provided.
 
