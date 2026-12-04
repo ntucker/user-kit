@@ -86,7 +86,7 @@ When a bug or missing feature belongs in a dependency the person owns, fix it th
 
 ## Person's machine
 
-Work needing the person's PC (local tools, device builds and checks): read [Person's machine](.agents/projects/person-machine.md).
+Work needing the person's computer (local tools, device builds and checks): read [Person's machine](.agents/projects/person-machine.md).
 
 ## Keeping the process current
 

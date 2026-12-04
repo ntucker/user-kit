@@ -1,7 +1,8 @@
 # Person's machine
 
-Work needing the person's PC (local tools) runs on GLADOS, a Windows PC: threads start a Remote
-Control session (`start_remote_control`).
+Work needing the person's computer (local tools) runs there in a Remote Control session
+(`start_remote_control`). `list_devices` shows which of their computers can be reached now: use any
+that can do the work.
 
-Git on Windows has no GitHub sign-in there; WSL's `gh` does. To push from GLADOS, run
-`git -c credential.helper='!gh auth git-credential' push` in WSL.
+What a thread learns about one computer (its system, what is installed, a trap) goes below, under
+that computer's name.

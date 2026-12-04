@@ -40,23 +40,23 @@ Beyond what every factory's `AGENTS.md` has, it carries the choices above that l
 ## What its process files add
 
 - `PROJECTS.md`, "This repository": on GitHub Pages the PR preview is `<site URL>/pr-preview/pr-<N>/`, and it serves the head when the `github-actions[bot]` preview comment names the head and the latest Pages build (`GET /repos/<owner>/<repo>/pages/builds/latest`) is `built` from the tip of `gh-pages` (its `commit` is that branch's head). Another host gets its own address and signal.
-- `.agents/projects/person-machine.md` gains how each phone platform is built and checked on the person's computer. For Android built on Windows:
+- `.agents/projects/person-machine.md` gains how each phone platform is built and checked on the computer that does it. For Android built on Windows:
 
 ```markdown
 Build Android from Windows, not WSL (no Android SDK or Java there). Android checks run a development
-build on GLADOS's one emulator: ask the other threads in your project before using it.
+build on the computer's one emulator: ask the other threads in your project before using it.
 `expo prebuild --clean` drops `cmake.dir` from `android/local.properties`; put
 `cmake.dir=C:/Program Files/CMake` back (forward slashes: the file drops single backslashes), or
 Gradle fails on Windows' path-length limit.
 
-A release build (`gradlew assembleRelease` or `bundleRelease`) runs out of memory on GLADOS with the
-defaults. Cap Metro's workers in `android/app/build.gradle` (`extraPackagerArgs = ["--max-workers",
+A release build (`gradlew assembleRelease` or `bundleRelease`) can run out of memory with the
+defaults. If it does, cap Metro's workers in `android/app/build.gradle` (`extraPackagerArgs = ["--max-workers",
 "2"]` in the `react` block) and run Gradle with `--max-workers=1 -Dorg.gradle.parallel=false`.
 `android/` is generated, so `expo prebuild --clean` drops the cap too: put it back, and never commit
 `android/`.
 
 To put `main` on the person's Android phone, send the APK link in the repository's README: it needs
-no PC or cable. Install over USB only a build of unmerged code.
+no computer or cable. Install over USB only a build of unmerged code.
 ```
 
 ## In the pull request
