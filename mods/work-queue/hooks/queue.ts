@@ -222,6 +222,9 @@ export function itemText(queue: Queue, n: number, today: string): string {
   return item ? itemLines(item, byN, today).join('\n') : `No item #${n}.`;
 }
 
+const threadText = (thread: NonNullable<Item['thread']>) =>
+  `${thread.title}${thread.url ? ` (${thread.url})` : ''}`;
+
 function itemLines(
   item: Item,
   byN: ReadonlyMap<number, Item>,
@@ -237,9 +240,7 @@ function itemLines(
   if (item.repo) lines.push(`Repo: ${item.repo}`);
   if (item.source) lines.push(`Source: ${item.source}`);
   if (item.thread)
-    lines.push(
-      `Thread: ${item.thread.title}${item.thread.url ? ` (${item.thread.url})` : ''}`,
-    );
+    lines.push(`Thread: ${threadText(item.thread)}`);
   if (item.prs?.length) lines.push(`PRs: ${item.prs.join(', ')}`);
   if (item.started) lines.push(`Started: ${item.started}`);
   if (item.ended)
@@ -493,7 +494,7 @@ export const TOOL_SCHEMA = {
     state: {
       enum: STATES,
       description:
-        'running when work starts (set thread too), done or dropped when it ends (set outcome)',
+        'running when work starts (set thread too; refused while another thread runs it), done or dropped when it ends (set outcome)',
     },
     priority: { enum: PRIORITIES },
     repo: { type: 'string' },
@@ -610,6 +611,11 @@ function runAction(
       const found = queue.items.find(item => item.n === input.n);
       const target = found ?? archived.find(item => item.n === input.n);
       assert(target, `no item #${input.n}`);
+      // a second session taking the same item loses, even when it raced the first one's write
+      assert(
+        input.state !== 'running' || target.state !== 'running' || sameThread(target.thread, input.thread),
+        `#${input.n} is already running${target.thread ? ` in ${threadText(target.thread)}` : ''}`,
+      );
       const updated = patch(target, input, today);
       const items =
         found ? queue.items.map(item => (item === found ? updated : item)) : [...queue.items, updated];
@@ -625,6 +631,10 @@ function runAction(
       throw new QueueError('action must be list, get, add, update or history');
   }
 }
+
+/** Whether two threads are the same one: by url when both have one, else by title */
+const sameThread = (a: Item['thread'], b: Item['thread']) =>
+  a !== undefined && b !== undefined && (a.url && b.url ? a.url === b.url : a.title === b.title);
 
 function patch(item: Item, input: ToolInput, today: string): Item {
   const next: Item = { ...item };

@@ -166,6 +166,22 @@ describe('queue tool logic', () => {
     );
   });
 
+  test('refuses taking an item another thread is running', async () => {
+    const take = (n: number, thread?: Item['thread'], queue = QUEUE) =>
+      runTool(queue, { action: 'update', n, state: 'running', thread }, TODAY, []);
+    expect(() => take(6, { title: 'Other' })).toThrow('#6 is already running in Six');
+    expect(() => take(6)).toThrow('#6 is already running in Six');
+    // the thread that runs it can mark it again
+    expect(take(6, { title: 'Six' }).queue).toBeDefined();
+    // a thread is told apart by its url when both have one
+    const byUrl: Queue = { version: 1, items: [item(1, { state: 'running', thread: { title: 'Fix', url: 'u1' } })] };
+    expect(() => take(1, { title: 'Fix', url: 'u2' }, byUrl)).toThrow('#1 is already running in Fix (u1)');
+    expect(take(1, { title: 'Renamed', url: 'u1' }, byUrl).queue).toBeDefined();
+    // handing it over names the new thread without asking to start it again
+    const handed = runTool(QUEUE, { action: 'update', n: 6, thread: { title: 'Other' } }, TODAY, []);
+    expect(handed.queue?.items.find(one => one.n === 6)?.thread).toEqual({ title: 'Other' });
+  });
+
   test('reopening an item clears its end', async () => {
     const reopened = runTool(QUEUE, { action: 'update', n: 9, state: 'queued' }, TODAY, []);
     const nine = reopened.queue?.items.find(one => one.n === 9);
@@ -384,6 +400,18 @@ describe('the plugin', () => {
     );
     expect(await queueTool($, { action: 'add', title: 'Mine', brief: 'B' })).toContain('#13 Mine');
     expect(fs.read().items.slice(-2).map(one => one.n)).toEqual([12, 13]);
+  });
+
+  test('a session that loses the race to take an item is refused', async ($, on) => {
+    const fs = await fakeFs(on, QUEUE);
+    capture(on);
+    const first = { ...QUEUE, items: QUEUE.items.map(one => (one.n === 3 ? { ...one, state: 'running', thread: { title: 'First' } } : one)) };
+    // the first session's write lands while the second one's change runs
+    fs.onNextRead(() => fs.put(FILE, JSON.stringify(first)));
+    expect(await queueTool($, { action: 'update', n: 3, state: 'running', thread: { title: 'Second' } })).toBe(
+      'Error: #3 is already running in First',
+    );
+    expect(fs.read().items.find(one => one.n === 3)?.thread).toEqual({ title: 'First' });
   });
 
   test('a bad call answers with the reason and leaves the file alone', async ($, on) => {
