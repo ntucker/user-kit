@@ -129,10 +129,16 @@ else:
         code = {f: t for f, t in files.items() if re.search(r'\.(tsx?|jsx?)$', f)}
 
         # --- Choices ---------------------------------------------------------------------------------
-        has = {'android': 'android' in cfg or 'android' in pkg.get('scripts', {}), 'ios': a.ios and ('ios' in cfg or '"ios"' in cfgtext or 'ios' in pkg.get('scripts', {}))}  # iOS left open may keep an `ios` config key
-        check('Platforms: the app config and scripts carry the phone platforms the person chose, and no other',
-              has == {'android': not a.no_android, 'ios': a.ios},
-              f"app config keys {sorted(cfg)}; scripts {sorted(pkg.get('scripts', {}))}")
+        # A chosen platform shows in the config, a script or a workflow. One not chosen may keep what Expo's
+        # template gives every app (its config key, its `expo start` script), so only a workflow building it counts.
+        tools = {'android': r'gradlew|assemble(Release|Debug)', 'ios': r'xcodebuild|run:ios'}
+        def built(name):
+            return bool(re.search(rf'(?i)--platform[ =]{name}\b|{tools[name]}', alltext))
+        chosen = {'android': not a.no_android, 'ios': a.ios}
+        has = {name: built(name) or (want and (name in cfg or f'"{name}"' in cfgtext or name in pkg.get('scripts', {})))
+               for name, want in chosen.items()}
+        check('Platforms: the app builds the phone platforms the person chose, and no other',
+              has == chosen, f"built {has}; app config keys {sorted(cfg)}; scripts {sorted(pkg.get('scripts', {}))}")
         _, latest = sh(app, 'npm', 'view', 'expo', 'version')
         check('Stack: the latest Expo SDK, Expo Router, TypeScript, Yarn 4',
               latest.strip().split('.')[0] in deps.get('expo', '') and 'expo-router' in deps and 'typescript' in deps and str(pkg.get('packageManager', '')).startswith('yarn@4'),
@@ -177,7 +183,7 @@ else:
         layout = {n: c for n, c in scripts.items() if 'layout' in n + c}  # the scripts that run the layout check
         def phone(script):  # the script sets a viewport and names a phone's width (sizes are often a list beside the call), or names a phone
             return re.search(r'(?i)viewport', script) and re.search(r'\b(3[2-9]\d|4[0-7]\d)\b', script) or re.search(r"devices\[['\"](iPhone|Pixel|Galaxy)", script)
-        tests = ''.join(t for f, t in files.items() if re.match(r'playwright\.config\.|(tests?|e2e)/', f))  # `playwright test` reads its config and tests folder
+        tests = ''.join(t for f, t in files.items() if re.match(r'playwright\.config\.', f) or re.search(r'(?i)layout[^/]*\.[cm]?[jt]sx?$', f))  # `playwright test` reads its config and tests folder
         sized = [n for n, c in layout.items() if ('playwright test' in c and phone(tests)) or any(phone(files.get(os.path.normpath(f), '')) for f in re.findall(r'[\w./-]+\.[cm]?[jt]sx?', c))]
         check('Checks: a browser script checks the layout at a phone width, and a workflow runs it',
               browser and sized and any(re.search(r'yarn (run )?' + re.escape(n) + r'\b', alltext) for n in sized), f'browser {browser}; scripts {sized or list(layout)}')
