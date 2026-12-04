@@ -1,6 +1,6 @@
 ---
 name: create-factory
-description: Sets a repository up as one of the person's factories - their multi-agent project process (PROJECTS.md, autoland, review passes) as files the repository owns, so agents in a Claude project take work there from idea to merged - and then what its kind of project starts from, such as their app scaffold (Expo with a static web export and Android, Reactive Data Client, a themed Silk UI). Use when the person asks for a new app or project like their others ("another app like this one", a stock app, a backend set up like chess), asks to add PROJECTS.md, autoland or the project process to a repository, or asks to update a repository's process to the latest. Not for a prototype, artifact or script, or for work in a repository that has the process (following it, changing one of its rules, or setting up a Claude project on it), which its own PROJECTS.md covers.
+description: Sets a repository up as one of the person's factories - their multi-agent project process (PROJECTS.md, autoland, review passes) as files the repository owns, so agents in a Claude project take work there from idea to merged - and then what its kind of project starts from, such as their app scaffold (Expo with a static web export and phone builds, Reactive Data Client, a themed Silk UI). Use when the person asks for a new app or project like their others ("another app like this one", a stock app, a backend set up the same way), asks to add PROJECTS.md, autoland or the project process to a repository, or asks to update a repository's process to the latest. Not for a prototype, artifact or script, or for work in a repository that has the process (following it, changing one of its rules, or setting up a Claude project on it), which its own PROJECTS.md covers.
 ---
 
 # Create a factory
@@ -35,7 +35,7 @@ The repository owns its copy of the process: agents there read only the reposito
 python3 <skill-dir>/scripts/sync_process.py <checkout>
 ```
 
-It needs `git` and network access to `github.com/ntucker/user-kit`. It adds `PROJECTS.md`, `.agents/projects/` and `docs/plans/README.md`, and records the template version in `.agents/projects/template-version`. Don't copy or compare the templates by hand. Then:
+It adds `PROJECTS.md`, `.agents/projects/` and `docs/plans/README.md`, and records the template version in `.agents/projects/template-version`. Don't copy or compare the templates by hand. Then:
 
 1. In `PROJECTS.md`, fill in the title, the "This repository" list and the upstream list. The required checks are the jobs that run on a pull request, by the names the workflows give them. Where the repository has none of something (a PR preview, an upstream repository), write "none": the steps that use a value say what happens without it. Leave the other angle-bracket words (`<head>`, `<N>`) and every `{word}` in the other files; the agent doing the work later fills those.
 2. A PR preview comes from whatever hosts the repository's site. Its line gives the address for a PR and the signal that the preview serves the head (a bot comment or a deployment that names the commit), since autoland waits on that signal. Add the preview deploy if the repository has a site and lacks it.
@@ -74,13 +74,4 @@ The setup's pull request is all this skill delivers. Nothing of the product is s
 
 ## Updating the process
 
-On a branch, with the process files committed, run `python3 <skill-dir>/scripts/sync_process.py <checkout>`. It merges what changed in the templates since the recorded version into the repository's files, leaves what the repository changed, and prints one line per file it touched. The result is one pull request for the person to merge.
-
-- `CONFLICT`: the repository and the template changed the same lines, and the script exits non-zero until the markers are gone. Take the template's new wording with the repository's values in it. Where the two disagree on a rule, keep the repository's rule and name the place in the pull request.
-- `added`: a new template file. Fill it in as in "The process".
-- `kept`: a new template file the repository already had under that name. Rewrite it as the template with the repository's values and rules.
-- `removed upstream`: the template dropped or renamed the file. Carry the repository's values to the file that replaced it, then delete it unless the repository still uses it.
-- Read the whole diff before committing. Text that merged cleanly can still be wrong here: a new sentence about something this repository has none of, or one that restates a rule the repository changed. Fix it to fit the repository and name it in the pull request.
-- In the pull request, list what the update changes in how agents work, one line each. A changed step in `.agents/projects/setup.md` is one the project's coordinator has yet to run: name it and tell the coordinator.
-
-If the script says the recorded version is not in the kit's history (the kit rewrote it), find the kit commit whose templates the repository last took, by the date the record last changed, and pass `--base <commit>`.
+On a branch, with the process files committed, run `python3 <skill-dir>/scripts/sync_process.py <checkout>`. It merges what changed in the templates since the recorded version into the repository's files, leaves what the repository changed, and prints what to do with each file it touched and with the result. The result is one pull request for the person to merge.

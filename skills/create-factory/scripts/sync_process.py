@@ -29,6 +29,13 @@ from pathlib import Path
 KIT = os.environ.get("USER_KIT_URL", "https://github.com/ntucker/user-kit")
 TEMPLATES = "skills/create-factory/templates"
 RECORD = ".agents/projects/template-version"
+AFTER_UPDATE = """
+Read the whole diff before committing. Text that merged cleanly can still be wrong here: a new
+sentence about something this repository has none of, or one that restates a rule the repository
+changed. Fix it to fit the repository and name it in the pull request.
+In the pull request, list what the update changes in how agents work, one line each. A changed step
+in .agents/projects/setup.md is one the project's coordinator has yet to run: name it and tell the
+coordinator."""
 
 
 def git(cwd: Path, *args: str) -> str:
@@ -128,7 +135,7 @@ def main() -> None:
             if base_commit is None:
                 sys.exit(
                     f"Template version {old_id} is not in the history of {KIT}. "
-                    "Pass --base <the kit commit whose templates this repository last took>."
+                    "Pass --base <the kit commit whose templates this repository last took>, found by the date the record last changed."
                 )
             known = subprocess.run(["git", "cat-file", "-e", f"{base_commit}^{{commit}}"], cwd=kit, capture_output=True).returncode == 0
             base = files_at(kit, base_commit) if known else {}
@@ -140,9 +147,9 @@ def main() -> None:
                     if not target.exists():
                         target.parent.mkdir(parents=True, exist_ok=True)
                         target.write_text(text)
-                        print(f"added     {name}")
+                        print(f"added     {name} (fill in this repository's values)")
                     else:
-                        print(f"kept      {name} (new in the template, already here: bring it level by hand)")
+                        print(f"kept      {name} (new in the template, already here: rewrite it as the template with this repository's values and rules)")
                 elif not target.exists():
                     print(f"skipped   {name} (the repository removed it)")
                 elif base[name] == text:
@@ -150,9 +157,10 @@ def main() -> None:
                 elif merge(target, base[name], text, tmp):
                     print(f"merged    {name}")
                 else:
-                    print(f"CONFLICT  {name} (resolve the markers)")
+                    print(f"CONFLICT  {name} (take the template's new wording with this repository's values; where the two disagree on a rule, keep the repository's rule and name the place in the pull request)")
             for name in base.keys() - new.keys():
-                print(f"removed upstream: {name}")
+                print(f"removed upstream: {name} (carry this repository's values to the file that replaced it, then delete it unless the repository still uses it)")
+            print(AFTER_UPDATE)
         record.parent.mkdir(parents=True, exist_ok=True)
         record.write_text(new_id + "\n")
         if unresolved(repo, list(new)):
