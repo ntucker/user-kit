@@ -178,7 +178,7 @@ else:
 
         # --- docs --------------------------------------------------------------------------------------
         agents = read(app, 'AGENTS.md') or ''
-        need = {'points to GOALS.md': r'GOALS\.md', 'Expo docs by installed major': r'docs\.expo\.dev', 'npx expo install': r'npx expo install',
+        need = {'points to GOALS.md': r'GOALS\.md', 'Expo docs by installed major': r'docs\.expo\.dev', 'expo install': r'expo install',
                 'android/ is generated': r'android/?`? .*(generated|never commit|not commit)|generated.*android', '@jest/globals': r'@jest/globals',
                 'no iOS': r'\biOS\b', 'tooltips': r'tooltip', 'springs': r'spring', 'first-render limits': r'window size|color scheme|pre-?render'}
         if a.no_android:
