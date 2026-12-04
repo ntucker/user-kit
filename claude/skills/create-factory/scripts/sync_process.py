@@ -20,10 +20,12 @@ Templates come from a fresh clone of the kit, so the recorded version can be fou
 
 from __future__ import annotations
 
+import argparse
 import os
 import subprocess
 import sys
 import tempfile
+from collections.abc import Iterable
 from pathlib import Path
 
 KIT = os.environ.get("USER_KIT_URL", "https://github.com/ntucker/user-kit")
@@ -81,31 +83,37 @@ def merge(ours: Path, base: str, theirs: str, tmp: Path) -> bool:
     return done.returncode == 0
 
 
-def unresolved(repo: Path, names: list[str]) -> list[str]:
+def write(path: Path, text: str) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text)
+
+
+def unresolved(repo: Path, names: Iterable[str]) -> list[str]:
     return [n for n in names if (repo / n).exists() and "<<<<<<< this repository" in (repo / n).read_text()]
 
 
 def main() -> None:
-    args = sys.argv[1:]
-    record_only = "--record" in args
-    base_arg = args[args.index("--base") + 1] if "--base" in args[:-1] else None
-    paths = [a for a in args if a not in ("--record", "--base", base_arg)]
-    if len(paths) != 1 or (record_only and base_arg):
-        sys.exit(__doc__)
-    repo = Path(paths[0]).resolve()
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("checkout", type=Path)
+    how = parser.add_mutually_exclusive_group()
+    how.add_argument("--record", action="store_true")
+    how.add_argument("--base")
+    args = parser.parse_args()
+    record_only, base_arg = args.record, args.base
+    repo = args.checkout.resolve()
     if not (repo / ".git").exists():
         sys.exit(f"{repo} is not the top of a git checkout.")
     record = repo / RECORD
     with tempfile.TemporaryDirectory() as tmp_name:
         tmp = Path(tmp_name)
         kit = tmp / "kit"
-        if subprocess.run(["git", "clone", "--quiet", KIT, str(kit)]).returncode != 0:
+        if subprocess.run(["git", "clone", "--quiet", "--bare", "--single-branch", "--no-tags", KIT, str(kit)]).returncode != 0:
             sys.exit(f"Could not clone {KIT}: this needs git and network access to it.")
         new = files_at(kit, "HEAD")
         if not new:
             sys.exit(f"{KIT} has no {TEMPLATES} on its default branch.")
         new_id = tree_id(kit, "HEAD")
-        left = unresolved(repo, list(new))
+        left = unresolved(repo, new)
         if left:
             sys.exit("Resolve the conflict markers first: " + ", ".join(left))
 
@@ -119,8 +127,7 @@ def main() -> None:
                     kept = True
                     print(f"kept      {name} (already in the repository, not from the template)")
                     continue
-                target.parent.mkdir(parents=True, exist_ok=True)
-                target.write_text(text)
+                write(target, text)
                 print(f"added     {name}")
             if kept:
                 sys.exit("No version recorded: bring the kept files level with the template, then rerun with --record.")
@@ -145,8 +152,7 @@ def main() -> None:
                 target = repo / name
                 if name not in base:
                     if not target.exists():
-                        target.parent.mkdir(parents=True, exist_ok=True)
-                        target.write_text(text)
+                        write(target, text)
                         print(f"added     {name} (fill in this repository's values)")
                     else:
                         print(f"kept      {name} (new in the template, already here: rewrite it as the template with this repository's values and rules)")
@@ -161,9 +167,8 @@ def main() -> None:
             for name in base.keys() - new.keys():
                 print(f"removed upstream: {name} (carry this repository's values to the file that replaced it, then delete it unless the repository still uses it)")
             print(AFTER_UPDATE)
-        record.parent.mkdir(parents=True, exist_ok=True)
-        record.write_text(new_id + "\n")
-        if unresolved(repo, list(new)):
+        write(record, new_id + "\n")
+        if unresolved(repo, new):
             sys.exit(1)
 
 

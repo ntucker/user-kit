@@ -13,8 +13,7 @@ here=$(cd "$(dirname "$0")" && pwd)
 as() { git -c user.name=eval -c user.email=eval@example.com "$@"; }
 rm -rf "$run" && mkdir -p "$run/bin" "$run/remotes/reactive" "$run/remotes/ntucker" "$run/skills"
 cp "$here/gh-shim.sh" "$run/bin/gh" && chmod +x "$run/bin/gh"
-git clone --quiet "$silk" "$run/silk.tmp"
-git clone --quiet --bare "$run/silk.tmp" "$run/remotes/reactive/silk.git" && rm -rf "$run/silk.tmp"
+git clone --quiet --bare --single-branch "$silk" "$run/remotes/reactive/silk.git"
 git -C "$run/remotes/reactive/silk.git" remote remove origin
 cp -r "$kit/skills/create-factory" "$run/skills/" && rm -rf "$run/skills/create-factory/evals"
 if [ -n "$book" ]; then cp -r "$book" "$run/order-book" && rm -rf "$run/order-book/.git"; fi
