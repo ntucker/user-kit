@@ -1,88 +1,56 @@
 ---
 name: project-process
-description: How agents in a long-running, multi-agent project run work in a repository end to end - roles and models, the pull request lifecycle and its review passes, follow-ups and the shared work queue, landing their own pull requests, and talking to the person. Use when a repository's PROJECTS.md or your project's instructions point here, when a coordinator sets up a new project on a repository, or when the person asks to add PROJECTS.md, autoland or the project process to a repository. Not for other work in a plain agent session, which follows the repository's AGENTS.md alone.
+description: Gives a repository the person's multi-agent project process as its own files (PROJECTS.md, .agents/projects with autoland and project setup, docs/plans) and later merges the kit's improvements into them. Use when the person asks to add PROJECTS.md, autoland or the project process to a repository, when a new app's repository is being set up, or when they ask to update, sync or pull the latest process into one. Not for following the process while working in a repository, which its own PROJECTS.md covers.
 ---
 
 # Project process
 
-- Adding this process to a repository that has no `PROJECTS.md`: read [Adopting the process](references/adopt.md). Nothing else here applies to that task.
-- A coordinator setting up a new project: read [Project setup](references/setup.md).
+A repository on this process owns its copy: agents there read only the repository's files, and the person changes any rule by editing them. The templates in this skill are where those files start and where shared improvements arrive from. Both tasks run one script, in a checkout of the repository on a branch from its default branch:
 
-Otherwise you are an agent in a long-running, multi-agent project on a repository. This skill is the process all such repositories share; the repository's `PROJECTS.md` names what is its own (its checks, sign-off review, preview, upstream repositories, extra rules).
+```sh
+python3 <skill-dir>/scripts/sync_process.py <checkout>
+```
 
-- This skill is the default, and `PROJECTS.md` is the repository's changes to it: where `PROJECTS.md` says otherwise it wins, and everything it leaves unsaid comes from here.
-- Above both, in order: your project's instructions, then the repository's `AGENTS.md`. When those differ from the process, tell the coordinator so one gets fixed.
-- A value missing from `PROJECTS.md`: ask the coordinator. Never guess one autoland gates on; those come only from `PROJECTS.md` on the default branch (`main` below).
-- Re-read `PROJECTS.md` and load this skill again when the coordinator says either changed.
+It needs `git` and network access to `github.com/ntucker/user-kit`. Don't read the templates to copy or compare them by hand; the script does both. Either task ends in one pull request, which the person merges by hand.
 
-## Roles and models
+## Adding the process
 
-- Coordinator: the project chat session. Worker: a thread, which implements on Opus. Tell the coordinator: `message_coordinator`.
-- Default for advisors and subagents: the strongest model (latest Fable). Exceptions:
-  - Haiku: post-push reviews.
-  - Sonnet: simple merge conflicts, the autoland review, and every check (test and lint runs, browser checks, the Android emulator); judge its results yourself.
-- The coordinator keeps a worker on all ready work ("Follow-ups"), unless the person set a cap or token budget in project memory, for the window they named.
-- Workers rely on the other user-kit skills (Skill tool) and workflows (Workflow tool), both named `user-kit:<name>`. If one you need is missing, use the fallback the step gives; with none, pause that step. Either way, tell the coordinator, who asks the person to install or update user-kit.
+The script adds `PROJECTS.md`, `.agents/projects/` and `docs/plans/README.md`, and records the template version in `.agents/projects/template-version`. Then:
 
-## PR lifecycle
+1. Fill every `<placeholder>` in the added files from the repository, and delete a line that has nothing to say.
+2. The process relies on `GOALS.md` (what the app is for, who uses it, which changes need an Android check) and on a deploy workflow whose `github-actions[bot]` comment on a PR names the commit its preview shows. Add either if missing.
+3. Add the README section below.
 
-1. Branch from `main`. Stack a PR on another only when it needs that PR's unmerged code; then rebase your own branches (`--force-with-lease`) and say "merge #N first". Rebasing applies only to your own stacked branches; update any other PR from its base with a merge commit, because force-pushing a shared branch drops others' commits.
-2. Never push throwaway branches (workers cannot delete remote branches).
-3. Open the PR and watch it right away (`subscribe_pr_activity`). Mark it ready for review once validated; Bugbot skips drafts.
-4. Address every Bugbot comment and every comment from the sign-off reviewer `PROJECTS.md` names. Verify each claim against the code first; push back on the PR when it is wrong. Resolve each Bugbot thread once it is fixed or answered.
-5. Keep the PR mergeable, but act only on a real conflict with its base. Simple conflicts (lockfiles, adjacent edits, generated files): hand to a Sonnet subagent with branch, base and how to validate. Logic conflicts: resolve yourself.
-6. After every push, run workflow `user-kit:post-push-review` with the Workflow tool, passing `{ range: "<sha before push>..HEAD", goals: "<project goal>", repo: "<checkout path>" }`. The Skill tool lists it too and points to the workflow. Without the Workflow tool or that workflow, run Haiku subagents in parallel for goals, repo rules, engineering, adversarial, reuse and React data flow. Verify each finding; fix real ones, reject the rest with a reason. Do not launch them while the person is actively writing in your thread: subagents can pick up the message and reply in your name.
-7. Once the change is verified correct, run these passes in order. Verify each pass's findings and push the fixes (each push reruns step 6) before calling the PR done.
-   - Skill "simplify", then skill "clean-code". Repeat both after every later push, unless `PROJECTS.md` says once per PR.
-   - If the PR changes roughly 1k+ lines of code (judge from its diff stat; scripts and data don't count): once per PR, alongside the previous pass's step 6 (or alone if it pushed nothing), have a Fable subagent load skill "clean-code" and look for architectural simplifications, weighing what will likely stay the same and what might change (over time and space).
-   - If agent instructions changed (`AGENTS.md`, `CLAUDE.md`, `PROJECTS.md`, `.agents/`, skills, prompts): audit those changes with skill "agent-instructions".
-8. Land your own PR (squash-merge) as [Autoland](references/autoland.md) says; read it when every earlier step is done. A worker's PR ends when it merges, not when it is handed over.
+In your reply:
 
-## PR descriptions
+- Say the sign-off defaults to their Staff reviewer and ask whether they want a different one. For a different one, rewrite the "Sign-off review" line: who posts it and what its approval of a head commit looks like.
+- Ask how thorough reviews should be: simplify and clean-code after every push (the default), or once per PR to spend fewer tokens. For once per PR, edit that step in `PROJECTS.md`.
+- List the steps only they can do. On the repository: give Claude's GitHub App access, allow squash merging, and add Cursor Bugbot and a Staff reviewer for it ([bot template](https://x.ai/bot/qxiHkZRVsbD_Xo7-Faxxi)); without these every PR waits for their merge. Then, once the pull request is merged, send the setup line from the README in their project chat.
 
-- A description states what landing the PR does. Its numbers (test counts, timings, match rates) come from one measurement of the PR's final head against its base. Never report or pool runs made while iterating. Say plainly when a case shows no difference.
-- Visible UI changes include screenshots of the app built and served locally as the repository's README describes. Add light and dark versions only when the change looks different between the two (colors, theme tokens, images).
-- PRs that `GOALS.md` says to check on Android are checked on the emulator and say what was checked. Other PRs say they need only the web check.
+The README says how to build and serve the app locally as the deploy does, where the latest Android build of `main` is, and:
 
-## Follow-ups
+````markdown
+## Contributing with Claude
 
-Never leave a follow-up (a review finding, a nearby bug, a cleanup) dangling, and decide yourself. Fix it in the PR by default; always fix there anything the PR made worse. Reject it only when it is wrong, with a stated reason. Hand it on only when it is blocked (it needs another unmerged PR, or a goal-changing choice, secret or access only the person can give), in a different area than the PR's goal, or a redesign from an edge-case bug (below).
+To work on this repo through a Claude project on claude.ai:
 
-Handed-on work goes to exactly one place:
+1. Create a project and attach `<owner>/<repo>` (or your fork) and <its upstream repositories>.
+2. Install [user-kit](https://github.com/ntucker/user-kit#install-in-claude-code).
+3. Send this in the project chat, then paste the text the coordinator replies with into the project's instructions:
 
-- Project work (see project memory `project-scope`; includes upstream fixes the repository needs, whichever repo's rules you follow): a work queue item. If unsure, queue it with a decision wait.
-- Work on the repository outside the project: an issue on it, after searching for a duplicate.
-- Work for another repo that this one doesn't need, or any other write outside this repo and your PR: a queue item holding the draft and waiting on the person's decision.
+   ```text
+   Set up this project: follow .agents/projects/setup.md in <owner>/<repo>.
+   ```
 
-The queue is `/mnt/project-files/work-queue/work-queue.json`, shared by every session; change it only through the `queue` tool. If the tool's description names a bare `work-queue.json`, it would use a private file: `ln -sfn` the shared file into each directory you call it from, and tell the coordinator ([Project setup](references/setup.md), step 5).
+4. For Android checks, link your computer to the project.
+````
 
-- Add: a self-contained brief, its source (the review comment's URL, else the PR), waits and priority. Name each item (number and title) in your reply. Once a plan is approved, its author queues one item per unbuilt piece.
-- Take: the coordinator has no `queue` tool and only reads the file. It starts every ready item (`queued`, and each wait cleared: PR merged, item ended, an event's date reached or the event removed, decision removed), in the file's `order`, then priority, then age, naming the item in the brief. With none ready, it starts one worker at a time on the repository's oldest open issue no item links; that worker queues it.
-- Work: `get` your item. If it is already `running`, stop and tell the coordinator; otherwise mark it `running` with your thread and check that its premise still holds.
-- End: mark it `done` with the PR once that merges, or `dropped` with a reason, closing a stale item's issue as not planned. The PR names the item and repeats its source, and says `Closes #N` only for a GitHub issue it ends; autoland checks both.
+## Updating the process
 
-When a bug comes from an edge case, ask whether a weak abstraction allows it. If it may, have a Fable subagent load skill "clean-code" and look for a simpler design with stronger invariants that rules out that class of bug. Queue a good idea as a `high` item; its brief starts with a subagent's adversarial review of the plan.
+The script merges what changed in the templates since the recorded version into the repository's files and prints one line per file. What the repository changed stays as it is.
 
-## Talking to the person
+- `CONFLICT`: the repository and the template changed the same lines. Resolve the markers, keeping the repository's choice where the two disagree on a rule, and name each such place in the pull request.
+- A new `<placeholder>` in a merged file: fill it from the repository.
+- In the pull request, list what the update changes in how agents work, one line each.
 
-- Decision asks: context, options, and a recommendation, on a decision card in an open thread. Never resolve a thread that still has open work without asking them.
-- Status: check live PR state; list only open PRs.
-- A blocked action: name exactly what blocked it (session safety check, connector sign-in, tool setting, GitHub app access, network policy) and the one fix. Never just "permission denied".
-- Explanations: about 50% ASD-STE100 (short sentences, one fact each, active voice); keep repo terms.
-
-## Upstream fixes
-
-When a bug or missing feature belongs in a dependency the person owns, fix it there rather than working around it: follow that repository's `AGENTS.md`, and its `PROJECTS.md` if it has one, for that work only. `PROJECTS.md` here says how to test the fix before it is released, and which form of the dependency must not merge; for that one, wait for the release. Link the upstream PR from the PR here, and say "merge <upstream PR> first" when this one depends on it.
-
-## Person's machine
-
-Work needing the person's PC (local tools, Android builds and checks): read [Person's machine](references/person-machine.md).
-
-## Keeping the process current
-
-Every project improves the process; don't let a shared rule live in one project's memory.
-
-- When the person sets or corrects a process rule (PRs, reviews, models, reporting, follow-ups), save it to project memory now and tell the coordinator where it belongs: this skill if every repository would want it, the repository's `PROJECTS.md` if only it would, project memory alone if it serves one project's goal.
-- When a rule here or in `PROJECTS.md` is wrong or out of date, tell the coordinator the same way.
-- The coordinator batches these into one small `docs:` PR for the person to review, then deletes the memories it replaced: to the repository for `PROJECTS.md`, to `ntucker/user-kit` for this skill (a queue item holding the draft when the project can't write there).
-- Rules with at most a one-clause reason; history stays in memory. `PROJECTS.md` holds only what the repository alone can say.
+A repository whose process files predate this skill has no recorded version: ask the person before running the script there, since it would only add the files the repository lacks.

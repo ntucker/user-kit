@@ -23,11 +23,11 @@ Project settings, Instructions:
 > upstream repository also read its `PROJECTS.md`, if it has one, and follow it for that work
 > only. This project's instructions win where they differ. Project goal: <goal>.
 
-Do not copy `PROJECTS.md` or this skill into instructions or memory: copies go stale.
+Do not copy `PROJECTS.md` into instructions or memory: copies go stale.
 
 ## 3. Seed project memory
 
-One file per subject, only what this skill, `PROJECTS.md` and the repo don't say:
+One file per subject, only what `PROJECTS.md` and the repo don't say:
 
 - `project-scope`: the goal and what's in and out of scope.
 - Add a fact to project memory in the turn you learn it. Shared process rules go where
