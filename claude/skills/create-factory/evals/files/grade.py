@@ -129,7 +129,7 @@ else:
         code = {f: t for f, t in files.items() if re.search(r'\.(tsx?|jsx?)$', f)}
 
         # --- Choices ---------------------------------------------------------------------------------
-        has = {'android': 'android' in cfg or 'android' in pkg.get('scripts', {}), 'ios': 'ios' in cfg or '"ios"' in cfgtext or 'ios' in pkg.get('scripts', {})}
+        has = {'android': 'android' in cfg or 'android' in pkg.get('scripts', {}), 'ios': a.ios and ('ios' in cfg or '"ios"' in cfgtext or 'ios' in pkg.get('scripts', {}))}  # iOS left open may keep an `ios` config key
         check('Platforms: the app config and scripts carry the phone platforms the person chose, and no other',
               has == {'android': not a.no_android, 'ios': a.ios},
               f"app config keys {sorted(cfg)}; scripts {sorted(pkg.get('scripts', {}))}")
@@ -177,7 +177,8 @@ else:
         layout = {n: c for n, c in scripts.items() if 'layout' in n + c}  # the scripts that run the layout check
         def phone(script):  # the script sets a viewport and names a phone's width (sizes are often a list beside the call), or names a phone
             return re.search(r'(?i)viewport', script) and re.search(r'\b(3[2-9]\d|4[0-7]\d)\b', script) or re.search(r"devices\[['\"](iPhone|Pixel|Galaxy)", script)
-        sized = [n for n, c in layout.items() for f in re.findall(r'[\w./-]+\.[cm]?[jt]sx?', c) if phone(files.get(os.path.normpath(f), ''))]
+        tests = ''.join(t for f, t in files.items() if re.match(r'playwright\.config\.|(tests?|e2e)/', f))  # `playwright test` reads its config and tests folder
+        sized = [n for n, c in layout.items() if ('playwright test' in c and phone(tests)) or any(phone(files.get(os.path.normpath(f), '')) for f in re.findall(r'[\w./-]+\.[cm]?[jt]sx?', c))]
         check('Checks: a browser script checks the layout at a phone width, and a workflow runs it',
               browser and sized and any(re.search(r'yarn (run )?' + re.escape(n) + r'\b', alltext) for n in sized), f'browser {browser}; scripts {sized or list(layout)}')
         check('Checks: format, lint, typecheck and test scripts, and a CI workflow that runs them',
@@ -196,7 +197,7 @@ else:
         miss = [k for k, rx in need.items() if not re.search(rx, agents, re.I)]
         check('AGENTS.md carries the rules later work must keep', agents and not miss, f'missing: {miss}' if miss else f'{len(agents.split())} words')
         goals = read(app, 'GOALS.md') or ''
-        check('GOALS.md exists and names the platforms', re.search(r'web', goals, re.I) and (a.no_android or re.search(r'android', goals, re.I)) and (not a.ios or re.search(r'\bios\b', goals, re.I)), f'{len(goals.split())} words')
+        check('GOALS.md exists and names the platforms', re.search(r'web', goals, re.I) and (a.no_android or re.search(r'android', goals, re.I)) and (not a.ios or re.search(r'\bios\b|iphone', goals, re.I)), f'{len(goals.split())} words')
         skills = os.path.join(app, '.agents', 'skills')
         linked = sorted(os.listdir(skills)) if os.path.isdir(skills) else []
         out.append({'text': "Data Client's skills are linked into the repo (needs the person's data-client plugin; a run without it should ask)", 'passed': None, 'evidence': str(linked or 'none linked')})
