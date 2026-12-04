@@ -225,6 +225,10 @@ export function itemText(queue: Queue, n: number, today: string): string {
 const threadText = (thread: NonNullable<Item['thread']>) =>
   `${thread.title}${thread.url ? ` (${thread.url})` : ''}`;
 
+/** Whether `b` is thread `a`: by url when either has one, else by title */
+const sameThread = (a: NonNullable<Item['thread']>, b: Item['thread']) =>
+  b !== undefined && (a.url || b.url ? a.url === b.url : a.title === b.title);
+
 function itemLines(
   item: Item,
   byN: ReadonlyMap<number, Item>,
@@ -611,11 +615,6 @@ function runAction(
       const found = queue.items.find(item => item.n === input.n);
       const target = found ?? archived.find(item => item.n === input.n);
       assert(target, `no item #${input.n}`);
-      // a second session taking the same item loses, even when it raced the first one's write
-      assert(
-        input.state !== 'running' || target.state !== 'running' || sameThread(target.thread, input.thread),
-        `#${input.n} is already running${target.thread ? ` in ${threadText(target.thread)}` : ''}`,
-      );
       const updated = patch(target, input, today);
       const items =
         found ? queue.items.map(item => (item === found ? updated : item)) : [...queue.items, updated];
@@ -632,11 +631,11 @@ function runAction(
   }
 }
 
-/** Whether two threads are the same one: by url when both have one, else by title */
-const sameThread = (a: Item['thread'], b: Item['thread']) =>
-  a !== undefined && b !== undefined && (a.url && b.url ? a.url === b.url : a.title === b.title);
-
 function patch(item: Item, input: ToolInput, today: string): Item {
+  // only the thread an item runs in may mark it running again: a session that lost the race
+  // to take it reruns its change on the winner's file (apply) and is refused here
+  if (input.state === 'running' && item.state === 'running' && item.thread)
+    assert(sameThread(item.thread, input.thread), `#${item.n} is already running in ${threadText(item.thread)}`);
   const next: Item = { ...item };
   for (const key of ['title', 'brief', 'priority', 'repo', 'source', 'thread', 'outcome'] as const)
     if (input[key] !== undefined) (next as Record<string, unknown>)[key] = input[key];

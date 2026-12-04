@@ -171,12 +171,17 @@ describe('queue tool logic', () => {
       runTool(queue, { action: 'update', n, state: 'running', thread }, TODAY, []);
     expect(() => take(6, { title: 'Other' })).toThrow('#6 is already running in Six');
     expect(() => take(6)).toThrow('#6 is already running in Six');
+    const threadOf = (queue: Queue | undefined, n: number) => queue?.items.find(one => one.n === n)?.thread;
     // the thread that runs it can mark it again
-    expect(take(6, { title: 'Six' }).queue).toBeDefined();
-    // a thread is told apart by its url when both have one
+    expect(threadOf(take(6, { title: 'Six' }).queue, 6)).toEqual({ title: 'Six' });
+    // a thread is told apart by its url when either has one
     const byUrl: Queue = { version: 1, items: [item(1, { state: 'running', thread: { title: 'Fix', url: 'u1' } })] };
     expect(() => take(1, { title: 'Fix', url: 'u2' }, byUrl)).toThrow('#1 is already running in Fix (u1)');
-    expect(take(1, { title: 'Renamed', url: 'u1' }, byUrl).queue).toBeDefined();
+    expect(() => take(1, { title: 'Fix' }, byUrl)).toThrow('#1 is already running in Fix (u1)');
+    expect(threadOf(take(1, { title: 'Renamed', url: 'u1' }, byUrl).queue, 1)).toEqual({ title: 'Renamed', url: 'u1' });
+    // with no thread recorded, there is no one to refuse for
+    const unowned: Queue = { version: 1, items: [item(1, { state: 'running' })] };
+    expect(threadOf(take(1, { title: 'Mine' }, unowned).queue, 1)).toEqual({ title: 'Mine' });
     // handing it over names the new thread without asking to start it again
     const handed = runTool(QUEUE, { action: 'update', n: 6, thread: { title: 'Other' } }, TODAY, []);
     expect(handed.queue?.items.find(one => one.n === 6)?.thread).toEqual({ title: 'Other' });
