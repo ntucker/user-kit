@@ -117,7 +117,7 @@ With [user-kit installed](#install-in-claude-code), for each new project you:
 
 1. Create a project on claude.ai. Attach the repository if it exists, and the upstream repositories it builds on that you own, such as `reactive/silk` for an app.
 2. Send `/user-kit:create-factory <what to build>` in the project chat, for example `/user-kit:create-factory a new app for tracking stock trades`, and answer its questions (name, purpose, repository, visibility).
-3. On the GitHub repository, allow squash merging and add a Staff reviewer. If Claude's GitHub App and Cursor Bugbot are not set to cover all your repositories, add the repository to them too. Then merge the setup pull request.
+3. Add a Staff reviewer for the repository from [the bot template](https://x.ai/bot/qxiHkZRVsbD_Xo7-Faxxi), then merge the setup pull request.
 4. Send the setup line Claude gives you in the project chat, and paste the text it replies with into the project's instructions.
 
 Claude does the rest: it creates and attaches the repository, writes its goals, scaffold and process files, opens the setup pull request, and sets up project memory and the weekly process update.
