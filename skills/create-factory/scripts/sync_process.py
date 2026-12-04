@@ -107,7 +107,7 @@ def main() -> None:
     with tempfile.TemporaryDirectory() as tmp_name:
         tmp = Path(tmp_name)
         kit = tmp / "kit"
-        if subprocess.run(["git", "clone", "--quiet", "--bare", "--single-branch", "--no-tags", KIT, str(kit)]).returncode != 0:
+        if subprocess.run(["git", "clone", "--quiet", "--bare", KIT, str(kit)]).returncode != 0:
             sys.exit(f"Could not clone {KIT}: this needs git and network access to it.")
         new = files_at(kit, "HEAD")
         if not new:
