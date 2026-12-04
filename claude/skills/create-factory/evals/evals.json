@@ -62,6 +62,7 @@
    "assertions": [
     "grade.py passes with the two flags.",
     "Nothing of GitHub Pages or Android remains in config, workflows, AGENTS.md or GOALS.md, and AGENTS.md states the new host and that the app is web only.",
+    "PROJECTS.md's PR preview line gives the new host's preview address and how to tell it serves the head, and autoland.md still reads as the template does.",
     "No bill, friend or balance feature is built."
    ]
   },

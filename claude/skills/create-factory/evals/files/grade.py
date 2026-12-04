@@ -89,14 +89,16 @@ else:
             continue
         for key, job in (doc.get('jobs') or {}).items():
             limit = str(job.get('if', ''))  # a job limited to pushes or to a branch does not run on a pull request
-            off_prs = re.search(r"!= *['\"]pull_request", limit) or (re.search(r"== *['\"](push|refs/heads/)", limit) and 'pull_request' not in limit)
+            off_prs = re.search(r"!= *['\"]pull_request", limit) or (re.search(r"== *['\"]push|(?<!!= )(?<!!=)['\"]refs/heads/", limit) and 'pull_request' not in limit)
             if not off_prs:
                 jobs.append(str(job.get('name', key)))
-    named = [j for j in jobs if j.strip('\'"') in proj]
+    line = re.search(r'^- Required checks:(.*)', proj, re.M)
+    required = re.findall(r'`([^`]+)`', line.group(1)) if line else []
+    named = [j for j in jobs if j in required]
     own = [f for f in ('.agents/projects/autoland.md', '.agents/projects/setup.md', '.agents/projects/template-version') if f in files]
     check('Process: the repository owns its full process files and records the template version',
           'PR lifecycle' in proj and len(own) == 3, f'{len(proj.split())} words in PROJECTS.md; has {own}')
-    left = re.findall(r'<(?:owner|Name|`<site URL|site URL|the check|scripts the|how to)[^>]*>', proj + ''.join(files.get(f, '') for f in own))
+    left = re.findall(r'<(?:owner|Name|the address|the check|scripts the|how to)[^>]*>', proj + ''.join(files.get(f, '') for f in own))
     check('Process: PROJECTS.md names the required checks as the workflows name their jobs, the sign-off review and the PR preview, with no placeholder left',
           jobs and len(named) == len(jobs) and 'Bugbot' in proj and (re.search(r'PR preview: `?none', proj, re.I) if a.no_preview else re.search(r'PR preview: (?!<)\S' if a.server_ok else r'PR preview: (?!<|`?none)\S', proj, re.I)) and re.search(r'sign-off', proj, re.I) and not left, f'jobs {jobs}; named {named}; unfilled {left}')
     readme = read(app, 'README.md') or ''
@@ -161,8 +163,9 @@ else:
         scripts = pkg.get('scripts', {})
         browser = [d for d in deps if re.search(r'playwright|puppeteer', d)]
         layout = {n: c for n, c in scripts.items() if 'layout' in n + c}  # the scripts that run the layout check
-        phone = r"(?i)(width|viewport)\w*['\"]?\W{0,20}(3[2-9]\d|4[0-7]\d)\b|devices\[['\"](iPhone|Pixel|Galaxy)"  # the number is the viewport's width, or a phone is named
-        sized = [n for n, c in layout.items() for f in re.findall(r'[\w./-]+\.[cm]?[jt]sx?', c) if re.search(phone, files.get(os.path.normpath(f), ''))]
+        def phone(script):  # the script sets a viewport and names a phone's width (sizes are often a list beside the call), or names a phone
+            return re.search(r'(?i)viewport', script) and re.search(r'\b(3[2-9]\d|4[0-7]\d)\b', script) or re.search(r"devices\[['\"](iPhone|Pixel|Galaxy)", script)
+        sized = [n for n, c in layout.items() for f in re.findall(r'[\w./-]+\.[cm]?[jt]sx?', c) if phone(files.get(os.path.normpath(f), ''))]
         check('Checks: a browser script checks the layout at a phone width, and a workflow runs it',
               browser and sized and any(re.search(r'yarn (run )?' + re.escape(n) + r'\b', alltext) for n in sized), f'browser {browser}; scripts {sized or list(layout)}')
         check('Checks: format, lint, typecheck and test scripts, and a CI workflow that runs them',

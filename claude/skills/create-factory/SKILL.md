@@ -38,7 +38,7 @@ python3 <skill-dir>/scripts/sync_process.py <checkout>
 It needs `git` and network access to `github.com/ntucker/user-kit`. It adds `PROJECTS.md`, `.agents/projects/` and `docs/plans/README.md`, and records the template version in `.agents/projects/template-version`. Don't copy or compare the templates by hand. Then:
 
 1. In `PROJECTS.md`, fill in the title, the "This repository" list and the upstream list. The required checks are the jobs that run on a pull request, by the names the workflows give them. Where the repository has none of something (a PR preview, an upstream repository), write "none": the steps that use a value say what happens without it. Leave the other angle-bracket words (`<head>`, `<N>`) and every `{word}` in the other files; the agent doing the work later fills those.
-2. A PR preview is served from GitHub Pages by a deploy workflow whose `github-actions[bot]` comment on the PR names the commit the preview shows; autoland waits on both. Add the workflow if the repository has a site and lacks it.
+2. A PR preview comes from whatever hosts the repository's site. Its line gives the address for a PR and the signal that the preview serves the head (a bot comment or a deployment that names the commit), since autoland waits on that signal. Add the preview deploy if the repository has a site and lacks it.
 3. Add the README section below.
 
 If the script says it `kept` a file, the repository already had process files of its own, and it recorded no version. Ask the person whether to bring those files level with the template; if yes, rewrite each kept file as the template with the repository's values and rules, then run the script again with `--record`.

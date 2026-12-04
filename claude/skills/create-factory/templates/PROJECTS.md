@@ -19,7 +19,7 @@ project on this repo. Plain agent sessions follow `AGENTS.md` alone.
   also counts; `<head>` is 7 or more characters of the head SHA). `reviewing` means wait, and so
   does an `adversarial` comment that reads `CHANGE_THIS_PR`.
 
-- PR preview: <`<site URL>/pr-preview/pr-<N>/`, or none>.
+- PR preview: <the address of PR `<N>`'s preview, and how to tell it serves the head; or none>.
 
 - Waits for the person, besides the paths [Autoland](.agents/projects/autoland.md) lists: <scripts the deploy workflow runs, and any other path that decides what lands>.
 
@@ -28,7 +28,7 @@ project on this repo. Plain agent sessions follow `AGENTS.md` alone.
 - Coordinator: the project chat session. Worker: a thread, which implements on Opus. Tell the coordinator: `message_coordinator`.
 - Default for advisors and subagents: the strongest model (latest Fable). Exceptions:
   - Haiku: post-push reviews.
-  - Sonnet: simple merge conflicts, the autoland review, and every check (test and lint runs, browser checks, the Android emulator); judge its results yourself.
+  - Sonnet: simple merge conflicts, the autoland review, and every check (test and lint runs, browser checks, device checks); judge its results yourself.
 - The coordinator keeps a worker on all ready work ("Follow-ups"), unless the person set a cap or token budget in project memory, for the window they named.
 - Workers rely on user-kit's skills (Skill tool) and workflows (Workflow tool), both named `user-kit:<name>`. If one you need is missing, use the fallback the step gives; with none, pause that step. Either way, tell the coordinator, who asks the person to install or update user-kit.
 
@@ -50,7 +50,7 @@ project on this repo. Plain agent sessions follow `AGENTS.md` alone.
 
 - A description states what landing the PR does. Its numbers (test counts, timings, match rates) come from one measurement of the PR's final head against its base. Never report or pool runs made while iterating. Say plainly when a case shows no difference.
 - Visible UI changes include screenshots of it built and served locally as the repository's README describes. Add light and dark versions only when the change looks different between the two (colors, theme tokens, images).
-- PRs that `GOALS.md` says to check on Android are checked on the emulator and say what was checked. Other PRs say they need only the web check.
+- PRs that `GOALS.md` says to check on a device are checked there and say what was checked. Other PRs say they did not need it.
 
 ## Follow-ups
 
@@ -86,7 +86,7 @@ When a bug or missing feature belongs in a dependency the person owns, fix it th
 
 ## Person's machine
 
-Work needing the person's PC (local tools, Android builds and checks): read [Person's machine](.agents/projects/person-machine.md).
+Work needing the person's PC (local tools, device builds and checks): read [Person's machine](.agents/projects/person-machine.md).
 
 ## Keeping the process current
 
