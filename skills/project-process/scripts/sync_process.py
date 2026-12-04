@@ -65,7 +65,8 @@ def main() -> None:
     with tempfile.TemporaryDirectory() as tmp_name:
         tmp = Path(tmp_name)
         kit = tmp / "kit"
-        subprocess.run(["git", "clone", "--quiet", KIT, str(kit)], check=True)
+        if subprocess.run(["git", "clone", "--quiet", KIT, str(kit)]).returncode != 0:
+            sys.exit(f"Could not clone {KIT}: this needs git and network access to it.")
         new = files_at(kit, "HEAD")
         new_id = tree_id(kit, "HEAD")
 
@@ -73,7 +74,7 @@ def main() -> None:
             for name, text in new.items():
                 target = repo / name
                 if target.exists():
-                    print(f"kept      {name} (already in the repository; compare it with the template by hand)")
+                    print(f"kept      {name} (already in the repository, not from the template)")
                     continue
                 target.parent.mkdir(parents=True, exist_ok=True)
                 target.write_text(text)

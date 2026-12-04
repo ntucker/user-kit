@@ -5,7 +5,10 @@ project on this repo. Plain agent sessions follow `AGENTS.md` alone.
 
 - Order when they differ: your project's instructions, then `AGENTS.md`, then this file. Tell the coordinator so one gets fixed.
 - Re-read this file when the coordinator says it changed.
-- A value missing here: ask the coordinator. Never guess one autoland gates on; those come only from this file on `main`.
+- A value missing below: ask the coordinator. Never guess one autoland gates on; those come only from this file on `main`.
+
+## This repository
+
 - Repository: `<owner>/<repo>`, default branch `main`.
 - Required checks: <the check name of every job in the CI and deploy workflows>, `Cursor Bugbot`.
 - Sign-off review: Staff, posting on the person's account. Its verdict is the most recently edited
@@ -23,14 +26,14 @@ project on this repo. Plain agent sessions follow `AGENTS.md` alone.
   - Haiku: post-push reviews.
   - Sonnet: simple merge conflicts, the autoland review, and every check (test and lint runs, browser checks, the Android emulator); judge its results yourself.
 - The coordinator keeps a worker on all ready work ("Follow-ups"), unless the person set a cap or token budget in project memory, for the window they named.
-- Workers rely on the other user-kit skills (Skill tool) and workflows (Workflow tool), both named `user-kit:<name>`. If one you need is missing, use the fallback the step gives; with none, pause that step. Either way, tell the coordinator, who asks the person to install or update user-kit.
+- Workers rely on user-kit's skills (Skill tool) and workflows (Workflow tool), both named `user-kit:<name>`. If one you need is missing, use the fallback the step gives; with none, pause that step. Either way, tell the coordinator, who asks the person to install or update user-kit.
 
 ## PR lifecycle
 
 1. Branch from `main`. Stack a PR on another only when it needs that PR's unmerged code; then rebase your own branches (`--force-with-lease`) and say "merge #N first". Rebasing applies only to your own stacked branches; update any other PR from its base with a merge commit, because force-pushing a shared branch drops others' commits.
 2. Never push throwaway branches (workers cannot delete remote branches).
 3. Open the PR and watch it right away (`subscribe_pr_activity`). Mark it ready for review once validated; Bugbot skips drafts.
-4. Address every Bugbot comment and every comment from the sign-off reviewer named above. Verify each claim against the code first; push back on the PR when it is wrong. Resolve each Bugbot thread once it is fixed or answered.
+4. Address every Bugbot comment and every comment from the sign-off reviewer ("This repository"). Verify each claim against the code first; push back on the PR when it is wrong. Resolve each Bugbot thread once it is fixed or answered.
 5. Keep the PR mergeable, but act only on a real conflict with its base. Simple conflicts (lockfiles, adjacent edits, generated files): hand to a Sonnet subagent with branch, base and how to validate. Logic conflicts: resolve yourself.
 6. After every push, run workflow `user-kit:post-push-review` with the Workflow tool, passing `{ range: "<sha before push>..HEAD", goals: "<project goal>", repo: "<checkout path>" }`. The Skill tool lists it too and points to the workflow. Without the Workflow tool or that workflow, run Haiku subagents in parallel for goals, repo rules, engineering, adversarial, reuse and React data flow. Verify each finding; fix real ones, reject the rest with a reason. Do not launch them while the person is actively writing in your thread: subagents can pick up the message and reply in your name.
 7. Once the change is verified correct, run these passes in order. Verify each pass's findings and push the fixes (each push reruns step 6) before calling the PR done.
@@ -86,4 +89,4 @@ Work needing the person's PC (local tools, Android builds and checks): read [Per
 - When the person sets or corrects a process rule (PRs, reviews, models, reporting, follow-ups), save it to project memory now and tell the coordinator.
 - When a rule here is wrong or out of date, tell the coordinator the same way.
 - The coordinator batches these into one small `docs:` PR to these files for the person to review, then deletes the memories it replaced. A rule every repository would want also goes to the template these files came from (skill "project-process" in `ntucker/user-kit`; a queue item holding the draft when the project can't write there), so other projects get it.
-- Rules with at most a one-clause reason; history stays in memory.
+- Rules with at most a one-clause reason; history stays in memory. Keep this file to what every task needs: a section only some tasks need moves to `.agents/projects/<topic>.md`, with a one-line pointer here saying when to read it.

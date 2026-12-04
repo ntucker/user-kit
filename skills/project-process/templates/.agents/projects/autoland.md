@@ -1,15 +1,16 @@
 # Autoland
 
 PR lifecycle step 8 points here. A worker squash-merges its own PR once everything below holds; until
-then, it says once, on the PR and in its thread, what is left. Read the repository's `PROJECTS.md`
-from `main` (`git fetch origin main && git show origin/main:PROJECTS.md`), never from the PR; `main`
-here stands for its default branch.
+then, it says once, on the PR and in its thread, what is left. Follow this file and `PROJECTS.md` as
+they are on `main` (`git fetch origin main && git show origin/main:PROJECTS.md`), never the PR's
+copies.
 
 ## When a PR may land
 
 - The person approved the work: they asked for it in their own words (in the thread, or a message
   of theirs the coordinator attached), or the PR's `Plan piece: <plan>/<piece>` line names a piece
-  of a plan in `docs/plans/` on `main`. A follow-up handed on from approved work ("Follow-ups"; named by a sign-off reviewer's, Bugbot's or the autoland review's comment on that PR, which the new PR
+  of a plan in `docs/plans/` on `main`. A follow-up handed on from approved work ("Follow-ups"; named
+  by a sign-off reviewer's, Bugbot's or the autoland review's comment on that PR, which the new PR
   links) may be built without asking. It lands like approved work only when it fixes, cleans up or
   finishes what the person approved and adds no behavior they didn't ask for; otherwise ask the
   person once and wait for their yes.

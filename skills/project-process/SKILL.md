@@ -17,7 +17,7 @@ It needs `git` and network access to `github.com/ntucker/user-kit`. Don't read t
 
 The script adds `PROJECTS.md`, `.agents/projects/` and `docs/plans/README.md`, and records the template version in `.agents/projects/template-version`. Then:
 
-1. Fill every `<placeholder>` in the added files from the repository, and delete a line that has nothing to say.
+1. Fill in what is the repository's: the title, the "This repository" list and the upstream list in `PROJECTS.md`, and `<owner>/<repo>` wherever it appears. Delete a line that has nothing to say. Other angle-bracket words (`<head>`, `<N>`, `<goal>`) are for the agent doing the work later; leave them.
 2. The process relies on `GOALS.md` (what the app is for, who uses it, which changes need an Android check) and on a deploy workflow whose `github-actions[bot]` comment on a PR names the commit its preview shows. Add either if missing.
 3. Add the README section below.
 
@@ -50,7 +50,7 @@ To work on this repo through a Claude project on claude.ai:
 The script merges what changed in the templates since the recorded version into the repository's files and prints one line per file. What the repository changed stays as it is.
 
 - `CONFLICT`: the repository and the template changed the same lines. Resolve the markers, keeping the repository's choice where the two disagree on a rule, and name each such place in the pull request.
-- A new `<placeholder>` in a merged file: fill it from the repository.
+- A new value to fill in (as when adding): fill it from the repository.
 - In the pull request, list what the update changes in how agents work, one line each.
 
 A repository whose process files predate this skill has no recorded version: ask the person before running the script there, since it would only add the files the repository lacks.
