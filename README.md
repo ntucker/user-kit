@@ -15,6 +15,8 @@ Cursor hooks and `/cut-cloud` stay in the separate `cursor-skills-sync` engine.
 | Claude Code (terminal, desktop app, or the extension in Cursor or VS Code) | [Add the marketplace and install the plugin](#install-in-claude-code) |
 | Claude Code cloud sessions | [Run the same commands in the environment setup script](#claude-code-cloud-sessions) |
 
+To start a new project with it, see [Set up a factory](#set-up-a-factory).
+
 ## Install in Cursor
 
 > [!WARNING]
@@ -106,6 +108,17 @@ claude plugin install user-kit@user-kit --scope user
 ```
 
 Use this instead of the GitHub marketplace on the authoring machine, not alongside it, since both are named `user-kit`. For a one-off session, `claude --plugin-dir ~/.cursor/plugins/local/user-kit/claude` also works. Either way, run the build script below after editing, since Claude Code reads the copies in `claude/`.
+
+## Set up a factory
+
+A factory is a repository where agents in a Claude project take work from idea to merged pull request. The `create-factory` skill sets one up: the project process (`PROJECTS.md`, autoland, review passes) and, for an app, the app scaffold.
+
+1. [Install user-kit in Claude Code](#install-in-claude-code).
+2. Ask Claude Code for it in plain words, for example "start a new app like my others, for tracking stock trades" or, in an existing repository, "add the project process to this repo". It asks for the name, purpose, repository and visibility, creates the repository if needed, and opens one setup pull request.
+3. On the GitHub repository, give Claude's GitHub App access, allow squash merging, and add Cursor Bugbot and a Staff reviewer. Then merge the setup pull request.
+4. Create a project on claude.ai, attach the repository, and send the setup line from the factory's README (its "Contributing with Claude" section) in the project chat. Paste the text the coordinator replies with into the project's instructions.
+
+To bring a factory up to the latest process later, ask Claude Code to "update this repo's process to the latest".
 
 ## Layout
 
