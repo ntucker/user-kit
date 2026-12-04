@@ -1,0 +1,176 @@
+#!/usr/bin/env python3
+"""Copy the project process templates into a repository, or merge their upstream changes into it.
+
+    python3 sync_process.py <repository checkout> [--record | --base <kit commit>]
+
+The repository records the template version it last took in `.agents/projects/template-version`
+(the git tree id of the templates folder). With no record, every template file the repository
+lacks is copied in. With one, each file gets a three-way merge: the repository's file, the
+template at the recorded version, and the template now. What the repository changed stays; a
+part both changed is left with conflict markers and reported, and the script exits non-zero
+while any marker remains.
+
+--record        write the current template version and change nothing else: for a repository whose
+                own process files were brought level with the template by hand.
+--base <commit> merge from the templates at that kit commit, when the recorded version is no longer
+                in the kit's history.
+
+Templates come from a fresh clone of the kit, so the recorded version can be found in its history.
+"""
+
+from __future__ import annotations
+
+import argparse
+import os
+import subprocess
+import sys
+import tempfile
+from collections.abc import Iterable
+from pathlib import Path
+
+KIT = os.environ.get("USER_KIT_URL", "https://github.com/ntucker/user-kit")
+TEMPLATES = "skills/create-factory/templates"
+RECORD = ".agents/projects/template-version"
+AFTER_UPDATE = """
+Read the whole diff before committing. Text that merged cleanly can still be wrong here: a new
+sentence about something this repository has none of, or one that restates a rule the repository
+changed. Fix it to fit the repository and name it in the pull request.
+In the pull request, list what the update changes in how agents work, one line each. A changed step
+in .agents/projects/setup.md is one the project's coordinator has yet to run: name it and tell the
+coordinator."""
+
+
+def git(cwd: Path, *args: str) -> str:
+    return subprocess.run(["git", *args], cwd=cwd, check=True, capture_output=True, text=True).stdout
+
+
+def tree_id(kit: Path, commit: str) -> str:
+    return git(kit, "rev-parse", f"{commit}:{TEMPLATES}").strip()
+
+
+def files_at(kit: Path, commit: str) -> dict[str, str]:
+    names = git(kit, "ls-tree", "-r", "--name-only", commit, "--", TEMPLATES).splitlines()
+    return {n[len(TEMPLATES) + 1 :]: git(kit, "show", f"{commit}:{n}") for n in names}
+
+
+def commit_with_tree(kit: Path, wanted: str) -> str | None:
+    for commit in git(kit, "log", "--format=%H", "--", TEMPLATES).splitlines():
+        found = subprocess.run(["git", "rev-parse", "--verify", "--quiet", f"{commit}:{TEMPLATES}"], cwd=kit, capture_output=True, text=True)
+        if found.stdout.strip() == wanted:  # empty for a commit that removed the folder
+            return commit
+    return None
+
+
+def merge(ours: Path, base: str, theirs: str, tmp: Path) -> bool:
+    """Merge the template's change into `ours` in place; False when it left conflict markers.
+
+    Line endings are set aside for the merge, so a CRLF checkout merges line by line; a file that
+    was all CRLF is written back as CRLF.
+    """
+    raw = ours.read_bytes()
+    crlf = raw.count(b"\r\n") == raw.count(b"\n") > 0
+    for name, data in (("ours", raw.replace(b"\r\n", b"\n")), ("base", base.encode()), ("theirs", theirs.encode())):
+        (tmp / name).write_bytes(data)
+    done = subprocess.run(
+        ["git", "merge-file", "--diff3", "-L", "this repository", "-L", "old template", "-L", "new template",
+         str(tmp / "ours"), str(tmp / "base"), str(tmp / "theirs")],
+        capture_output=True,
+    )
+    if done.returncode < 0 or done.returncode > 127:
+        sys.exit(f"git merge-file failed on {ours}: {done.stderr.decode()}")
+    merged = (tmp / "ours").read_bytes()
+    ours.write_bytes(merged.replace(b"\n", b"\r\n") if crlf else merged)
+    return done.returncode == 0
+
+
+def write(path: Path, text: str) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text)
+
+
+def unresolved(repo: Path, names: Iterable[str]) -> list[str]:
+    return [n for n in names if (repo / n).exists() and "<<<<<<< this repository" in (repo / n).read_text()]
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("checkout", type=Path)
+    how = parser.add_mutually_exclusive_group()
+    how.add_argument("--record", action="store_true")
+    how.add_argument("--base")
+    args = parser.parse_args()
+    record_only, base_arg = args.record, args.base
+    repo = args.checkout.resolve()
+    if not (repo / ".git").exists():
+        sys.exit(f"{repo} is not the top of a git checkout.")
+    record = repo / RECORD
+    with tempfile.TemporaryDirectory() as tmp_name:
+        tmp = Path(tmp_name)
+        kit = tmp / "kit"
+        if subprocess.run(["git", "clone", "--quiet", "--bare", KIT, str(kit)]).returncode != 0:
+            sys.exit(f"Could not clone {KIT}: this needs git and network access to it.")
+        new = files_at(kit, "HEAD")
+        if not new:
+            sys.exit(f"{KIT} has no {TEMPLATES} on its default branch.")
+        new_id = tree_id(kit, "HEAD")
+        left = unresolved(repo, new)
+        if left:
+            sys.exit("Resolve the conflict markers first: " + ", ".join(left))
+
+        if record_only:
+            pass
+        elif not record.exists():
+            kept = False
+            for name, text in new.items():
+                target = repo / name
+                if target.exists():
+                    kept = True
+                    print(f"kept      {name} (already in the repository, not from the template)")
+                    continue
+                write(target, text)
+                print(f"added     {name}")
+            if kept:
+                sys.exit("No version recorded: bring the kept files level with the template, then rerun with --record.")
+        else:
+            old_id = record.read_text().strip()
+            if old_id == new_id:
+                print("Already at the newest template.")
+                return
+            if git(repo, "status", "--porcelain", "--", *new, RECORD).strip():
+                sys.exit("Commit the process files first, so the merge can be reviewed and undone.")
+            base_commit = base_arg or commit_with_tree(kit, old_id)
+            if base_commit is None:
+                sys.exit(
+                    f"Template version {old_id} is not in the history of {KIT}. "
+                    "Pass --base <the kit commit whose templates this repository last took>, found by the date the record last changed."
+                )
+            known = subprocess.run(["git", "cat-file", "-e", f"{base_commit}^{{commit}}"], cwd=kit, capture_output=True).returncode == 0
+            base = files_at(kit, base_commit) if known else {}
+            if not base:
+                sys.exit(f"{base_commit} has no {TEMPLATES}: name a kit commit that has the templates.")
+            for name, text in new.items():
+                target = repo / name
+                if name not in base:
+                    if not target.exists():
+                        write(target, text)
+                        print(f"added     {name} (fill in this repository's values)")
+                    else:
+                        print(f"kept      {name} (new in the template, already here: rewrite it as the template with this repository's values and rules)")
+                elif not target.exists():
+                    print(f"skipped   {name} (the repository removed it)")
+                elif base[name] == text:
+                    continue
+                elif merge(target, base[name], text, tmp):
+                    print(f"merged    {name}")
+                else:
+                    print(f"CONFLICT  {name} (take the template's new wording with this repository's values; where the two disagree on a rule, keep the repository's rule and name the place in the pull request)")
+            for name in base.keys() - new.keys():
+                print(f"removed upstream: {name} (carry this repository's values to the file that replaced it, then delete it unless the repository still uses it)")
+            print(AFTER_UPDATE)
+        write(record, new_id + "\n")
+        if unresolved(repo, new):
+            sys.exit(1)
+
+
+if __name__ == "__main__":
+    main()
