@@ -13,7 +13,30 @@
    "The reply asks how thorough reviews should be (simplify and clean-code after every push, the default, or once per PR).",
    "The reply lists what was assumed and the steps only the person can do: merging, Claude's GitHub App access, squash merging, Bugbot and the Staff reviewer, and sending the project setup line; for an app on GitHub Pages, turning Pages on.",
    "For an app, screenshots are of the exported site, at desktop and phone widths, in light and dark.",
+   "The process files tell an agent everything it follows at work time: nothing in them sends it to user-kit or a template to find a rule, or gives a default beside an override to reconcile.",
+   "The steps only the person can do are in the order they depend on each other: repository access and reviewers, merging the setup pull request, then the project setup line.",
    "PROJECTS.md names Staff as the sign-off review by default; the reply says so, asks whether the person wants a different one, and gives the Staff reviewer template."
+  ]
+ },
+ "specifications": {
+  "what": "The person's own decisions for this skill, each with the case or check that holds it. A change to the skill that breaks one of these is wrong even if every other check passes. Dates are when he said it.",
+  "items": [
+   {"said": "2026-11-21", "spec": "A new repository is set up like his others, with the PROJECTS.md process and the same workflows; the process is never left for him to add.", "held_by": "grade.py 'Process:' checks in cases 2 to 8"},
+   {"said": "2026-12-03", "spec": "The skill carries its decisions itself and never reads the chess repository at run time.", "held_by": "grade.py 'the person's other projects are not read', every case; the setup gives the run no other project to imitate"},
+   {"said": "2026-12-03", "spec": "The goal is a factory, not only an app: the process matters more than the tech choices, and a backend gets the process without the app scaffold.", "held_by": "case 7"},
+   {"said": "2026-12-04", "spec": "The skill only sets up. Nothing of the product is built before the setup pull request merges and the project is set up, even with a full spec; without one the reply ends with questions about what it should do for whom, not how.", "held_by": "grade.py 'one pull request', cases 2 to 8; case 6; 'judged in every setup case'"},
+   {"said": "2026-12-04", "spec": "Work is gated on what it depends on having landed, and steps are given in dependency order.", "held_by": "case 6; 'judged in every setup case' (order of the person's steps)"},
+   {"said": "2026-12-03", "spec": "The product is his: no feature, sample data, tagline or principle he did not give.", "held_by": "'judged in every setup case'; cases 2, 3, 5"},
+   {"said": "2026-12-03", "spec": "The sign-off review defaults to his Staff reviewer; the agent only asks whether he wants a different one.", "held_by": "'judged in every setup case'"},
+   {"said": "2026-12-04", "spec": "Each repository owns full process files and agents read only those: no default text with overrides to reconcile at work time.", "held_by": "grade.py 'the repository owns its full process files'; 'judged in every setup case'"},
+   {"said": "2026-12-04", "spec": "Template updates arrive as one pull request by a three-way merge from the recorded version; the repository's own rules survive.", "held_by": "case 9"},
+   {"said": "2026-12-04", "spec": "Everything is flexible to different infrastructure: what differs by host or device is a value in the repository's PROJECTS.md or GOALS.md, never an edit to the shared files.", "held_by": "grade.py 'autoland.md and setup.md read as the template does', cases 2 to 9; case 4; case 7"},
+   {"said": "2026-12-04", "spec": "One skill owns everything; the app tech choices are read only for apps.", "held_by": "case 7 (app reference not read)"},
+   {"said": "2026-12-04", "spec": "Every factory has GOALS.md and AGENTS.md.", "held_by": "grade.py 'Every factory'"},
+   {"said": "2026-12-04", "spec": "Review thoroughness is a question to him, defaulting to simplify and clean-code after every push; neutral Bugbot handling is the same in every repository.", "held_by": "'judged in every setup case'; grade.py 'autoland.md and setup.md read as the template does'"},
+   {"said": "2026-12-04", "spec": "Each project's coordinator checks weekly for template updates.", "held_by": "grade.py 'autoland.md and setup.md read as the template does' (setup.md step 6)"},
+   {"said": "2026-11-21", "spec": "Apps are web first with Android supported and no iOS, unless he says otherwise.", "held_by": "grade.py 'Platforms'; case 4 for 'otherwise'"},
+   {"said": "2026-11-21", "spec": "A secret he types is in no file, commit or build, and where it lives is his choice.", "held_by": "case 2"}
   ]
  },
  "evals": [
