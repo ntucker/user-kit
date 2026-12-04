@@ -88,7 +88,8 @@ else:
         on = doc.get('on', doc.get(True)) or {}  # YAML reads a bare `on` as true
         if not any(str(t).startswith('pull_request') for t in ([on] if isinstance(on, str) else on)):
             continue
-        for key, job in (doc.get('jobs') or {}).items():
+        found = doc.get('jobs')
+        for key, job in (found if isinstance(found, dict) else {}).items():
             if not isinstance(job, dict): continue
             limit = re.sub(r'!\s*\w+\([^)]*\)', '', str(job.get('if', '')))  # a negated test does not limit the job to a branch;  # a job limited to pushes or to a branch does not run on a pull request
             off_prs = re.search(r"!= *['\"]pull_request", limit) or (re.search(r"== *['\"]push|(?<!!= )(?<!!=)['\"]refs/heads/", limit) and 'pull_request' not in limit)

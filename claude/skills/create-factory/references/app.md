@@ -34,7 +34,7 @@ Beyond what every factory's `AGENTS.md` has, it carries the choices above that l
 
 ## What its process files add
 
-- `PROJECTS.md`, "This repository": on GitHub Pages the PR preview is `<site URL>/pr-preview/pr-<N>/`, and it serves the head when the `github-actions[bot]` preview comment names the head and the latest Pages build (`GET /repos/<owner>/<repo>/pages/builds/latest`) is `built` and finished after that comment's last update. Another host gets its own address and signal.
+- `PROJECTS.md`, "This repository": on GitHub Pages the PR preview is `<site URL>/pr-preview/pr-<N>/`, and it serves the head when the `github-actions[bot]` preview comment names the head and the latest Pages build (`GET /repos/<owner>/<repo>/pages/builds/latest`) is `built` from the tip of `gh-pages` (its `commit` is that branch's head). Another host gets its own address and signal.
 - `.agents/projects/person-machine.md` gains:
 
 ```markdown
