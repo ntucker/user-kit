@@ -69,7 +69,10 @@ To work on this repo through a Claude project on claude.ai:
 
 The setup is one pull request, the repository's first when it is new, for the person to merge: what you assumed, and the steps only they can do.
 
-For a new repository, what follows depends on what they gave. With the product specified in full, go on to build it, in pull requests after the setup's that follow the repository's `AGENTS.md` and `PROJECTS.md`. Otherwise end the reply with the questions whose answers would let the first plan be written: what it should do for whom, not how to build it.
+Finish the setup first: its pull request is open and its checks pass before anything of the product is started. Then, for a new repository:
+
+- The product is specified in full: build it, in pull requests stacked on the setup's that follow the repository's `AGENTS.md` and `PROJECTS.md`.
+- Otherwise: end the reply with the questions whose answers would let the first plan be written, about what it should do for whom, not how to build it.
 
 ## Updating the process
 
