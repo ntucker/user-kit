@@ -631,15 +631,25 @@ function runAction(
   }
 }
 
+/**
+ * Marking an item running claims it for a named thread, and only that thread may mark it running
+ * again: a session that lost the race to take it reruns its change on the winner's file (apply,
+ * in register.tsx) and is refused here. An item running with no thread recorded (written before
+ * claims named one) can be taken by any thread.
+ */
+function assertClaim(item: Item, input: ToolInput) {
+  if (input.state !== 'running') return;
+  const { thread } = input;
+  assert(
+    thread && thread.title.trim() && (thread.url === undefined || thread.url.trim()),
+    `marking #${item.n} running needs thread, with a title (and url, if any) that is not blank: where the work runs`,
+  );
+  if (item.state === 'running' && item.thread)
+    assert(sameThread(item.thread, thread), `#${item.n} is already running in ${threadText(item.thread)}`);
+}
+
 function patch(item: Item, input: ToolInput, today: string): Item {
-  // a claim names its thread, and only that thread may mark the item running again: a session
-  // that lost the race to take it reruns its change on the winner's file (apply, in register.tsx)
-  // and is refused here
-  if (input.state === 'running') {
-    assert(input.thread, `marking #${item.n} running needs thread: where the work runs`);
-    if (item.state === 'running' && item.thread)
-      assert(sameThread(item.thread, input.thread), `#${item.n} is already running in ${threadText(item.thread)}`);
-  }
+  assertClaim(item, input);
   const next: Item = { ...item };
   for (const key of ['title', 'brief', 'priority', 'repo', 'source', 'thread', 'outcome'] as const)
     if (input[key] !== undefined) (next as Record<string, unknown>)[key] = input[key];

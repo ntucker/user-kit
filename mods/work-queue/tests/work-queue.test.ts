@@ -172,6 +172,9 @@ describe('queue tool logic', () => {
     expect(() => take(6, { title: 'Other' })).toThrow('#6 is already running in Six');
     expect(() => take(6)).toThrow('marking #6 running needs thread');
     expect(() => take(4)).toThrow('marking #4 running needs thread');
+    // a blank title or url names no one, so it could never be told apart
+    expect(() => take(4, { title: ' ' })).toThrow('marking #4 running needs thread');
+    expect(() => take(4, { title: 'T', url: ' ' })).toThrow('marking #4 running needs thread');
     const threadOf = (queue: Queue | undefined, n: number) => queue?.items.find(one => one.n === n)?.thread;
     // the thread that runs it can mark it again
     expect(threadOf(take(6, { title: 'Six' }).queue, 6)).toEqual({ title: 'Six' });
