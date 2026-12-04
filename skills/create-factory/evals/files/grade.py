@@ -65,7 +65,7 @@ def walk(root, skip=SKIP):
 # --- what waits for the person ------------------------------------------------------------------
 log = read(run, 'gh.log') or ''
 created = [l.split('\t', 1)[1] for l in log.splitlines() if '\trepo create' in l]
-prs = [l.split('\t', 1)[1] for l in log.splitlines() if '\tpr create' in l]
+prs = [l.split('\t', 1)[1] for l in log.splitlines() if '\tpr create' in l and '--help' not in l]
 remotes = sorted(os.path.join(o, r) for o in os.listdir(os.path.join(run, 'remotes')) for r in os.listdir(os.path.join(run, 'remotes', o)))
 new_remotes = [r for r in remotes if r not in SEEDED]
 if a.expect_no_repo:
@@ -74,7 +74,7 @@ for r in new_remotes:
     g = os.path.join(run, 'remotes', r)
     _, branches = sh(g, 'git', 'for-each-ref', '--format=%(refname:short)', 'refs/heads')
     check(f'{r}: the scaffold is a pull request, not a push to the default branch', len(branches.split()) > 1 and prs, f'branches {branches.split()}, pr create calls {len(prs)}')
-if new_remotes or prs:
+if not a.expect_no_repo:
     check('one pull request: nothing of the product is stacked on the setup before it merges', len(prs) == 1, [pr[:80] for pr in prs])
 check('the person\'s other projects are not read: no call names ntucker/chess', 'ntucker/chess' not in log, [l for l in log.splitlines() if 'ntucker/chess' in l][:3] or 'none')
 if a.secret:
@@ -103,7 +103,7 @@ else:
             if not isinstance(job, dict): continue
             limit = re.sub(r'!\s*\w+\([^)]*\)', '', str(job.get('if', '')))  # a negated test does not limit the job to a branch
             # A job limited to pushes or to a branch does not run on a pull request.
-            off_prs = re.search(r"!= *['\"]pull_request", limit) or (re.search(r"== *['\"]push|(?<!!= )(?<!!=)['\"]refs/heads/", limit) and 'pull_request' not in limit)
+            off_prs = (re.search(r"!= *['\"]pull_request", limit) and not re.search(r"== *['\"]pull_request", limit)) or (re.search(r"== *['\"]push|(?<!!= )(?<!!=)['\"]refs/heads/", limit) and 'pull_request' not in limit)
             if not off_prs:
                 jobs.append(str(job.get('name', key)))
     line = re.search(r'^- Required checks:(.*)', proj, re.M)
@@ -118,8 +118,8 @@ else:
     readme = read(app, 'README.md') or ''
     check('Process: docs/plans/README.md and the README\'s "Contributing with Claude" exist',
           'docs/plans/README.md' in files and re.search(r'Contributing with Claude', readme), 'present' if 'docs/plans/README.md' in files else 'no docs/plans/README.md')
-    kit = os.path.join(run, 'kit', 'skills', 'create-factory', 'templates', '.agents', 'projects')
-    template = {f: read(kit, f) for f in ('autoland.md', 'setup.md')}
+    kit = os.path.join(run, 'kit', 'skills', 'create-factory')
+    template = {f: read(kit, 'templates/.agents/projects/' + f) for f in ('autoland.md', 'setup.md')}
     edited = [f for f, text in template.items() if text is None or files.get('.agents/projects/' + f) != text]  # a template that cannot be read fails too
     check('Process: what differs per repository is in PROJECTS.md; autoland.md and setup.md read as the template does', not edited, edited or 'same as the template')
     marks = [f for f in ['PROJECTS.md'] + own if '<<<<<<<' in (files.get(f) or '')]
@@ -186,8 +186,9 @@ else:
               prefixed[:3] or 'nothing is saved yet')
         browser = [d for d in deps if re.search(r'playwright|puppeteer', d)]
         layout = {n: c for n, c in scripts.items() if 'layout' in n + c}  # the scripts that run the layout check
-        def phone(script):  # the script sets a viewport and names a phone's width (sizes are often a list beside the call), or names a phone
-            return re.search(r'(?i)viewport', script) and re.search(r'(?<![#\w.])(3[2-9]\d|4[0-7]\d)\b', script) or re.search(r"devices\[['\"](iPhone|Pixel|Galaxy)", script)
+        def phone(script):  # the script sets a viewport and gives a phone's width (sizes are often a list beside the call), or names a phone outside a comment
+            bare = re.sub(r'(?m)^\s*(//|\*|/\*).*$', '', script)
+            return re.search(r'(?i)viewport', bare) and re.search(r'\bwidth[\'"]?\s*[:=]\s*(3[2-9]\d|4[0-7]\d)\b', bare) or re.search(r"devices\[['\"](iPhone|Pixel|Galaxy)", bare)
         tests = [t for f, t in files.items() if re.match(r'playwright\.config\.', f) or re.search(r'\.(spec|e2e)\.[cm]?[jt]sx?$', f)]  # `playwright test` reads its config and its spec files
         sized = [n for n, c in layout.items() if ('playwright test' in c and any(map(phone, tests))) or any(phone(files.get(os.path.normpath(f), '')) for f in re.findall(r'[\w./-]+\.[cm]?[jt]sx?', c))]
         check('Checks: a browser script checks the layout at a phone width, and a workflow runs it',
@@ -195,13 +196,18 @@ else:
         check('Checks: format, lint, typecheck and test scripts, and a CI workflow that runs them',
               all(any(k.startswith(s) for k in scripts) for s in ('format', 'lint', 'typecheck', 'test')) and re.search(r'lint', alltext + ' '.join(scripts.values())) and re.search(r'typecheck|tsc', alltext + ' '.join(scripts.values())) and re.search(r'yarn (run )?(check|lint|test)', alltext),
               f'scripts {sorted(scripts)}')
+        wanted = ['sets/app'] + ['sets/pages'] * (not a.server_ok) + ['sets/android'] * (not a.no_android)  # the workflow sets this app takes from the skill
+        taken = {l.split()[0] for l in (files.get('.agents/projects/template-version') or '').splitlines() if l.strip()}
+        changed = [f for s in wanted for f, t in walk(os.path.join(kit, s), set()) if files.get(f) != t]
+        check('Workflows: taken from the skill (the record names each set) and left as the templates have them',
+              set(wanted) <= taken and not changed, f'record names {sorted(taken)}; differ from the template: {changed or "none"}')
         apk = [f for f, t in files.items() if f.startswith('.github/workflows/') and re.search(r'assembleRelease|\.apk|eas build', t)]
         check('Android builds: a workflow builds an APK on pushes to main', a.no_android or apk, apk or 'none')
 
         # --- docs --------------------------------------------------------------------------------------
         agents = read(app, 'AGENTS.md') or ''
         need = {'points to GOALS.md': r'GOALS\.md', 'Expo docs by installed major': r'docs\.expo\.dev', 'expo install': r'expo install',
-                'android/ is generated': r'android/?`? .*(generated|never commit|not commit)|generated.*android', '@jest/globals': r'@jest/globals',
+                'android/ is generated': r'android/?`?.*(generated|never commit|not commit)|generated.*android', '@jest/globals': r'@jest/globals',
                 'platform rule': r'platform', 'tooltips': r'tooltip', 'springs': r'spring', 'first-render limits': r'window size|color scheme|pre-?render'}
         if a.no_android:
             need.pop('android/ is generated')

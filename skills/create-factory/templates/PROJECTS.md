@@ -11,7 +11,7 @@ project on this repo. Plain agent sessions follow `AGENTS.md` alone.
 
 - Repository: `<owner>/<repo>`, default branch `main`.
 
-- Required checks: <the check name of every job in the CI and deploy workflows>, `Cursor Bugbot`.
+- Required checks: <the check name of every job that runs on a pull request>, `Cursor Bugbot`.
 
 - Sign-off review: Staff, posting on the person's account. Its verdict is the most recently edited
   comment that starts with `**Staff Reviewer:**`, not counting those that go on `superseded by` or

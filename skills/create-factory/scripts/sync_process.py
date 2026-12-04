@@ -1,21 +1,25 @@
 #!/usr/bin/env python3
-"""Copy the project process templates into a repository, or merge their upstream changes into it.
+"""Copy the factory templates into a repository, or merge their upstream changes into it.
 
-    python3 sync_process.py <repository checkout> [--record | --base <kit commit>]
+    python3 sync_process.py <repository checkout> [--sets <set>,<set>] [--record | --base <kit commit>]
 
-The repository records the template version it last took in `.agents/projects/template-version`
-(the git tree id of the templates folder). With no record, every template file the repository
-lacks is copied in. With one, each file gets a three-way merge: the repository's file, the
-template at the recorded version, and the template now. What the repository changed stays; a
-part both changed is left with conflict markers and reported, and the script exits non-zero
-while any marker remains.
+The templates come in sets: the process files in `templates/`, which every repository takes, and
+the folders under `sets/` that `--sets` names, such as an app's workflow files. The repository
+records the version of each set it took in `.agents/projects/template-version`, one
+`<the set's folder> <its git tree id>` line each. A set with no line has every file the repository
+lacks copied in. A set with one gets a three-way merge per file: the repository's file, the
+template at the recorded version, and the template now. What the repository changed stays; a part
+both changed is left with conflict markers and reported, and the script exits non-zero while any
+marker remains.
 
---record        write the current template version and change nothing else: for a repository whose
-                own process files were brought level with the template by hand.
---base <commit> merge from the templates at that kit commit, when the recorded version is no longer
+--sets <a>,<b>  also take these sets. Recorded sets are taken without being named. To drop a set,
+                delete its line from the record and the files the repository no longer wants.
+--record        write the current version of each set taken and change nothing else: for a
+                repository whose own files were brought level with the template by hand.
+--base <commit> merge from the templates at that kit commit, when a recorded version is no longer
                 in the kit's history.
 
-Templates come from a fresh clone of the kit, so the recorded version can be found in its history.
+Templates come from a fresh clone of the kit, so a recorded version can be found in its history.
 """
 
 from __future__ import annotations
@@ -29,8 +33,10 @@ from collections.abc import Iterable
 from pathlib import Path
 
 KIT = os.environ.get("USER_KIT_URL", "https://github.com/ntucker/user-kit")
-TEMPLATES = "skills/create-factory/templates"
+SKILL = "skills/create-factory"
 RECORD = ".agents/projects/template-version"
+PROCESS = "templates"  # the set every repository takes; like every set, named by its folder in the skill
+SETS = "sets/"  # where the sets a repository chooses are
 AFTER_UPDATE = """
 Read the whole diff before committing. Text that merged cleanly can still be wrong here: a new
 sentence about something this repository has none of, or one that restates a rule the repository
@@ -44,21 +50,53 @@ def git(cwd: Path, *args: str) -> str:
     return subprocess.run(["git", *args], cwd=cwd, check=True, capture_output=True, text=True).stdout
 
 
-def tree_id(kit: Path, commit: str) -> str:
-    return git(kit, "rev-parse", f"{commit}:{TEMPLATES}").strip()
+def sets_at(kit: Path, commit: str) -> list[str]:
+    """The sets a repository may add to the process files, as --sets names them."""
+    return [p.removeprefix(f"{SKILL}/{SETS}") for p in git(kit, "ls-tree", "-d", "--name-only", commit, f"{SKILL}/{SETS}").splitlines()]
 
 
-def files_at(kit: Path, commit: str) -> dict[str, str]:
-    names = git(kit, "ls-tree", "-r", "--name-only", commit, "--", TEMPLATES).splitlines()
-    return {n[len(TEMPLATES) + 1 :]: git(kit, "show", f"{commit}:{n}") for n in names}
+def tree_id(kit: Path, commit: str, name: str) -> str:
+    found = subprocess.run(["git", "rev-parse", "--verify", "--quiet", f"{commit}:{SKILL}/{name}"], cwd=kit, capture_output=True, text=True)
+    return found.stdout.strip()  # empty for a commit without the folder
 
 
-def commit_with_tree(kit: Path, wanted: str) -> str | None:
-    for commit in git(kit, "log", "--format=%H", "--", TEMPLATES).splitlines():
-        found = subprocess.run(["git", "rev-parse", "--verify", "--quiet", f"{commit}:{TEMPLATES}"], cwd=kit, capture_output=True, text=True)
-        if found.stdout.strip() == wanted:  # empty for a commit that removed the folder
+def files_at(kit: Path, commit: str, name: str) -> dict[str, str]:
+    root = f"{SKILL}/{name}"
+    names = git(kit, "ls-tree", "-r", "--name-only", commit, "--", root).splitlines()
+    return {n.removeprefix(root + "/"): git(kit, "show", f"{commit}:{n}") for n in names}
+
+
+def commit_with_version(kit: Path, name: str, wanted: str) -> str | None:
+    for commit in git(kit, "log", "--format=%H", "--", f"{SKILL}/{name}").splitlines():
+        if tree_id(kit, commit, name) == wanted:
             return commit
     return None
+
+
+def base_files(kit: Path, name: str, version: str, base_arg: str | None) -> dict[str, str]:
+    """The set's files at the version the repository recorded, or at the commit the caller named."""
+    commit = commit_with_version(kit, name, version) or base_arg
+    if commit is None:
+        sys.exit(
+            f"Version {version} of {name} is not in the history of {KIT}. "
+            "Pass --base <the kit commit whose templates this repository last took>, found by the date the record last changed."
+        )
+    base = files_at(kit, commit, name)
+    if not base:
+        sys.exit(f"{commit} has no {name}: name a kit commit that has it.")
+    return base
+
+
+def read_record(record: Path) -> dict[str, str]:
+    """The version of each set taken. A record from before there were sets is one id, the process files'."""
+    if not record.exists():
+        return {}
+    lines = [line.split() for line in record.read_text().splitlines() if line.strip()]
+    if len(lines) == 1 and len(lines[0]) == 1:
+        return {PROCESS: lines[0][0]}
+    if any(len(line) != 2 for line in lines):
+        sys.exit(f"{record} should hold one `<folder> <version>` line per set, such as `sets/app <id>`.")
+    return dict(lines)
 
 
 def merge(ours: Path, base: str, theirs: str, tmp: Path) -> bool:
@@ -92,14 +130,48 @@ def unresolved(repo: Path, names: Iterable[str]) -> list[str]:
     return [n for n in names if (repo / n).exists() and "<<<<<<< this repository" in (repo / n).read_text()]
 
 
+def copy_new(repo: Path, new: dict[str, str]) -> bool:
+    """Add the set's files the repository lacks; False when it already had one, which is then not the template's."""
+    level = True
+    for name, text in new.items():
+        if (repo / name).exists():
+            level = False
+            print(f"kept      {name} (already in the repository, not from the template)")
+        else:
+            write(repo / name, text)
+            print(f"added     {name}")
+    return level
+
+
+def merge_set(repo: Path, base: dict[str, str], new: dict[str, str], fill_in: bool, tmp: Path) -> None:
+    for name, text in new.items():
+        target = repo / name
+        if name not in base:
+            if not target.exists():
+                write(target, text)
+                print(f"added     {name}" + (" (fill in this repository's values)" if fill_in else ""))
+            else:
+                print(f"kept      {name} (new in the template, already here: rewrite it as the template with this repository's values and rules)")
+        elif not target.exists():
+            print(f"skipped   {name} (the repository removed it)")
+        elif base[name] == text:
+            continue
+        elif merge(target, base[name], text, tmp):
+            print(f"merged    {name}")
+        else:
+            print(f"CONFLICT  {name} (take the template's new wording with this repository's values; where the two disagree on a rule, keep the repository's rule and name the place in the pull request)")
+    for name in base.keys() - new.keys():
+        print(f"removed upstream: {name} (carry this repository's values to the file that replaced it, then delete it unless the repository still uses it)")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("checkout", type=Path)
+    parser.add_argument("--sets", type=lambda value: value.split(","), action="extend", default=[])
     how = parser.add_mutually_exclusive_group()
     how.add_argument("--record", action="store_true")
     how.add_argument("--base")
     args = parser.parse_args()
-    record_only, base_arg = args.record, args.base
     repo = args.checkout.resolve()
     if not (repo / ".git").exists():
         sys.exit(f"{repo} is not the top of a git checkout.")
@@ -109,66 +181,53 @@ def main() -> None:
         kit = tmp / "kit"
         if subprocess.run(["git", "clone", "--quiet", "--bare", KIT, str(kit)]).returncode != 0:
             sys.exit(f"Could not clone {KIT}: this needs git and network access to it.")
-        new = files_at(kit, "HEAD")
-        if not new:
-            sys.exit(f"{KIT} has no {TEMPLATES} on its default branch.")
-        new_id = tree_id(kit, "HEAD")
-        left = unresolved(repo, new)
+        if not tree_id(kit, "HEAD", PROCESS):
+            sys.exit(f"{KIT} has no {SKILL}/{PROCESS} on its default branch.")
+        if args.base and subprocess.run(["git", "cat-file", "-e", f"{args.base}^{{commit}}"], cwd=kit, capture_output=True).returncode != 0:
+            sys.exit(f"{args.base} is not a commit of {KIT}.")
+        choices = sets_at(kit, "HEAD")
+        unknown = [name for name in args.sets if name not in choices]
+        if unknown:
+            sys.exit(f"No such set: {', '.join(unknown)}. --sets takes these, comma-separated: {', '.join(choices)}.")
+        available = [PROCESS, *(SETS + name for name in choices)]
+        versions = read_record(record)
+        for name in versions.keys() - set(available):
+            print(f"set gone  {name} (renamed or removed upstream: its files stay; take the set that replaced it with --sets, then delete this line from {RECORD})")
+        taking = [name for name in dict.fromkeys([PROCESS, *versions, *(SETS + name for name in args.sets)]) if name in available]
+        new = {name: files_at(kit, "HEAD", name) for name in taking}
+        every_file = [file for files in new.values() for file in files]
+        left = unresolved(repo, every_file)
         if left:
             sys.exit("Resolve the conflict markers first: " + ", ".join(left))
 
-        if record_only:
-            pass
-        elif not record.exists():
-            kept = False
-            for name, text in new.items():
-                target = repo / name
-                if target.exists():
-                    kept = True
-                    print(f"kept      {name} (already in the repository, not from the template)")
+        ids = {name: tree_id(kit, "HEAD", name) for name in taking}
+        behind = [] if args.record else [name for name in taking if versions.get(name, ids[name]) != ids[name]]
+        if behind and git(repo, "status", "--porcelain", "--", *every_file, RECORD).strip():
+            sys.exit("Commit the template files first, so the merge can be reviewed and undone.")
+        bases = {name: base_files(kit, name, versions[name], args.base) for name in behind}
+
+        kept = []
+        for name in taking:
+            if name in behind:
+                merge_set(repo, bases[name], new[name], name == PROCESS, tmp)
+            elif name not in versions and not args.record:
+                if not copy_new(repo, new[name]):
+                    kept.append(name)
                     continue
-                write(target, text)
-                print(f"added     {name}")
-            if kept:
-                sys.exit("No version recorded: bring the kept files level with the template, then rerun with --record.")
-        else:
-            old_id = record.read_text().strip()
-            if old_id == new_id:
-                print("Already at the newest template.")
-                return
-            if git(repo, "status", "--porcelain", "--", *new, RECORD).strip():
-                sys.exit("Commit the process files first, so the merge can be reviewed and undone.")
-            base_commit = base_arg or commit_with_tree(kit, old_id)
-            if base_commit is None:
-                sys.exit(
-                    f"Template version {old_id} is not in the history of {KIT}. "
-                    "Pass --base <the kit commit whose templates this repository last took>, found by the date the record last changed."
-                )
-            known = subprocess.run(["git", "cat-file", "-e", f"{base_commit}^{{commit}}"], cwd=kit, capture_output=True).returncode == 0
-            base = files_at(kit, base_commit) if known else {}
-            if not base:
-                sys.exit(f"{base_commit} has no {TEMPLATES}: name a kit commit that has the templates.")
-            for name, text in new.items():
-                target = repo / name
-                if name not in base:
-                    if not target.exists():
-                        write(target, text)
-                        print(f"added     {name} (fill in this repository's values)")
-                    else:
-                        print(f"kept      {name} (new in the template, already here: rewrite it as the template with this repository's values and rules)")
-                elif not target.exists():
-                    print(f"skipped   {name} (the repository removed it)")
-                elif base[name] == text:
-                    continue
-                elif merge(target, base[name], text, tmp):
-                    print(f"merged    {name}")
-                else:
-                    print(f"CONFLICT  {name} (take the template's new wording with this repository's values; where the two disagree on a rule, keep the repository's rule and name the place in the pull request)")
-            for name in base.keys() - new.keys():
-                print(f"removed upstream: {name} (carry this repository's values to the file that replaced it, then delete it unless the repository still uses it)")
+            versions[name] = ids[name]
+        before = record.read_text() if record.exists() else ""
+        after = "".join(f"{name} {version}\n" for name, version in versions.items())
+        if versions:
+            write(record, after)
+        if behind:
             print(AFTER_UPDATE)
-        write(record, new_id + "\n")
-        if unresolved(repo, new):
+        elif before == after and not kept:
+            print("Already at the newest template.")
+        if kept:
+            asked = ",".join(name.removeprefix(SETS) for name in kept if name != PROCESS)
+            again = "--record" + (f" --sets {asked}" if asked else "")
+            sys.exit(f"The kept files are not the template's, so their set's version is not recorded. Bring them level with the template, then rerun with {again}.")
+        if unresolved(repo, every_file):
             sys.exit(1)
 
 

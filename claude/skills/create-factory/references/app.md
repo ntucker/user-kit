@@ -27,6 +27,16 @@ The scaffold's home screen shows the brand and the purpose, nothing more. `GOALS
 - **Storage**: on an origin other sites share (a GitHub Pages project site), everything an app saves in the browser is named with the app's prefix, and a preview adds its own.
 - **Checks**: format, lint, typecheck and tests, and a layout check that opens the exported site in a real browser at phone sizes (each page fits the screen, nothing is clipped or overlaps); all run in CI and before any task is called done.
 
+## Workflows
+
+The app's workflows come from this skill, so don't write them: add `--sets app,pages,android` to the command in "The process", leaving out `pages` when the web is not on GitHub Pages and `android` when there is no Android. That adds CI, the Pages deploy with previews, and the APK build. Write a workflow only for what no set covers (another host, iOS).
+
+Read the added workflows for what they call, and leave them as they are: the formatter skips the files a set adds. They need:
+
+- Scripts `format:check`, `lint`, `typecheck`, `test`, and `check:layout <export folder> <screenshot folder>`, which serves the export under `PAGES_BASE_PATH` and opens it with Playwright.
+- An app config that takes its base path from `PAGES_BASE_PATH` and sets `android.package`, and saved data named with `EXPO_PUBLIC_STORAGE_PREFIX` in front of the app's prefix.
+- README sections "Web deploys" (the person sets Pages to deploy from the `gh-pages` branch once the first pull request has published a preview; previews and autoland wait on it, so the reply lists it among their steps) and "Android builds" (the APK's link, `<repository>/releases/download/android/<repo>.apk`, and that it is signed with Expo's public debug key).
+
 ## What the new `AGENTS.md` carries
 
 Beyond what every factory's `AGENTS.md` has, it carries the choices above that later work must keep, and these:
