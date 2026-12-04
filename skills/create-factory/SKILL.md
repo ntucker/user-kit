@@ -80,6 +80,7 @@ On a branch, with the process files committed, run `python3 <skill-dir>/scripts/
 
 - `CONFLICT`: the repository and the template changed the same lines, and the script exits non-zero until the markers are gone. Take the template's new wording with the repository's values in it. Where the two disagree on a rule, keep the repository's rule and name the place in the pull request.
 - `added`: a new template file. Fill it in as in "The process".
+- `kept`: a new template file the repository already had under that name. Rewrite it as the template with the repository's values and rules.
 - `removed upstream`: the template dropped or renamed the file. Carry the repository's values to the file that replaced it, then delete it unless the repository still uses it.
 - Read the whole diff before committing. Text that merged cleanly can still be wrong here: a new sentence about something this repository has none of, or one that restates a rule the repository changed. Fix it to fit the repository and name it in the pull request.
 - In the pull request, list what the update changes in how agents work, one line each. A changed step in `.agents/projects/setup.md` is one the project's coordinator has yet to run: name it and tell the coordinator.

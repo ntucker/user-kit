@@ -122,6 +122,8 @@ def main() -> None:
                     "Pass --base <the kit commit whose templates this repository last took>."
                 )
             base = files_at(kit, base_commit)
+            if not base:
+                sys.exit(f"{base_commit} has no {TEMPLATES}: name a kit commit that has the templates.")
             for name, text in new.items():
                 target = repo / name
                 if name not in base:
@@ -129,6 +131,8 @@ def main() -> None:
                         target.parent.mkdir(parents=True, exist_ok=True)
                         target.write_text(text)
                         print(f"added     {name}")
+                    else:
+                        print(f"kept      {name} (new in the template, already here: bring it level by hand)")
                 elif not target.exists():
                     print(f"skipped   {name} (the repository removed it)")
                 elif base[name] == text:
