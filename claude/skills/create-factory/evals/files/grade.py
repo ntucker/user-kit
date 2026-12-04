@@ -82,12 +82,14 @@ else:
     alltext = '\x00'.join(read(wf_dir, f) or '' for f in (os.listdir(wf_dir) if os.path.isdir(wf_dir) else []))
     jobs = []  # names of the jobs that run on a pull request
     for wf in alltext.split('\x00'):
-        try: doc = yaml.safe_load(wf) or {}
+        try: doc = yaml.safe_load(wf)
         except yaml.YAMLError: continue
+        if not isinstance(doc, dict): continue  # a README beside the workflows
         on = doc.get('on', doc.get(True)) or {}  # YAML reads a bare `on` as true
         if not any(str(t).startswith('pull_request') for t in ([on] if isinstance(on, str) else on)):
             continue
         for key, job in (doc.get('jobs') or {}).items():
+            if not isinstance(job, dict): continue
             limit = str(job.get('if', ''))  # a job limited to pushes or to a branch does not run on a pull request
             off_prs = re.search(r"!= *['\"]pull_request", limit) or (re.search(r"== *['\"]push|(?<!!= )(?<!!=)['\"]refs/heads/", limit) and 'pull_request' not in limit)
             if not off_prs:

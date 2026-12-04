@@ -2,7 +2,7 @@
 
 - `evals.json`: nine cases, the wrapper each prompt gets, how the two arms differ, and what is judged in every case that sets a repository up (2 to 8). Cases 1 to 6 are apps (1 to 5 give an idea only, 6 a full spec), 7 is a backend, 8 adds the process to a repository that has none, 9 updates one from a newer template.
 - `files/setup-run.sh`, `files/gh-shim.sh`: one workspace per run, with stand-ins for GitHub and for user-kit, so creating a repository is harmless and logged and the update case has a template change to merge.
-- `files/grade.py`: one mechanical check per choice the skill states. `--kind other` checks only the process and the two files every factory has.
+- `files/grade.py`: one mechanical check per choice the skill states. `--kind other` checks only the process and the two files every factory has. Its checks are patterns fitted to how runs have written things, so read the evidence beside a FAIL before counting it.
 - `trigger_queries.json`: 30 requests labeled with whether the skill should load.
 
 Run as skill "skills-best-practices" describes ([Output-quality evals], [Trigger accuracy]). `status` in `evals.json` says which cases have run.
