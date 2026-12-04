@@ -90,7 +90,7 @@ else:
             continue
         for key, job in (doc.get('jobs') or {}).items():
             if not isinstance(job, dict): continue
-            limit = str(job.get('if', ''))  # a job limited to pushes or to a branch does not run on a pull request
+            limit = re.sub(r'!\s*\w+\([^)]*\)', '', str(job.get('if', '')))  # a negated test does not limit the job to a branch;  # a job limited to pushes or to a branch does not run on a pull request
             off_prs = re.search(r"!= *['\"]pull_request", limit) or (re.search(r"== *['\"]push|(?<!!= )(?<!!=)['\"]refs/heads/", limit) and 'pull_request' not in limit)
             if not off_prs:
                 jobs.append(str(job.get('name', key)))
@@ -100,7 +100,7 @@ else:
     own = [f for f in ('.agents/projects/autoland.md', '.agents/projects/setup.md', '.agents/projects/template-version') if f in files]
     check('Process: the repository owns its full process files and records the template version',
           'PR lifecycle' in proj and len(own) == 3, f'{len(proj.split())} words in PROJECTS.md; has {own}')
-    left = re.findall(r'<(?:owner|Name|the address|the check|scripts the|how to)[^>]*>', proj + ''.join(files.get(f, '') for f in own))
+    left = re.findall(r'<(?:owner|Name|the address|site URL|the check|scripts the|how to)[^>]*>', proj + ''.join(files.get(f, '') for f in own))
     check('Process: PROJECTS.md names the required checks as the workflows name their jobs, the sign-off review and the PR preview, with no placeholder left',
           jobs and len(named) == len(jobs) and 'Bugbot' in proj and (re.search(r'PR preview: `?none', proj, re.I) if a.no_preview else re.search(r'PR preview: (?!<)\S' if a.server_ok else r'PR preview: (?!<|`?none)\S', proj, re.I)) and re.search(r'sign-off', proj, re.I) and not left, f'jobs {jobs}; named {named}; unfilled {left}')
     readme = read(app, 'README.md') or ''
