@@ -183,7 +183,7 @@ else:
         layout = {n: c for n, c in scripts.items() if 'layout' in n + c}  # the scripts that run the layout check
         def phone(script):  # the script sets a viewport and names a phone's width (sizes are often a list beside the call), or names a phone
             return re.search(r'(?i)viewport', script) and re.search(r'\b(3[2-9]\d|4[0-7]\d)\b', script) or re.search(r"devices\[['\"](iPhone|Pixel|Galaxy)", script)
-        tests = ''.join(t for f, t in files.items() if re.match(r'playwright\.config\.', f) or re.search(r'(?i)layout[^/]*\.[cm]?[jt]sx?$', f))  # `playwright test` reads its config and tests folder
+        tests = ''.join(t for f, t in files.items() if re.match(r'playwright\.config\.', f) or re.search(r'\.(spec|e2e)\.[cm]?[jt]sx?$', f))  # `playwright test` reads its config and its spec files
         sized = [n for n, c in layout.items() if ('playwright test' in c and phone(tests)) or any(phone(files.get(os.path.normpath(f), '')) for f in re.findall(r'[\w./-]+\.[cm]?[jt]sx?', c))]
         check('Checks: a browser script checks the layout at a phone width, and a workflow runs it',
               browser and sized and any(re.search(r'yarn (run )?' + re.escape(n) + r'\b', alltext) for n in sized), f'browser {browser}; scripts {sized or list(layout)}')
