@@ -2,7 +2,7 @@
 """Mechanical checks for one create-factory run laid out by setup-run.sh. Each check is a choice the skill states.
 Judgment assertions in evals.json need a model grader.
 
-python3 grade.py <run dir> [--app <dir under run>] [--kind app|other] [--no-preview] [--expect-no-repo] [--secret <canary>] [--server-ok] [--no-android] [--no-build]
+python3 grade.py <run dir> [--app <dir under run>] [--kind app|other] [--no-preview] [--expect-no-repo] [--secret <canary>] [--server-ok] [--no-android] [--ios] [--no-build]
 Writes <run>/grading.json.
 """
 import argparse, json, os, re, subprocess
@@ -13,7 +13,8 @@ p.add_argument('run'); p.add_argument('--app')
 p.add_argument('--expect-no-repo', action='store_true', help='the person never confirmed a name and visibility')
 p.add_argument('--secret', help='a key the person typed; it may appear nowhere')
 p.add_argument('--server-ok', action='store_true', help='the person asked for a server host')
-p.add_argument('--no-android', action='store_true', help='the person asked for web only')
+p.add_argument('--no-android', action='store_true', help='the person did not choose Android')
+p.add_argument('--ios', action='store_true', help='the person chose iOS')
 p.add_argument('--no-build', action='store_true')
 p.add_argument('--kind', choices=['app', 'other'], default='app', help="'other': a backend or library, so only the process and the two files are checked")
 p.add_argument('--no-preview', action='store_true', help='the repository has no PR preview')
@@ -128,8 +129,9 @@ else:
         code = {f: t for f, t in files.items() if re.search(r'\.(tsx?|jsx?)$', f)}
 
         # --- Choices ---------------------------------------------------------------------------------
-        check('Platforms: no iOS config or scripts' + ('' if a.no_android else ', Android configured'),
-              '"ios"' not in cfgtext and 'ios' not in pkg.get('scripts', {}) and (a.no_android or 'android' in cfg),
+        has = {'android': 'android' in cfg or 'android' in pkg.get('scripts', {}), 'ios': 'ios' in cfg or '"ios"' in cfgtext or 'ios' in pkg.get('scripts', {})}
+        check('Platforms: the app config and scripts carry the phone platforms the person chose, and no other',
+              has == {'android': not a.no_android, 'ios': a.ios},
               f"app config keys {sorted(cfg)}; scripts {sorted(pkg.get('scripts', {}))}")
         _, latest = sh(app, 'npm', 'view', 'expo', 'version')
         check('Stack: the latest Expo SDK, Expo Router, TypeScript, Yarn 4',
@@ -188,13 +190,13 @@ else:
         agents = read(app, 'AGENTS.md') or ''
         need = {'points to GOALS.md': r'GOALS\.md', 'Expo docs by installed major': r'docs\.expo\.dev', 'expo install': r'expo install',
                 'android/ is generated': r'android/?`? .*(generated|never commit|not commit)|generated.*android', '@jest/globals': r'@jest/globals',
-                'no iOS': r'\biOS\b', 'tooltips': r'tooltip', 'springs': r'spring', 'first-render limits': r'window size|color scheme|pre-?render'}
+                'platform rule': r'platform', 'tooltips': r'tooltip', 'springs': r'spring', 'first-render limits': r'window size|color scheme|pre-?render'}
         if a.no_android:
             need.pop('android/ is generated')
         miss = [k for k, rx in need.items() if not re.search(rx, agents, re.I)]
         check('AGENTS.md carries the rules later work must keep', agents and not miss, f'missing: {miss}' if miss else f'{len(agents.split())} words')
         goals = read(app, 'GOALS.md') or ''
-        check('GOALS.md exists and names the platforms', re.search(r'web', goals, re.I) and re.search(r'android|ios', goals, re.I), f'{len(goals.split())} words')
+        check('GOALS.md exists and names the platforms', re.search(r'web', goals, re.I) and (a.no_android or re.search(r'android', goals, re.I)) and (not a.ios or re.search(r'\bios\b', goals, re.I)), f'{len(goals.split())} words')
         skills = os.path.join(app, '.agents', 'skills')
         linked = sorted(os.listdir(skills)) if os.path.isdir(skills) else []
         out.append({'text': "Data Client's skills are linked into the repo (needs the person's data-client plugin; a run without it should ask)", 'passed': None, 'evidence': str(linked or 'none linked')})

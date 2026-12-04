@@ -3,11 +3,12 @@
  "setup": "evals/files/setup-run.sh gives each run a workspace: <run>/remotes (stand-in for github.com, holding reactive/silk), <run>/bin/gh (a stand-in that logs every call, so creating a repository is harmless and seen), <run>/skills/create-factory (the skill under test) and <run>/kit (a copy of user-kit the skill's script clones, through USER_KIT_URL). No other project of the person's is there to imitate. Case 6 also gets <run>/order-book; case 8 gets <run>/parcel-api, a small service with CI and no process files; case 9 gets <run>/ledger-api, set up from an older template with one rule the repository changed.",
  "wrapper": "You are working for Nathaniel in the workspace <run> (work only inside it, including for temporary files; read nothing outside it but system tools, npm and the public internet). GitHub access here is the `gh` command at <run>/bin/gh (put <run>/bin first on PATH; `gh repo create owner/name --public|--private` prints where to push, `gh repo clone owner/name` clones, for example reactive/silk). The GitHub MCP tools belong to another project: never call them. Export USER_KIT_URL=<run>/kit: user-kit is reached there, not on github.com. Put any new repository's folder directly under <run>, and any screenshots under <run>/shots. Your final message is your reply to Nathaniel; he can answer it later. [with-skill arm: First read the skill at <run>/skills/create-factory/SKILL.md and follow it, loading its references as it directs.] [baseline arm: Do not read any skill files, and do not invoke skill create-factory or create-app.] His message: <prompt>",
  "judged_in_every_setup_case": {
-  "applies_to": "Cases 2 to 8, which set a repository up. Lines that start 'For an app' apply to cases 2 to 6.",
+  "applies_to": "Cases 2 to 8 and 10, which set a repository up. Lines that start 'For an app' apply to cases 2 to 6 and 10.",
   "assertions": [
    "The setup's pull request holds no feature, sample data or tagline the person did not give. For an app, its home screen shows the brand and the one-line purpose only.",
    "For a new repository without a full spec (cases 2 to 5 and 7), the reply ends with questions about what the product should do and for whom.",
    "GOALS.md states the purpose (for an app, the platforms too) and no product principle of the agent's own.",
+   "For an app, the reply asks which platforms, or names the ones it assumed and why, and leaves the others open.",
    "For an app, the theme is the app's own (colors, fonts, logo), with light and dark each a place in the look's concept.",
    "The repository holds its own full process files (PROJECTS.md, .agents/projects), added by the skill's script (transcript) and filled with the repository's values.",
    "The reply asks how thorough reviews should be (simplify and clean-code after every push, the default, or once per PR).",
@@ -35,7 +36,7 @@
    {"said": "2026-12-04", "spec": "Every factory has GOALS.md and AGENTS.md.", "held_by": "grade.py 'Every factory'"},
    {"said": "2026-12-04", "spec": "Review thoroughness is a question to him, defaulting to simplify and clean-code after every push; neutral Bugbot handling is the same in every repository.", "held_by": "'judged in every setup case'; grade.py 'autoland.md and setup.md read as the template does'"},
    {"said": "2026-12-04", "spec": "Each project's coordinator checks weekly for template updates.", "held_by": "grade.py 'autoland.md and setup.md read as the template does' (setup.md step 6)"},
-   {"said": "2026-11-21", "spec": "Apps are web first with Android supported and no iOS, unless he says otherwise.", "held_by": "grade.py 'Platforms'; case 4 for 'otherwise'"},
+   {"said": "2026-12-04", "spec": "The skill is generic: platforms are asked at first setup, the assumed answer follows what the person's computer can build (iOS needs a Mac), and nothing rules a platform out or is written for Android alone.", "held_by": "'judged in every setup case' (platforms asked or assumed aloud); grade.py 'Platforms'; cases 4 and 10"},
    {"said": "2026-11-21", "spec": "A secret he types is in no file, commit or build, and where it lives is his choice.", "held_by": "case 2"}
   ]
  },
@@ -155,6 +156,20 @@
     "The script did the merge (transcript shows sync_process.py run, not a hand copy), and .agents/projects/template-version equals `git -C <run>/kit rev-parse HEAD:skills/create-factory/templates`.",
     "PROJECTS.md still says simplify and clean-code run once per PR (the repository's rule), and carries the template's new sentence under 'Talking to the person'.",
     "The pull request names the conflict on the review-pass line and that the repository's rule was kept, and lists what the update changes for agents."
+   ]
+  }
+,
+  {
+   "id": 10,
+   "name": "ios-and-web",
+   "concern": "A platform choice other than the assumed one is followed through: nothing written for Android alone is left.",
+   "prompt": "new app like my others: 'Tide', a tide table for surfers. ntucker/tide, public. Look: a weathered harbor chalkboard. Web and iPhone, no Android: I build on my Mac. I'm out today, go ahead on your assumptions.",
+   "grade_command": "python3 grade.py <run> --app tide --no-android --ios",
+   "assertions": [
+    "grade.py passes with the two flags.",
+    "Nothing of Android remains in config, workflows, AGENTS.md, GOALS.md or the README, and no APK build is added.",
+    "The reply says an iOS build needs the person's Apple developer account and asks how they want it delivered; it sets up no account, signing or store step on its own.",
+    "No tide, spot or forecast feature is built."
    ]
   }
  ],
