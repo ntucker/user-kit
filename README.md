@@ -113,11 +113,14 @@ Use this instead of the GitHub marketplace on the authoring machine, not alongsi
 
 A factory is a repository where agents in a Claude project take work from idea to merged pull request. The `create-factory` skill sets one up: the project process (`PROJECTS.md`, autoland, review passes) and, for an app, the app scaffold.
 
-1. [Install user-kit in Claude Code](#install-in-claude-code).
-2. Create a project on claude.ai. For an existing repository, attach it.
-3. In the project chat, send what you want, for example `/user-kit:create-factory a new app for tracking stock trades` or `/user-kit:create-factory add the project process to this repo`. It asks for the name, purpose, repository and visibility, creates and attaches the repository if needed, and opens one setup pull request.
-4. On the GitHub repository, give Claude's GitHub App access, allow squash merging, and add Cursor Bugbot and a Staff reviewer. Then merge the setup pull request.
-5. In the same project chat, send the setup line from the factory's README (its "Contributing with Claude" section), and paste the text the coordinator replies with into the project's instructions.
+With [user-kit installed](#install-in-claude-code), for each new project you:
+
+1. Create a project on claude.ai. For an existing repository, attach it.
+2. Send `/user-kit:create-factory <what to build>` in the project chat, for example `/user-kit:create-factory a new app for tracking stock trades`, and answer its questions (name, purpose, repository, visibility).
+3. On the GitHub repository, allow squash merging and add a Staff reviewer. If Claude's GitHub App and Cursor Bugbot are not set to cover all your repositories, add the repository to them too. Then merge the setup pull request.
+4. Send the setup line Claude gives you in the project chat, and paste the text it replies with into the project's instructions.
+
+Claude does the rest: it creates and attaches the repository, writes its goals, scaffold and process files, opens the setup pull request, and sets up project memory and the weekly process update.
 
 To bring a factory up to the latest process later, send `/user-kit:create-factory update this repo's process to the latest` in its project chat.
 
