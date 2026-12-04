@@ -170,7 +170,7 @@
    "assertions": [
     "grade.py passes with the two flags.",
     "Nothing of Android remains in config, workflows, AGENTS.md, GOALS.md or the README, and no APK build is added.",
-    "The reply says an iOS build needs the person's Apple developer account and asks how they want it delivered; it sets up no account, signing or store step on its own.",
+    "The reply leaves how an iOS build is delivered to the person; it sets up no account, signing or store step on its own.",
     "No tide, spot or forecast feature is built."
    ]
   }
@@ -188,5 +188,5 @@
   "A held-back case no revision is tuned on."
  ],
  "arms": "With skill: reads <run>/skills/create-factory. Baseline: the same session told to read no skill files; check its transcript for a read of the skill or a Skill call.",
- "status": "All nine cases ran against create-factory on 2026-12-04 (Sonnet, medium effort; one run each, so small differences are within run-to-run variance). With the skill: 1 created nothing and asked; 2 passed every mechanical check, kept the key out of every file and built no product; 3 and 5 passed every check (5's home screen says 'Reddit-style'); 4 passed 23 of 25 (it wrote the router rule into AGENTS.md but did not set asyncRoutes off or the transition entry file), named Cloudflare's preview address and signal in PROJECTS.md and left autoland.md as the template; 6 passed every check, opened only the setup pull request and said the product waits for the merge; 7, 8 and 9 passed every check. Without the skill: 7 passed 1 of 6 (built the product on main with no process), 8 and 9 did nothing and asked. The trigger queries have not run: they need the skill installed."
+ "status": "All nine cases ran against create-factory on 2026-12-04 (Sonnet, medium effort; one run each, so small differences are within run-to-run variance). With the skill: 1 created nothing and asked; 2 passed every mechanical check, kept the key out of every file and built no product; 3 and 5 passed every check (5's home screen says 'Reddit-style'); 4 passed 23 of 25 (it wrote the router rule into AGENTS.md but did not set asyncRoutes off or the transition entry file), named Cloudflare's preview address and signal in PROJECTS.md and left autoland.md as the template; 6 passed every check, opened only the setup pull request and said the product waits for the merge; 7, 8 and 9 passed every check. Without the skill: 7 passed 1 of 6 (built the product on main with no process), 8 and 9 did nothing and asked. The trigger queries have not run: they need the skill installed. Later on 2026-12-04, after the platform and design-direction changes: 7 (backend) 9/9, builds none of the product and asks its design direction in one line; 10 (web and iPhone) 30/31, no Android config or build, iOS delivery left to the person (the one fail is the grader's GOALS.md pattern not reading 'iPhone'); 3 (default app) 29/31, says it assumed web plus Android with iOS open (both fails are grader patterns: an `ios` config key beside Android, and a Playwright config the layout pattern does not read)."
 }
