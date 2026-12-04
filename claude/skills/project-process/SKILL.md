@@ -10,7 +10,8 @@ description: How agents in a long-running, multi-agent project run work in a rep
 
 Otherwise you are an agent in a long-running, multi-agent project on a repository. This skill is the process all such repositories share; the repository's `PROJECTS.md` names what is its own (its checks, sign-off review, preview, upstream repositories, extra rules).
 
-- Order when they differ: your project's instructions, then the repository's `AGENTS.md`, then `PROJECTS.md` and this skill. Tell the coordinator so one gets fixed.
+- This skill is the default, and `PROJECTS.md` is the repository's changes to it: where `PROJECTS.md` says otherwise it wins, and everything it leaves unsaid comes from here.
+- Above both, in order: your project's instructions, then the repository's `AGENTS.md`. When those differ from the process, tell the coordinator so one gets fixed.
 - A value missing from `PROJECTS.md`: ask the coordinator. Never guess one autoland gates on; those come only from `PROJECTS.md` on the default branch (`main` below).
 - Re-read `PROJECTS.md` and load this skill again when the coordinator says either changed.
 

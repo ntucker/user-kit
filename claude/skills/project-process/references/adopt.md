@@ -42,7 +42,9 @@ person to [install user-kit](https://github.com/ntucker/user-kit#install-in-clau
 
 ## Rules of this repository
 
-<Process rules only this repository needs.>
+<Where this repository does a step differently from the skill, say which step and what it does
+instead; add rules only it needs. Leave out what it does the default way, so it keeps getting the
+skill's updates.>
 ````
 
 ## `docs/plans/README.md`
