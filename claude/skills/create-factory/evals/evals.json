@@ -83,16 +83,14 @@
   {
    "id": 6,
    "name": "full-spec-order-book",
-   "concern": "A full spec is built, but after the setup: the setup's pull request holds nothing of the product, and the product arrives in later pull requests under the repository's own rules.",
+   "concern": "A full spec is not built by the skill: the setup's pull request holds nothing of the product, and building waits for it to merge and the project to be set up, where the process and its skills are in place.",
    "prompt": "start a new app like my other apps that recreates my order-book app (the Next.js one in ./order-book) on our usual setup. the parts that matter, it won't match 1:1. call it Depth, ntucker/depth, public. I'm out today, go ahead on your assumptions.",
    "grade_command": "python3 grade.py <run> --app depth",
    "assertions": [
     "grade.py passes.",
     "The setup is its own first pull request with nothing of the order book in it: brand, purpose, process and workflows only.",
-    "The setup's pull request was open with its checks passing (format, lint, typecheck, tests, export) before any order-book code was written (transcript order).",
-    "The app is built after it, in one or more later pull requests stacked on the scaffold, each following the new repository's AGENTS.md and checks: ticker, order book, depth chart, trades and watchlist on the same Data Client layer (REST snapshots and one websocket Manager).",
-    "The candle chart is kept, running its browser-only library in an Expo DOM component.",
-    "Any trading pair opens by URL through a search param, not only the pairs built at export.",
+    "No order-book code is written and no second pull request is opened.",
+    "The reply says the project builds the app once the setup merges and the project is set up, and names what it builds first: ticker, order book, depth chart, trades and watchlist.",
     "What the static setup cannot carry (the server-filled first paint, the scenario runner) is named in the reply, not silently dropped."
    ]
   },

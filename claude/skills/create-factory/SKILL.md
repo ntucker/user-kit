@@ -67,10 +67,10 @@ The setup is one pull request, the repository's first when it is new, for the pe
 - Ask how thorough reviews should be: simplify and clean-code after every push (the default), or once per PR to spend fewer tokens. For once per PR, edit that step in `PROJECTS.md`.
 - List the steps only they can do. On the repository: give Claude's GitHub App access, allow squash merging, and add Cursor Bugbot and a Staff reviewer for it, from the bot template whose link you give them (https://x.ai/bot/qxiHkZRVsbD_Xo7-Faxxi); without these every PR waits for their merge. Then, once the pull request is merged, send the setup line from the README in their project chat.
 
-Finish the setup first: its pull request is open and its checks pass before anything of the product is started. Then, for a new repository:
+The setup's pull request is all this skill delivers. Nothing of the product is started before it merges and the project is set up, because only then are the process and its skills in place. For a new repository, end the reply with:
 
-- The product is specified in full (a written spec, or an existing product to recreate; a name and a purpose are not one): build it, in pull requests stacked on the setup's that follow the repository's `AGENTS.md` and `PROJECTS.md`.
-- Otherwise: end the reply with the questions whose answers would let the first plan be written, about what it should do for whom, not how to build it.
+- The product is specified in full (a written spec, or an existing product to recreate; a name and a purpose are not one): what the project builds first once it is set up, and anything in the spec this setup cannot carry.
+- Otherwise: the questions whose answers would let the first plan be written, about what it should do for whom, not how to build it.
 
 ## Updating the process
 
