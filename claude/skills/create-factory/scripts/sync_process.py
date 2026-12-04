@@ -53,17 +53,24 @@ def commit_with_tree(kit: Path, wanted: str) -> str | None:
 
 
 def merge(ours: Path, base: str, theirs: str, tmp: Path) -> bool:
-    """Merge the template's change into `ours` in place; False when it left conflict markers."""
-    crlf = b"\r\n" in ours.read_bytes()  # a CRLF checkout: give the template sides the same line endings
-    for name, text in (("base", base), ("theirs", theirs)):
-        (tmp / name).write_bytes((text.replace("\n", "\r\n") if crlf else text).encode())
+    """Merge the template's change into `ours` in place; False when it left conflict markers.
+
+    Line endings are set aside for the merge, so a CRLF checkout merges line by line; a file that
+    was all CRLF is written back as CRLF.
+    """
+    raw = ours.read_bytes()
+    crlf = raw.count(b"\r\n") == raw.count(b"\n") > 0
+    for name, data in (("ours", raw.replace(b"\r\n", b"\n")), ("base", base.encode()), ("theirs", theirs.encode())):
+        (tmp / name).write_bytes(data)
     done = subprocess.run(
         ["git", "merge-file", "--diff3", "-L", "this repository", "-L", "old template", "-L", "new template",
-         str(ours), str(tmp / "base"), str(tmp / "theirs")],
+         str(tmp / "ours"), str(tmp / "base"), str(tmp / "theirs")],
         capture_output=True,
     )
     if done.returncode < 0 or done.returncode > 127:
         sys.exit(f"git merge-file failed on {ours}: {done.stderr.decode()}")
+    merged = (tmp / "ours").read_bytes()
+    ours.write_bytes(merged.replace(b"\n", b"\r\n") if crlf else merged)
     return done.returncode == 0
 
 

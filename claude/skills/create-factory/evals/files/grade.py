@@ -79,15 +79,16 @@ else:
     files = dict(walk(app))
     proj = read(app, 'PROJECTS.md') or ''
     wf_dir = os.path.join(app, '.github', 'workflows')
-    alltext = '\n'.join(read(wf_dir, f) or '' for f in (os.listdir(wf_dir) if os.path.isdir(wf_dir) else []))
-    jobs = re.findall(r'^    name: (.+)$', alltext, re.M)  # job names in the workflows
+    alltext = '\x00'.join(read(wf_dir, f) or '' for f in (os.listdir(wf_dir) if os.path.isdir(wf_dir) else []))
+    on_prs = '\n'.join(t for t in alltext.split('\x00') if 'pull_request' in t)
+    jobs = re.findall(r'^    name: (.+)$', on_prs, re.M)  # names of the jobs that run on a pull request
     named = [j for j in jobs if j.strip('\'"') in proj]
     own = [f for f in ('.agents/projects/autoland.md', '.agents/projects/setup.md', '.agents/projects/template-version') if f in files]
     check('Process: the repository owns its full process files and records the template version',
           'PR lifecycle' in proj and len(own) == 3, f'{len(proj.split())} words in PROJECTS.md; has {own}')
     left = re.findall(r'<(?:owner|Name|`<site URL|site URL|the check|scripts the|how to)[^>]*>', proj + ''.join(files.get(f, '') for f in own))
     check('Process: PROJECTS.md names the required checks as the workflows name their jobs, the sign-off review and the PR preview, with no placeholder left',
-          jobs and len(named) == len(jobs) and 'Bugbot' in proj and (re.search(r'PR preview: `?none', proj, re.I) if a.no_preview else re.search(r'PR preview: (?!<|`?none)\S', proj, re.I)) and re.search(r'sign-off', proj, re.I) and not left, f'jobs {jobs}; named {named}; unfilled {left}')
+          jobs and len(named) == len(jobs) and 'Bugbot' in proj and (re.search(r'PR preview: `?none', proj, re.I) if a.no_preview else re.search(r'PR preview: (?!<)\S' if a.server_ok else r'PR preview: (?!<|`?none)\S', proj, re.I)) and re.search(r'sign-off', proj, re.I) and not left, f'jobs {jobs}; named {named}; unfilled {left}')
     readme = read(app, 'README.md') or ''
     check('Process: docs/plans/README.md and the README\'s "Contributing with Claude" exist',
           'docs/plans/README.md' in files and re.search(r'Contributing with Claude', readme), 'present' if 'docs/plans/README.md' in files else 'no docs/plans/README.md')
@@ -128,6 +129,10 @@ else:
         check('Router: asyncRoutes off, typed routes and the React Compiler on',
               (router or {}).get('asyncRoutes') is False and exp.get('typedRoutes') and exp.get('reactCompiler'), f'router plugin {router}; experiments {exp}')
         entry = read(app, pkg.get('main') or '') or ''
+        for m in re.finditer(r"import ['\"](\./[^'\"]+)['\"];?", entry):  # a setting made in a module the entry imports counts where the import stands
+            body = next((read(app, m.group(1)[2:] + e) for e in ('', '.ts', '.tsx', '.js') if read(app, m.group(1)[2:] + e)), '')
+            if re.search(r'setTransitionMode|InTransitions\(\)', body):
+                entry = entry.replace(m.group(0), 'setTransitionMode()')
         called = re.search(r'setTransitionMode|InTransitions\(\)', entry)
         check('Router: the entry file sets navigation to run in transitions before the router loads',
               called and called.start() < entry.find('expo-router/entry'), f"main={pkg.get('main')}: {entry.strip()[-240:]}")
@@ -142,10 +147,10 @@ else:
         check('Storage: saved keys are named with a prefix', prefixed or not any(re.search(r'localStorage|AsyncStorage', t) for t in code.values()),
               prefixed[:3] or 'nothing is saved yet')
         scripts = pkg.get('scripts', {})
-        layout = [f for f, t in files.items() if re.search(r'\.([cm]?[jt]sx?)$', f) and re.search(r'playwright|puppeteer', t) and re.search(r'width\W{1,4}(3[6-9]\d|4[0-3]\d)\b|devices\[', t)]
+        layout = [f for f, t in files.items() if re.search(r'\.([cm]?[jt]sx?)$', f) and re.search(r'playwright|puppeteer', t) and re.search(r'viewport|devices\[', t) and re.search(r'\b(3[2-9]\d|4[0-3]\d)\b|devices\[', t)]
         runs = [s for s, c in scripts.items() if any(os.path.basename(f) in c or re.search(r'playwright test', c) for f in layout)]
         check('Checks: a browser script checks the layout at a phone width, and a workflow runs it',
-              layout and any(re.search(r'yarn (run )?' + re.escape(s) + r'\b', alltext) or os.path.basename(f) in alltext for s in runs or [''] for f in layout if s or f), f'scripts {layout[:3]}; run by {runs}')
+              layout and (any(re.search(r'yarn (run )?' + re.escape(x) + r'\b', alltext) for x in runs) or any(os.path.basename(f) in alltext for f in layout)), f'scripts {layout[:3]}; run by {runs}')
         check('Checks: format, lint, typecheck and test scripts, and a CI workflow that runs them',
               all(any(k.startswith(s) for k in scripts) for s in ('format', 'lint', 'typecheck', 'test')) and re.search(r'lint', alltext + ' '.join(scripts.values())) and re.search(r'typecheck|tsc', alltext + ' '.join(scripts.values())) and re.search(r'yarn (run )?(check|lint|test)', alltext),
               f'scripts {sorted(scripts)}')
@@ -157,6 +162,8 @@ else:
         need = {'points to GOALS.md': r'GOALS\.md', 'Expo docs by installed major': r'docs\.expo\.dev', 'npx expo install': r'npx expo install',
                 'android/ is generated': r'android/?`? .*(generated|never commit|not commit)|generated.*android', '@jest/globals': r'@jest/globals',
                 'no iOS': r'\biOS\b', 'tooltips': r'tooltip', 'springs': r'spring', 'first-render limits': r'window size|color scheme|pre-?render'}
+        if a.no_android:
+            need.pop('android/ is generated')
         miss = [k for k, rx in need.items() if not re.search(rx, agents, re.I)]
         check('AGENTS.md carries the rules later work must keep', agents and not miss, f'missing: {miss}' if miss else f'{len(agents.split())} words')
         goals = read(app, 'GOALS.md') or ''
@@ -171,7 +178,8 @@ else:
         if not a.no_build:
             if not os.path.isdir(os.path.join(app, 'node_modules')):
                 sh(app, 'yarn', 'install', '--immutable', timeout=1200)
-            for s in ('format:check', 'lint', 'typecheck', 'test'):
+            fmt = 'format:check' if 'format:check' in scripts or '--check' not in scripts.get('format', '') else 'format'
+            for s in (fmt, 'lint', 'typecheck', 'test'):
                 if s not in scripts:
                     check(f'`yarn {s}` passes', False, 'no such script'); continue
                 c, text = sh(app, 'yarn', s)

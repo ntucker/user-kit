@@ -37,7 +37,7 @@ python3 <skill-dir>/scripts/sync_process.py <checkout>
 
 It needs `git` and network access to `github.com/ntucker/user-kit`. It adds `PROJECTS.md`, `.agents/projects/` and `docs/plans/README.md`, and records the template version in `.agents/projects/template-version`. Don't copy or compare the templates by hand. Then:
 
-1. In `PROJECTS.md`, fill in the title, the "This repository" list and the upstream list. Where the repository has none of something (a PR preview, an upstream repository), write "none": the steps that use a value say what happens without it. Leave the other angle-bracket words (`<head>`, `<N>`) and every `{word}` in the other files; the agent doing the work later fills those.
+1. In `PROJECTS.md`, fill in the title, the "This repository" list and the upstream list. The required checks are the jobs that run on a pull request, by the names the workflows give them. Where the repository has none of something (a PR preview, an upstream repository), write "none": the steps that use a value say what happens without it. Leave the other angle-bracket words (`<head>`, `<N>`) and every `{word}` in the other files; the agent doing the work later fills those.
 2. A PR preview is served from GitHub Pages by a deploy workflow whose `github-actions[bot]` comment on the PR names the commit the preview shows; autoland waits on both. Add the workflow if the repository has a site and lacks it.
 3. Add the README section below.
 
@@ -69,7 +69,7 @@ The setup is one pull request, the repository's first when it is new, for the pe
 
 Finish the setup first: its pull request is open and its checks pass before anything of the product is started. Then, for a new repository:
 
-- The product is specified in full: build it, in pull requests stacked on the setup's that follow the repository's `AGENTS.md` and `PROJECTS.md`.
+- The product is specified in full (a written spec, or an existing product to recreate): build it, in pull requests stacked on the setup's that follow the repository's `AGENTS.md` and `PROJECTS.md`.
 - Otherwise: end the reply with the questions whose answers would let the first plan be written, about what it should do for whom, not how to build it.
 
 ## Updating the process
