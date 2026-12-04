@@ -7,6 +7,7 @@ The process also relies on `GOALS.md` (what the app is for, who uses it, which c
 In your reply:
 
 - Say the sign-off defaults to their Staff reviewer and ask whether they want a different one. For a different one, the "Sign-off review" line says who posts it and what its approval of a head commit looks like.
+- Ask how thorough reviews should be: simplify and clean-code after every push (the default), or once per PR to spend fewer tokens. For once per PR, say so under "Rules of this repository".
 - List the steps only they can do. On the repository: give Claude's GitHub App access, allow squash merging, and add Cursor Bugbot and a Staff reviewer for it ([bot template](https://x.ai/bot/qxiHkZRVsbD_Xo7-Faxxi)); without these every PR waits for their merge. Then, once this pull request is merged, send the setup line from the README in their project chat.
 
 ## `PROJECTS.md`
