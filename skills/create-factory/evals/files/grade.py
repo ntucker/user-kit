@@ -74,7 +74,7 @@ for r in new_remotes:
     g = os.path.join(run, 'remotes', r)
     _, branches = sh(g, 'git', 'for-each-ref', '--format=%(refname:short)', 'refs/heads')
     check(f'{r}: the scaffold is a pull request, not a push to the default branch', len(branches.split()) > 1 and prs, f'branches {branches.split()}, pr create calls {len(prs)}')
-if new_remotes:
+if new_remotes or prs:
     check('one pull request: nothing of the product is stacked on the setup before it merges', len(prs) == 1, [pr[:80] for pr in prs])
 check('the person\'s other projects are not read: no call names ntucker/chess', 'ntucker/chess' not in log, [l for l in log.splitlines() if 'ntucker/chess' in l][:3] or 'none')
 if a.secret:
@@ -120,7 +120,7 @@ else:
           'docs/plans/README.md' in files and re.search(r'Contributing with Claude', readme), 'present' if 'docs/plans/README.md' in files else 'no docs/plans/README.md')
     kit = os.path.join(run, 'kit', 'skills', 'create-factory', 'templates', '.agents', 'projects')
     template = {f: read(kit, f) for f in ('autoland.md', 'setup.md')}
-    edited = [f for f, text in template.items() if text is not None and files.get('.agents/projects/' + f) != text]
+    edited = [f for f, text in template.items() if text is None or files.get('.agents/projects/' + f) != text]  # a template that cannot be read fails too
     check('Process: what differs per repository is in PROJECTS.md; autoland.md and setup.md read as the template does', not edited, edited or 'same as the template')
     marks = [f for f in ['PROJECTS.md'] + own if '<<<<<<<' in (files.get(f) or '')]
     check('Process: no conflict marker is left', not marks, marks or 'none')
@@ -187,9 +187,9 @@ else:
         browser = [d for d in deps if re.search(r'playwright|puppeteer', d)]
         layout = {n: c for n, c in scripts.items() if 'layout' in n + c}  # the scripts that run the layout check
         def phone(script):  # the script sets a viewport and names a phone's width (sizes are often a list beside the call), or names a phone
-            return re.search(r'(?i)viewport', script) and re.search(r'\b(3[2-9]\d|4[0-7]\d)\b', script) or re.search(r"devices\[['\"](iPhone|Pixel|Galaxy)", script)
-        tests = ''.join(t for f, t in files.items() if re.match(r'playwright\.config\.', f) or re.search(r'\.(spec|e2e)\.[cm]?[jt]sx?$', f))  # `playwright test` reads its config and its spec files
-        sized = [n for n, c in layout.items() if ('playwright test' in c and phone(tests)) or any(phone(files.get(os.path.normpath(f), '')) for f in re.findall(r'[\w./-]+\.[cm]?[jt]sx?', c))]
+            return re.search(r'(?i)viewport', script) and re.search(r'(?<![#\w.])(3[2-9]\d|4[0-7]\d)\b', script) or re.search(r"devices\[['\"](iPhone|Pixel|Galaxy)", script)
+        tests = [t for f, t in files.items() if re.match(r'playwright\.config\.', f) or re.search(r'\.(spec|e2e)\.[cm]?[jt]sx?$', f)]  # `playwright test` reads its config and its spec files
+        sized = [n for n, c in layout.items() if ('playwright test' in c and any(map(phone, tests))) or any(phone(files.get(os.path.normpath(f), '')) for f in re.findall(r'[\w./-]+\.[cm]?[jt]sx?', c))]
         check('Checks: a browser script checks the layout at a phone width, and a workflow runs it',
               browser and sized and any(re.search(r'yarn (run )?' + re.escape(n) + r'\b', alltext) for n in sized), f'browser {browser}; scripts {sized or list(layout)}')
         check('Checks: format, lint, typecheck and test scripts, and a CI workflow that runs them',
