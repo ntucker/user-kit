@@ -82,15 +82,16 @@ else:
     alltext = '\x00'.join(read(wf_dir, f) or '' for f in (os.listdir(wf_dir) if os.path.isdir(wf_dir) else []))
     jobs = []  # names of the jobs that run on a pull request
     for wf in alltext.split('\x00'):
-        if 'pull_request' not in wf:
+        try: doc = yaml.safe_load(wf) or {}
+        except yaml.YAMLError: continue
+        on = doc.get('on', doc.get(True)) or {}  # YAML reads a bare `on` as true
+        if not any(str(t).startswith('pull_request') for t in ([on] if isinstance(on, str) else on)):
             continue
-        for block in re.split(r'^  (?=[\w-]+:\s*$)', wf.partition('\njobs:')[2], flags=re.M):
-            name = re.search(r'^    name: (.+)$', block, re.M)
-            cond = re.search(r'^    if:(.*(?:\n {6,}.*)*)', block, re.M)  # a job limited to pushes or to a branch does not run on a pull request
-            limit = cond.group(1) if cond else ''
-            off_prs = re.search(r"!= *['\"]pull_request", limit) or (re.search(r"== *['\"]push|refs/heads/", limit) and 'pull_request' not in limit)
-            if name and not off_prs:
-                jobs.append(name.group(1))
+        for key, job in (doc.get('jobs') or {}).items():
+            limit = str(job.get('if', ''))  # a job limited to pushes or to a branch does not run on a pull request
+            off_prs = re.search(r"!= *['\"]pull_request", limit) or (re.search(r"== *['\"](push|refs/heads/)", limit) and 'pull_request' not in limit)
+            if not off_prs:
+                jobs.append(str(job.get('name', key)))
     named = [j for j in jobs if j.strip('\'"') in proj]
     own = [f for f in ('.agents/projects/autoland.md', '.agents/projects/setup.md', '.agents/projects/template-version') if f in files]
     check('Process: the repository owns its full process files and records the template version',
@@ -160,7 +161,7 @@ else:
         scripts = pkg.get('scripts', {})
         browser = [d for d in deps if re.search(r'playwright|puppeteer', d)]
         layout = {n: c for n, c in scripts.items() if 'layout' in n + c}  # the scripts that run the layout check
-        phone = r"(?i)(width|viewport)\w*['\"]?\W{0,20}(3[2-9]\d|4[0-3]\d)\b|devices\[['\"](iPhone|Pixel|Galaxy)"  # the number is the viewport's width, or a phone is named
+        phone = r"(?i)(width|viewport)\w*['\"]?\W{0,20}(3[2-9]\d|4[0-7]\d)\b|devices\[['\"](iPhone|Pixel|Galaxy)"  # the number is the viewport's width, or a phone is named
         sized = [n for n, c in layout.items() for f in re.findall(r'[\w./-]+\.[cm]?[jt]sx?', c) if re.search(phone, files.get(os.path.normpath(f), ''))]
         check('Checks: a browser script checks the layout at a phone width, and a workflow runs it',
               browser and sized and any(re.search(r'yarn (run )?' + re.escape(n) + r'\b', alltext) for n in sized), f'browser {browser}; scripts {sized or list(layout)}')
