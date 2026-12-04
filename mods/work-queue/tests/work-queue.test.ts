@@ -176,6 +176,8 @@ describe('queue tool logic', () => {
     for (const thread of [{ title: ' ' }, { title: 'T', url: ' ' }, { url: 'u' }, { title: 'T', url: null }, null])
       expect(() => take(4, thread as never)).toThrow('thread needs a title, and a url if any, that are not blank');
     expect(() => runTool(QUEUE, { action: 'update', n: 6, thread: { title: '' } }, TODAY, [])).toThrow(QueueError);
+    // a file that already holds a blank thread stays readable
+    expect(parseQueue(JSON.stringify({ version: 1, items: [item(1, { thread: { title: '' } })] })).items).toHaveLength(1);
     const threadOf = (queue: Queue | undefined, n: number) => queue?.items.find(one => one.n === n)?.thread;
     // the thread that runs it can mark it again
     expect(threadOf(take(6, { title: 'Six' }).queue, 6)).toEqual({ title: 'Six' });
