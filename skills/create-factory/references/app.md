@@ -2,7 +2,7 @@
 
 The person's apps start from these choices. Each holds unless they say otherwise.
 
-Also ask, with the rest in "Before starting": the look, as a short concept ("a theater at curtain-up"). And say what the idea needs that a public site with no server can't give (a server, accounts, shared data, a secret), and ask how they want it provided.
+Ask with the rest in "Before starting": the look, as a short concept ("a theater at curtain-up"). And say what the idea needs that a public site with no server can't give (a server, accounts, shared data, a secret), and ask how they want it provided.
 
 The scaffold's home screen shows the brand and the purpose, nothing more. `GOALS.md` also states the platforms.
 
@@ -31,6 +31,28 @@ Beyond what every factory's `AGENTS.md` has, it carries the choices above that l
 - `android/` is generated and never committed: native behavior goes in the app config and config plugins.
 - Tests sit beside the code and import `describe`, `it` and `expect` from `@jest/globals`.
 - Generated assets (the logo and icons) change through their script, never by hand.
+
+## What its process files add
+
+- `PROJECTS.md`, "This repository": the PR preview is `<site URL>/pr-preview/pr-<N>/`, and the deploy workflow's `github-actions[bot]` comment on a PR names the commit the preview shows.
+- `.agents/projects/person-machine.md` gains:
+
+```markdown
+Build Android from Windows, not WSL (no Android SDK or Java there). Android checks run a development
+build on GLADOS's one emulator: ask the other threads in your project before using it.
+`expo prebuild --clean` drops `cmake.dir` from `android/local.properties`; put
+`cmake.dir=C:/Program Files/CMake` back (forward slashes: the file drops single backslashes), or
+Gradle fails on Windows' path-length limit.
+
+A release build (`gradlew assembleRelease` or `bundleRelease`) runs out of memory on GLADOS with the
+defaults. Cap Metro's workers in `android/app/build.gradle` (`extraPackagerArgs = ["--max-workers",
+"2"]` in the `react` block) and run Gradle with `--max-workers=1 -Dorg.gradle.parallel=false`.
+`android/` is generated, so `expo prebuild --clean` drops the cap too: put it back, and never commit
+`android/`.
+
+To put `main` on the person's phone, send the APK link in the repository's README: it needs no
+PC or cable. Install over USB only a build of unmerged code.
+```
 
 ## In the pull request
 

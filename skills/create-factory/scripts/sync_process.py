@@ -1,16 +1,24 @@
 #!/usr/bin/env python3
 """Copy the project process templates into a repository, or merge their upstream changes into it.
 
-    python3 sync_process.py <repository checkout>
+    python3 sync_process.py <repository checkout> [--record | --base <kit commit>]
 
 The repository records the template version it last took in `.agents/projects/template-version`
 (the git tree id of the templates folder). With no record, every template file the repository
 lacks is copied in. With one, each file gets a three-way merge: the repository's file, the
 template at the recorded version, and the template now. What the repository changed stays; a
-part both changed is left with conflict markers and reported.
+part both changed is left with conflict markers and reported, and the script exits non-zero
+while any marker remains.
+
+--record        write the current template version and change nothing else: for a repository whose
+                own process files were brought level with the template by hand.
+--base <commit> merge from the templates at that kit commit, when the recorded version is no longer
+                in the kit's history.
 
 Templates come from a fresh clone of the kit, so the recorded version can be found in its history.
 """
+
+from __future__ import annotations
 
 import os
 import subprocess
@@ -48,7 +56,7 @@ def merge(ours: Path, base: str, theirs: str, tmp: Path) -> bool:
     (tmp / "base").write_text(base)
     (tmp / "theirs").write_text(theirs)
     done = subprocess.run(
-        ["git", "merge-file", "-L", "this repository", "-L", "old template", "-L", "new template",
+        ["git", "merge-file", "--diff3", "-L", "this repository", "-L", "old template", "-L", "new template",
          str(ours), str(tmp / "base"), str(tmp / "theirs")],
         capture_output=True,
     )
@@ -57,10 +65,20 @@ def merge(ours: Path, base: str, theirs: str, tmp: Path) -> bool:
     return done.returncode == 0
 
 
+def unresolved(repo: Path, names: list[str]) -> list[str]:
+    return [n for n in names if (repo / n).exists() and "<<<<<<< this repository" in (repo / n).read_text()]
+
+
 def main() -> None:
-    if len(sys.argv) != 2:
+    args = sys.argv[1:]
+    record_only = "--record" in args
+    base_arg = args[args.index("--base") + 1] if "--base" in args[:-1] else None
+    paths = [a for a in args if a not in ("--record", "--base", base_arg)]
+    if len(paths) != 1 or (record_only and base_arg):
         sys.exit(__doc__)
-    repo = Path(sys.argv[1]).resolve()
+    repo = Path(paths[0]).resolve()
+    if not (repo / ".git").exists():
+        sys.exit(f"{repo} is not the top of a git checkout.")
     record = repo / RECORD
     with tempfile.TemporaryDirectory() as tmp_name:
         tmp = Path(tmp_name)
@@ -68,25 +86,41 @@ def main() -> None:
         if subprocess.run(["git", "clone", "--quiet", KIT, str(kit)]).returncode != 0:
             sys.exit(f"Could not clone {KIT}: this needs git and network access to it.")
         new = files_at(kit, "HEAD")
+        if not new:
+            sys.exit(f"{KIT} has no {TEMPLATES} on its default branch.")
         new_id = tree_id(kit, "HEAD")
+        left = unresolved(repo, list(new))
+        if left:
+            sys.exit("Resolve the conflict markers first: " + ", ".join(left))
 
-        if not record.exists():
+        if record_only:
+            pass
+        elif not record.exists():
+            kept = False
             for name, text in new.items():
                 target = repo / name
                 if target.exists():
+                    kept = True
                     print(f"kept      {name} (already in the repository, not from the template)")
                     continue
                 target.parent.mkdir(parents=True, exist_ok=True)
                 target.write_text(text)
                 print(f"added     {name}")
+            if kept:
+                sys.exit("No version recorded: bring the kept files level with the template, then rerun with --record.")
         else:
             old_id = record.read_text().strip()
             if old_id == new_id:
                 print("Already at the newest template.")
                 return
-            base_commit = commit_with_tree(kit, old_id)
+            if git(repo, "status", "--porcelain", "--", *new, RECORD).strip():
+                sys.exit("Commit the process files first, so the merge can be reviewed and undone.")
+            base_commit = base_arg or commit_with_tree(kit, old_id)
             if base_commit is None:
-                sys.exit(f"Template version {old_id} is not in the history of {KIT}.")
+                sys.exit(
+                    f"Template version {old_id} is not in the history of {KIT}. "
+                    "Pass --base <the kit commit whose templates this repository last took>."
+                )
             base = files_at(kit, base_commit)
             for name, text in new.items():
                 target = repo / name
@@ -104,9 +138,11 @@ def main() -> None:
                 else:
                     print(f"CONFLICT  {name} (resolve the markers)")
             for name in base.keys() - new.keys():
-                print(f"removed upstream: {name} (delete it here unless the repository still uses it)")
+                print(f"removed upstream: {name}")
         record.parent.mkdir(parents=True, exist_ok=True)
         record.write_text(new_id + "\n")
+        if unresolved(repo, list(new)):
+            sys.exit(1)
 
 
 if __name__ == "__main__":
