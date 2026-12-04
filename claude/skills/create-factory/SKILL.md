@@ -77,5 +77,6 @@ Run the same script on a branch. It merges what changed in the templates since t
 - `CONFLICT`: the repository and the template changed the same lines. Resolve the markers, keeping the repository's choice where the two disagree on a rule, and name each such place in the pull request.
 - A new value to fill in: fill it from the repository.
 - In the pull request, list what the update changes in how agents work, one line each.
+- A changed step in `.agents/projects/setup.md` is one the project's coordinator has yet to run: name it in the pull request and tell the coordinator.
 
 A repository whose process files predate this skill has no recorded version: ask the person before running the script there, since it would only add the files the repository lacks.

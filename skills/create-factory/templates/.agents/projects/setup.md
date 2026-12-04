@@ -67,3 +67,13 @@ PY
 ```
 
 Save any worker cap or budget the person sets to project memory.
+
+## 6. Template updates
+
+These process files came from a template that keeps improving. Create a weekly scheduled task with
+this prompt:
+
+> Compare `.agents/projects/template-version` on `main` of <owner>/<repo> with
+> `gh api repos/ntucker/user-kit/git/trees/main:skills/create-factory/templates --jq .sha`. If they
+> are equal, or an open PR or queue item already carries the update, end with no message. Otherwise
+> start a worker to update the process with skill "create-factory".
