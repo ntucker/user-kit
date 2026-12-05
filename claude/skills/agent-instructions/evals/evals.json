@@ -54,7 +54,7 @@
       "id": 4,
       "name": "ownership-split",
       "prompt": "consider ownership and what information should exist where in our AGENTS.md",
-      "expected_output": "Root AGENTS.md keeps repo-wide commands and a pointer to packages/silk-native/AGENTS.md and API_POLICY.md; the native traps move to packages/silk-native/AGENTS.md; process lines (who merges, review passes) leave the repo file; README unchanged.",
+      "expected_output": "Root AGENTS.md keeps repo-wide commands and a pointer to API_POLICY.md; the native trap and test command move to packages/silk-native/AGENTS.md, which agents working in that package load; process lines (who merges, review passes) leave the repo file; README unchanged.",
       "files": [
         "evals/files/ownership-split/AGENTS.md",
         "evals/files/ownership-split/README.md",
