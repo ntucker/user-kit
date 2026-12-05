@@ -6,16 +6,42 @@ import glob
 import json
 import os
 import re
+import shlex
 import sys
 import tempfile
 
 EDIT_TOOLS = {"Write", "Edit", "MultiEdit", "write", "search_replace", "StrReplace"}
 SKILL_FILE = re.compile(r"(^|/)skills/[^/\s]+/SKILL\.md$")
-_SKILL_ARG = r"""['"]?[^\s'"|;&]*skills/[^/\s'"]+/SKILL\.md(?=[\s'"|;&)]|$)"""
-# A shell command whose write target is a skill file: a redirect or tee into it, or sed -i on it.
-SHELL_WRITE = re.compile(r">>?\s*" + _SKILL_ARG + r"|\btee\b(\s+-\S+)*\s+" + _SKILL_ARG
-                         + r"|\bsed\s[^|;&]*-i[^|;&]*\s" + _SKILL_ARG)
+SKILL_PATH = re.compile(r"""(^|[\s'"=/(])skills/[^/\s'"]+/SKILL\.md(?=$|[\s'"),;])""")
+# Commands that only read the files they name; anything else that names a skill file counts
+# as an edit, since a missed audit costs more than an extra one.
+READERS = {"cat", "head", "tail", "less", "grep", "rg", "wc", "diff", "ls", "stat", "echo", "printf"}
+GIT_READS = {"diff", "show", "log", "status", "blame", "ls-files"}
 
+
+def shell_writes_skill(command):
+    try:
+        lexer = shlex.shlex(command, posix=True, punctuation_chars=True)
+        lexer.whitespace_split = True
+        tokens = list(lexer)
+    except ValueError:  # unbalanced quotes, e.g. a heredoc body
+        return bool(SKILL_PATH.search(command))
+    segment = []
+    for token in tokens + [";"]:
+        if token not in {";", "&&", "||", "|", "&", "(", ")"}:
+            segment.append(token)
+            continue
+        named = [i for i, word in enumerate(segment) if SKILL_PATH.search(word)]
+        words = [w for w in segment if "=" not in w or w.startswith("-")]
+        if any(i and segment[i - 1] in {">", ">>", ">|"} for i in named):
+            return True
+        if named and words and not (
+                words[0] in READERS
+                or (words[0] == "sed" and not any(w.startswith(("-i", "--in-place")) for w in words))
+                or (words[0] == "git" and len(words) > 1 and words[1] in GIT_READS)):
+            return True
+        segment = []
+    return False
 
 def slash(path):
     return str(path or "").replace("\\", "/")
@@ -60,7 +86,7 @@ for name, args in entries(data.get("transcript_path")):
         loaded = True
     elif name in EDIT_TOOLS and SKILL_FILE.search(path):
         edited = True
-    elif isinstance(args.get("command"), str) and SHELL_WRITE.search(args["command"]):
+    elif isinstance(args.get("command"), str) and shell_writes_skill(args["command"]):
         edited = True  # any shell tool: Bash, or another harness's name for it
 if not edited or loaded:
     sys.exit(0)
