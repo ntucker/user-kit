@@ -44,8 +44,10 @@ def entries(transcript):
 
 
 data = json.load(sys.stdin)
-if data.get("stop_hook_active"):
+# Cursor sends status, loop_count and conversation_id in place of Claude Code's fields.
+if data.get("stop_hook_active") or data.get("loop_count") or data.get("status") in ("aborted", "error"):
     sys.exit(0)
+session = data.get("session_id") or data.get("conversation_id")
 edited = loaded = False
 for name, args in entries(data.get("transcript_path")):
     if name == "text":
@@ -62,8 +64,8 @@ for name, args in entries(data.get("transcript_path")):
         edited = True  # any shell tool: Bash, or another harness's name for it
 if not edited or loaded:
     sys.exit(0)
-marker = os.path.join(tempfile.gettempdir(), "agent-instructions-audit-" + str(data.get("session_id")))
-if data.get("session_id"):
+marker = os.path.join(tempfile.gettempdir(), "agent-instructions-audit-" + str(session))
+if session:
     if os.path.exists(marker):
         sys.exit(0)  # asked once this session
     open(marker, "w").close()
