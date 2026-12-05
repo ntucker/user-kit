@@ -17,7 +17,7 @@
         "Flags the body 'When to Use' section as unable to affect auto-triggering and says trigger text belongs in the description",
         "Flags the staging/production contradiction AND resolves it as an explicit conditional rule (hotfix vs. normal) rather than just deleting one side",
         "Flags the migrations contradiction (NEVER run vs. deploy script runs them) and proposes a resolution",
-        "Flags the time-relative Q3 2026 instruction and recommends stating the current method with legacy collapsed",
+        "Flags the time-relative Q3 2026 instruction and recommends stating the current method, with any legacy method under its own heading",
         "Flags the missing referenced file references/gcp.md",
         "Flags the ungated 'See references/ for details' pointer AND the reference chain aws.md -> aws-iam.md, recommending gating by condition and one level deep",
         "Flags the Kubernetes/Helm background paragraph as known to the agent (wasted tokens)",

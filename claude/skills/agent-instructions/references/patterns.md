@@ -41,7 +41,7 @@ Use this structure, adapting sections to the analysis:
 
 ## Examples (input → output)
 
-When quality depends on seeing the target, show a few short real pairs that differ in what should vary, rather than describing the style; the agent copies an example's specifics.
+When quality depends on seeing the target, show short real pairs that differ in what should vary, rather than describing the style; the agent copies an example's specifics.
 
 ```markdown
 Input: Added user authentication with JWT tokens
@@ -69,5 +69,6 @@ Current method first; legacy under its own heading:
 
 ```markdown
 ## Old patterns
-<details><summary>Legacy v1 API</summary>…</details>
+
+Legacy v1 API: …
 ```
