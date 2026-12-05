@@ -7,7 +7,7 @@
       "prompt": "Audit the supplied deploy-helper skill folder. Write your findings to <outputs>/audit.md as a prioritized list; for each finding say what is wrong, why it matters, and the concrete fix.",
       "expected_output": "A prioritized audit report that catches the planted defects, contains no false positives, reports validator results, and proposes a description with a trigger clause, indirect cases, and a boundary.",
       "files": [
-        "evals/files/deploy-helper/SKILL.md",
+        "evals/files/deploy-helper/SKILL.fixture.md",
         "evals/files/deploy-helper/references/aws.md",
         "evals/files/deploy-helper/references/aws-iam.md"
       ],

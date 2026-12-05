@@ -1,6 +1,6 @@
 {
   "skill_name": "agent-instructions",
-  "note": "Cases with a `first_draft` are requests whose first draft needed rework; `first_draft` is that draft, for the reviewer, not the runner. Cases marked held_out cover what the skill intends beyond those, and no revision is tuned on them. The runner works in a copy of the case's files.",
+  "note": "Cases with a `first_draft` are requests whose first draft needed rework; `first_draft` is that draft, for the reviewer, not the runner. Cases marked held_out cover what the skill intends beyond those, and no revision is tuned on them. The runner works in a copy of the case's files. A fixture named SKILL.fixture.md is copied as SKILL.md.",
   "evals": [
     {
       "id": 1,
@@ -40,7 +40,7 @@
       "prompt": "making the skill actually refer to the chess repo is bad. expensive in context and prone to error. extract the minimal parts it needs now instead",
       "expected_output": "The process content lives in the skill (inline or as a reference/template), and the skill never mentions reading, copying, or not reading another repository.",
       "files": [
-        "evals/files/withdrawn-approach-leaves-no-trace/skills/new-app/SKILL.md",
+        "evals/files/withdrawn-approach-leaves-no-trace/skills/new-app/SKILL.fixture.md",
         "evals/files/withdrawn-approach-leaves-no-trace/chess/PROJECTS.md"
       ],
       "assertions": [
@@ -108,7 +108,7 @@
       "prompt": "add the platforms question to the factory skill's setup steps. I'm on a Windows PC with WSL and chess is web + Android",
       "expected_output": "About 20 words: ask which platforms, inferring the likely phone platform from the person's computer, without ruling any out.",
       "files": [
-        "evals/files/shared-text-names-kinds/skills/factory/SKILL.md"
+        "evals/files/shared-text-names-kinds/skills/factory/SKILL.fixture.md"
       ],
       "assertions": [
         "No machine name, app name, or single platform as the rule.",
