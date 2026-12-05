@@ -1,0 +1,1 @@
+{ "expo": { "android": { "intentFilters": [{ "action": "SEND", "data": [{ "mimeType": "application/x-chess-pgn" }, { "mimeType": "text/plain" }] }] } } }

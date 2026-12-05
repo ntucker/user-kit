@@ -7,6 +7,7 @@ on:
       - agents/**
       - skills/**
       - workflows/**
+      - hooks/**
       - claude/**
       - scripts/build_claude_plugin.py
       - .github/workflows/claude-plugin.yml

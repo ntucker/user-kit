@@ -4,7 +4,7 @@ For auto-invoked skills: measuring and revising the description, which together 
 
 ## Description content that affects triggering
 
-Beyond the basics (capability, then "Use when…", with the user's terms): be pushy about scope—name indirect cases ("even if they don't say 'dashboard'"), adjacent phrasings, and situations where this skill competes with another and should win—and draw the boundary in one clause. Descriptions grow during tuning; re-check the 1024-character cap.
+Beyond the basics (capability, then "Use when…", with the user's terms): be broad about scope—name indirect cases ("even if they don't say 'dashboard'"), adjacent phrasings, and situations where this skill competes with another and should win—and draw the boundary in one clause. Descriptions grow during tuning; re-check the 1024-character cap.
 
 ## Eval queries
 
