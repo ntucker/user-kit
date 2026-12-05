@@ -4,7 +4,7 @@ Personal skills and subagents for Cursor and Claude Code. This repository is the
 
 This repository is public. Do not put secrets in it.
 
-The sync hooks and `/cut-cloud` stay in the separate `cursor-skills-sync` engine.
+The sync engine's hooks and `/cut-cloud` stay in the separate `cursor-skills-sync` engine.
 
 ## Install
 
@@ -132,7 +132,7 @@ To bring a factory up to the latest process later, send `/user-kit:create-factor
   - `claude/skills/` — a mirror of `skills/`, plus skills generated from agents that opt in, for instructions Claude should follow in its own context (Cursor ignores them)
   - `claude/workflows/` — a mirror of `workflows/`
   - `claude/hooks/` — a mirror of `hooks/`
-- `hooks/` — plugin hooks in Claude Code's format, which the agent CLI also runs: before an agent's first SKILL.md write in a session, ask it to load skill "agent-instructions"
+- `hooks/` — plugin hooks in Claude Code's format, which Cursor's `agent` CLI also runs: before an agent's first SKILL.md write in a session, ask it to load skill "agent-instructions"
 - `workflows/<name>.js` — Claude Code Workflow scripts, run as `user-kit:<name>` (Cursor ignores them)
 - `mods/<name>/` — Claude Code mods, each its own plugin in the Claude marketplace (install `<name>@user-kit`; Cursor ignores them)
   - Mods run only in Claude Code sessions: the terminal, the desktop app's Code tab, IDE extensions and Cowork. In a claude.ai project, threads load them once the plugin is enabled on the account, but the project chat (the coordinator) is not a Claude Code session and never loads them.

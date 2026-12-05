@@ -8,8 +8,9 @@ import sys
 import tempfile
 
 data = json.load(sys.stdin)
-if os.path.basename((data.get("tool_input") or {}).get("file_path") or "") != "SKILL.md":
-    sys.exit(0)
+parts = ((data.get("tool_input") or {}).get("file_path") or "").replace("\\", "/").split("/")
+if parts[-1:] != ["SKILL.md"] or parts[-3:-2] != ["skills"] or not data.get("session_id"):
+    sys.exit(0)  # only skills/<name>/SKILL.md, not eval outputs or fixtures
 
 
 def loaded(transcript):
@@ -38,7 +39,7 @@ def loaded(transcript):
 
 if loaded(data.get("transcript_path")):
     sys.exit(0)
-marker = os.path.join(tempfile.gettempdir(), "agent-instructions-asked-" + str(data.get("session_id", "unknown")))
+marker = os.path.join(tempfile.gettempdir(), "agent-instructions-asked-" + str(data["session_id"]))
 if os.path.exists(marker):
     sys.exit(0)  # asked once this session; never block twice
 open(marker, "w").close()
