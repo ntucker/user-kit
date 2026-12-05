@@ -12,7 +12,7 @@ The reader is a reasonably intelligent agent that acts on every sentence and rea
 Less is more: add only critical words, and consider removing some. Before showing a draft, ask of each line:
 
 - **Known?** What does the agent already know, or work out from the code and its other loaded instructions? Cut that.
-- **Owner?** Who reads this, and when does it load? Put the line where the subject's owner is for that reader, and elsewhere point there in a few words instead of copying it.
+- **Owner?** Who reads this, and when does it load? Put the line in the file or code that owns the subject for that reader, and point there in a few words from the file that reader starts in, instead of copying it.
 - **Drift?** What will stay the same, and what will change? Write the rule that stays true, as the purpose it protects, and leave lists, names, and numbers to the code that owns them.
 - **True?** Does the source say exactly this? Check every name, path, and behavior, again after each cut.
 - **Asked?** Is it what the user asked, in their words where valid, and nothing more: no new mechanism, step, case, or rule the sources did not give you?
