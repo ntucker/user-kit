@@ -33,8 +33,8 @@ Every case should have one reading. Resolve conflicts while writing, including w
 ## Editing
 
 1. **Find what is wrong first.** Loads for the wrong tasks: the routing text. Wrong action: an ambiguous, missing, or contradicted line. Slow runs: lines that do not apply. When asked only to improve the text, audit it and work from the findings.
-2. **Treat proposed edits and review findings as claims.** Check each against the code and "Every line", and fix the case it points at, whatever its diff says. A finding that asks for more cases, or a list put back, is right only if an agent following the stated purpose would decide one of them wrongly; otherwise say so and change nothing.
-3. **Keep the old version** as the baseline.
+2. **Keep the old version** as the baseline.
+3. **Treat proposed edits and review findings as claims.** Check each against the code and "Every line", and fix the case it points at as in step 4, whatever its diff says. A finding that asks for more cases, or a list put back, is right only if an agent following the stated purpose would decide one of them wrongly; otherwise say so and change nothing.
 4. **Fix the class with the smallest change.** Remove or rewrite before adding, and keep what already works. Text grown by patches needs restructuring, not another patch; for a long rule list, suggest the user run skill "conceptual-compression", but not on routing text.
 5. **Re-run the case that failed** as in [Verify](references/verify.md), and offer to re-run a few that passed against the baseline.
 
@@ -57,4 +57,4 @@ Every task reads an always-applied file or rule on every turn, so its bar is the
 
 ## Auditing
 
-Read the text as its reader would, cold: routing text, then body, then linked files only where the body leads. Report briefly, most harmful first, only what the text and code support: anything the agent would have to guess (an undefined term, an unstated condition, a "do not" with no alternative), a contradiction within the text or with a file that loads beside it, a rule conditioned on today's cases instead of its purpose, a line that fails "Every line" or patches a single case, a mistake its history records that it still leaves open, and whether the routing text brings realistic indirect requests here and keeps near-misses away. Then offer to verify the fixes as in [Verify](references/verify.md).
+Read the text as its reader would, cold: routing text, then body, then linked files only where the body leads. Report briefly, most harmful first, only what the text and code support: anything the agent would have to guess (an undefined term, an unstated condition, a "do not" with no alternative), a contradiction within the text or with a file that loads beside it, outside routing text, a rule conditioned on today's cases instead of its purpose, a line that fails "Every line" or patches a single case, a mistake its history records that it still leaves open, and whether the routing text brings realistic indirect requests here and keeps near-misses away. Then offer to verify the fixes as in [Verify](references/verify.md).
