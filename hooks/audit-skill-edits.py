@@ -6,47 +6,41 @@ import glob
 import json
 import os
 import re
-import shlex
+import subprocess
 import sys
 import tempfile
 
 EDIT_TOOLS = {"Write", "Edit", "MultiEdit", "write", "search_replace", "StrReplace"}
 SKILL_FILE = re.compile(r"(^|/)skills/[^/\s]+/SKILL\.md$")
-SKILL_PATH = re.compile(r"""(^|[\s'"=/(])skills/[^/\s'"]+/SKILL\.md(?=$|[\s'"),;])""")
-# Commands that only read the files they name; anything else that names a skill file counts
-# as an edit, since a missed audit costs more than an extra one.
-READERS = {"cat", "head", "tail", "less", "grep", "rg", "wc", "diff", "ls", "stat", "echo", "printf"}
-OPERATOR = set("();<>|&")  # shlex's punctuation_chars: a run of these is one token
-GIT_READS = {"diff", "show", "log", "status", "blame", "ls-files"}
+SHELL_NAMES_SKILL = re.compile(r"skills/[^/\s'\"`]+/SKILL\.md")
 
 
-def shell_writes_skill(command):
-    return any(line_writes_skill(line) for line in command.splitlines())
-
-
-def line_writes_skill(command):
+def git_changed_skill(cwd, since):
+    """Whether git in cwd shows a skills/<name>/SKILL.md changed, uncommitted or committed
+    since `since`. Asked only when a shell command named one: parsing every way a shell can
+    write a file is a losing game, while git sees the result."""
+    def git(*args):
+        return subprocess.run(["git", "-C", cwd, *args], capture_output=True, text=True,
+                              timeout=10, check=True).stdout
     try:
-        lexer = shlex.shlex(command, posix=True, punctuation_chars=True)
-        lexer.whitespace_split = True
-        tokens = list(lexer)
-    except ValueError:  # unbalanced quotes, e.g. a heredoc or multi-line string
-        return bool(SKILL_PATH.search(command))
-    segment = []
-    for token in tokens + [";"]:
-        if not set(token) <= OPERATOR or "<" in token or ">" in token:  # word or redirect
-            segment.append(token)
-            continue
-        named = [i for i, word in enumerate(segment) if SKILL_PATH.search(word)]
-        words = [w for w in segment if "=" not in w or w.startswith("-")]
-        if any(i and set(segment[i - 1]) <= OPERATOR and ">" in segment[i - 1] for i in named):
-            return True
-        if named and words and not (
-                words[0] in READERS
-                or (words[0] == "sed" and not any(re.match(r"-[a-zA-Z]*i|--in-place", w) for w in words))
-                or (words[0] == "git" and len(words) > 1 and words[1] in GIT_READS)):
-            return True
-        segment = []
-    return False
+        changed = [line[3:] for line in git("status", "--porcelain", "-uall").splitlines()]
+        changed += git("log", "--since=" + since, "--name-only", "--format=").splitlines()
+    except (OSError, subprocess.SubprocessError):
+        return True  # no git to ask: count the named skill as changed
+    return any(SKILL_FILE.search(slash(path.strip('"'))) for path in changed)
+
+
+def started(transcript):
+    """When the session began, from the transcript's first timestamp."""
+    try:
+        with open(transcript, encoding="utf-8", errors="replace") as f:
+            for line in f:
+                stamp = re.search(r'"timestamp":\s*"([^"]+)"', line)
+                if stamp:
+                    return stamp.group(1)
+    except (OSError, TypeError):
+        pass
+    return "12 hours ago"
 
 
 def slash(path):
@@ -80,7 +74,7 @@ data = json.load(sys.stdin)
 if data.get("stop_hook_active") or data.get("loop_count") or data.get("status") in ("aborted", "error"):
     sys.exit(0)
 session = data.get("session_id") or data.get("conversation_id")
-edited = loaded = False
+edited = loaded = named = False
 for name, args in entries(data.get("transcript_path")):
     if name == "text":
         loaded = loaded or "agent-instructions</command-name>" in args
@@ -92,8 +86,10 @@ for name, args in entries(data.get("transcript_path")):
         loaded = True
     elif name in EDIT_TOOLS and SKILL_FILE.search(path):
         edited = True
-    elif isinstance(args.get("command"), str) and shell_writes_skill(args["command"]):
-        edited = True  # any shell tool: Bash, or another harness's name for it
+    elif isinstance(args.get("command"), str) and SHELL_NAMES_SKILL.search(args["command"]):
+        named = True  # any shell tool: Bash, or another harness's name for it
+if named and not edited and not loaded:
+    edited = git_changed_skill(data.get("cwd") or os.getcwd(), started(data.get("transcript_path")))
 if not edited or loaded:
     sys.exit(0)
 marker = os.path.join(tempfile.gettempdir(), "agent-instructions-audit-" + str(session))
