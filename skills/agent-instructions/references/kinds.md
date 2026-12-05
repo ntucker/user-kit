@@ -10,7 +10,7 @@ Whatever decides when text is loaded or delegated to (a description, a rule's gl
 
 - The caller reads the description when deciding to delegate. Beyond what the subagent does and when, it tells the caller that the subagent cannot see the conversation and which brief to send, whether it edits files, and whether to wait for it or run it in the background. State its model and effort when cost should shape that choice.
 - The body, like any system prompt, is all a fresh context knows. In order: the role and what it produces; its inputs, naming the brief's fields, treated as evidence rather than ground truth; how far it may explore beyond what it is given; what it may change; its rules; and an output contract the caller can act on, with a length cap and no preamble.
-- Set the model and write access explicitly in the harness's fields; omitted, they fall back to the default model and full write access.
+- Set the model and write access explicitly in the harness's fields; a harness's defaults can give the subagent the caller's model and tools, edits included.
 
 ## Briefs and prompts for another agent
 

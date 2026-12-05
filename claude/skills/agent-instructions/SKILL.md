@@ -25,10 +25,10 @@ Give a reason only where it decides a case the rule does not name, and only one 
 
 1. **Gather first.** Take the purpose and corrections from the conversation, real runs, review comments, and current docs, not general knowledge; ask the user only about real gaps. When reused text has no recorded failures, run the task once with an agent that lacks it: its failures are what the text must fix.
 2. **Choose the container** from "Where guidance belongs". For a skill, continue with "Creating" in skill "skills-best-practices".
-3. **Draft the shortest text that changes the behavior.** Read [Body patterns](references/patterns.md) when it routes between cases, fixes an output format, shows a style by example, or runs gated steps.
+3. **Draft the shortest text that changes the behavior.** Read [Body patterns](references/patterns.md) when it routes between cases, fixes an output format, shows a style by example, runs gated steps, or keeps an old method.
 4. **Run "Every line", then read the draft cold** as in "Auditing". Before checking it by execution, read [Verify](references/verify.md).
 
-Every case should have one reading; two make it oscillate. Put the condition before the action. Resolve conflicts while writing, including with files that load beside this one: most are true statements about different cases, so name what decides between them and write one conditioned rule. Use one term per concept, one default with each alternative gated on its case, and only the current method, never one gated on a date. Refer to a skill as skill "name", not by path or slash command. Put what every run needs first and rare cases last, behind their condition.
+Every case should have one reading; with two, the agent follows either. Put the condition before the action. Resolve conflicts while writing, including with files that load beside this one: most are true statements about different cases, so name what decides between them and write one conditioned rule. Use one term per concept, one default with each alternative gated on its case, and only the current method, never one gated on a date. Refer to a skill as skill "name", not by path or slash command. Write in a plain voice: where a rule seems to need capitals or CRITICAL, state when it applies. Put what every run needs first and rare cases last, behind their condition.
 
 ## Editing
 
