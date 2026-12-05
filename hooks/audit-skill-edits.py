@@ -92,7 +92,11 @@ for name, args in entries(data.get("transcript_path")):
     elif name in EDIT_TOOLS and SKILL_FILE.search(path):
         edited = True
     elif isinstance(args.get("command"), str):  # any shell tool: Bash, or another harness's name for it
-        named.update(SHELL_SKILL_PATH.findall(args["command"]))
+        paths = SHELL_SKILL_PATH.findall(args["command"])
+        named.update(paths)
+        # after a cd, a relative path may not be the cwd's file: count it
+        edited = edited or bool(re.search(r"(^|[;&|(\s])cd\s", args["command"]) and any(
+            not path.startswith(("/", "~")) for path in paths))
 if named and not edited and not loaded:
     edited = changed_since(named, data.get("cwd") or os.getcwd(), started(data.get("transcript_path")))
 if not edited or loaded:
