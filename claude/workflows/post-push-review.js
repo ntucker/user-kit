@@ -4,7 +4,7 @@ export const meta = {
   description:
     "Parallel Haiku review of a pushed diff: goals, repo rules, engineering, adversarial, reuse, and React data flow",
   whenToUse:
-    'After pushing commits, in any git repo. args: { range, goals?, repo? } or just the range string. range covers only the pushed commits: "<sha before push>..HEAD", or "origin/<default branch>...HEAD" (three dots) for a whole branch. goals: the goals this work serves, as text (from your project instructions or memory); the repo\'s own goal docs are read as well. repo: absolute path to the repository when it is not the working directory. Returns unverified findings; the caller verifies each one. Changes to text written for agents are left out: audit them with skill "agent-instructions".',
+    'After pushing commits, in any git repo. args: { range, goals?, repo? } or just the range string. range covers only the pushed commits: "<sha before push>..HEAD", or "origin/<default branch>...HEAD" (three dots) for a whole branch. goals: the goals this work serves, as text (from your project instructions or memory); the repo\'s own goal docs are read as well. repo: absolute path to the repository when it is not the working directory. Returns unverified findings; the caller verifies each one. Changes to text written for agents are not reviewed: audit them with skill "agent-instructions".',
   phases: [{ title: "Review", model: "haiku" }],
 };
 
