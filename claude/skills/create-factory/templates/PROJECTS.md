@@ -43,7 +43,7 @@ project on this repo. Plain agent sessions follow `AGENTS.md` alone.
 7. Once the change is verified correct, run these passes in order. Verify each pass's findings and push the fixes (each push reruns step 6) before calling the PR done.
    - Skill "simplify", then skill "clean-code". Repeat both after every later push.
    - If the PR changes roughly 1k+ lines of code (judge from its diff stat; scripts and data don't count): once per PR, alongside the previous pass's step 6 (or alone if it pushed nothing), have a Fable subagent load skill "clean-code" and look for architectural simplifications, weighing what will likely stay the same and what might change (over time and space).
-   - If text written for agents changed (instruction or rule files such as `AGENTS.md` and `GOALS.md`, skills, prompts): audit those changes with skill "agent-instructions".
+   - If text written for agents changed (any file or string an agent reads as instructions): audit those changes with skill "agent-instructions".
 8. Land your own PR (squash-merge) as [Autoland](.agents/projects/autoland.md) says; read it when every earlier step is done. A worker's PR ends when it merges, not when it is handed over.
 
 ## PR descriptions
