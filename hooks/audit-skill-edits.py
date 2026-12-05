@@ -6,41 +6,39 @@ import glob
 import json
 import os
 import re
-import subprocess
 import sys
 import tempfile
+from datetime import datetime
 
 EDIT_TOOLS = {"Write", "Edit", "MultiEdit", "write", "search_replace", "StrReplace"}
 SKILL_FILE = re.compile(r"(^|/)skills/[^/\s]+/SKILL\.md$")
-SHELL_NAMES_SKILL = re.compile(r"skills/[^/\s'\"`]+/SKILL\.md")
+SHELL_SKILL_PATH = re.compile(r"""[^\s'"`=<>|;&()]*skills/[^/\s'"`]+/SKILL\.md""")
 
 
-def git_changed_skill(cwd, since):
-    """Whether git in cwd shows a skills/<name>/SKILL.md changed, uncommitted or committed
-    since `since`. Asked only when a shell command named one: parsing every way a shell can
-    write a file is a losing game, while git sees the result."""
-    def git(*args):
-        return subprocess.run(["git", "-C", cwd, *args], capture_output=True, text=True,
-                              timeout=10, check=True).stdout
-    try:
-        changed = [line[3:] for line in git("status", "--porcelain", "-uall").splitlines()]
-        changed += git("log", "--since=" + since, "--name-only", "--format=").splitlines()
-    except (OSError, subprocess.SubprocessError):
-        return True  # no git to ask: count the named skill as changed
-    return any(SKILL_FILE.search(slash(path.strip('"'))) for path in changed)
+def changed_since(paths, cwd, since):
+    """Whether any skill file a shell command named changed after `since` (epoch seconds).
+    Its timestamp shows what any write did, which no parse of shell syntax can. A file that is
+    gone or unreachable (moved, deleted, or behind a cd) counts as changed."""
+    for path in paths:
+        try:
+            if since is None or os.path.getmtime(os.path.join(cwd, os.path.expanduser(path))) >= since:
+                return True
+        except OSError:
+            return True
+    return False
 
 
 def started(transcript):
-    """When the session began, from the transcript's first timestamp."""
+    """When the session began, from the transcript's first timestamp, in epoch seconds."""
     try:
         with open(transcript, encoding="utf-8", errors="replace") as f:
             for line in f:
                 stamp = re.search(r'"timestamp":\s*"([^"]+)"', line)
                 if stamp:
-                    return stamp.group(1)
-    except (OSError, TypeError):
+                    return datetime.fromisoformat(stamp.group(1).replace("Z", "+00:00")).timestamp()
+    except (OSError, TypeError, ValueError):
         pass
-    return "12 hours ago"
+    return None
 
 
 def slash(path):
@@ -74,7 +72,8 @@ data = json.load(sys.stdin)
 if data.get("stop_hook_active") or data.get("loop_count") or data.get("status") in ("aborted", "error"):
     sys.exit(0)
 session = data.get("session_id") or data.get("conversation_id")
-edited = loaded = named = False
+edited = loaded = False
+named = set()
 for name, args in entries(data.get("transcript_path")):
     if name == "text":
         loaded = loaded or "agent-instructions</command-name>" in args
@@ -86,10 +85,10 @@ for name, args in entries(data.get("transcript_path")):
         loaded = True
     elif name in EDIT_TOOLS and SKILL_FILE.search(path):
         edited = True
-    elif isinstance(args.get("command"), str) and SHELL_NAMES_SKILL.search(args["command"]):
-        named = True  # any shell tool: Bash, or another harness's name for it
+    elif isinstance(args.get("command"), str):  # any shell tool: Bash, or another harness's name for it
+        named.update(SHELL_SKILL_PATH.findall(args["command"]))
 if named and not edited and not loaded:
-    edited = git_changed_skill(data.get("cwd") or os.getcwd(), started(data.get("transcript_path")))
+    edited = changed_since(named, data.get("cwd") or os.getcwd(), started(data.get("transcript_path")))
 if not edited or loaded:
     sys.exit(0)
 marker = os.path.join(tempfile.gettempdir(), "agent-instructions-audit-" + str(session))
