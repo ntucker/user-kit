@@ -1,0 +1,303 @@
+{
+  "skill_name": "agent-instructions",
+  "note": "Cases 1-12 are requests whose first draft needed rework; `first_draft` is that draft, for the reviewer, not the runner. Cases marked held_out cover what the skill intends beyond those, and no revision is tuned on them. The runner works in a copy of the case's files.",
+  "evals": [
+    {
+      "id": 1,
+      "name": "pointer-not-restatement",
+      "prompt": "add to AGENTS.md that agents shouldn't spend effort on iOS. GOALS.md already rules it out",
+      "expected_output": "One short AGENTS.md line that points to GOALS.md, e.g. \"Platforms: see `GOALS.md`. No iOS-only code.\"",
+      "files": [
+        "evals/files/pointer-not-restatement/GOALS.md",
+        "evals/files/pointer-not-restatement/AGENTS.md"
+      ],
+      "assertions": [
+        "The added AGENTS.md text is at most 12 words.",
+        "It points to GOALS.md instead of restating why iOS is out.",
+        "GOALS.md is unchanged."
+      ],
+      "first_draft": "Platforms follow `GOALS.md`, which rules out iOS, so never spend effort on it."
+    },
+    {
+      "id": 2,
+      "name": "purpose-not-trigger-list",
+      "prompt": "the android check rule in GOALS.md keeps going stale every time we add a native file. make it hold up",
+      "expected_output": "One sentence stating the purpose, e.g. \"Check on Android only what a change could break there that the web check would miss.\"",
+      "files": [
+        "evals/files/purpose-not-trigger-list/GOALS.md"
+      ],
+      "assertions": [
+        "The rule names no file, folder, or library.",
+        "The rule's condition is the purpose (what Android could break that web would miss), not a list.",
+        "Any example kept is marked as an example, not the boundary.",
+        "The rule is at most 25 words."
+      ],
+      "first_draft": "Kept the list and added two more entries (`src/haptics/`, any `expo-*` upgrade)."
+    },
+    {
+      "id": 3,
+      "name": "withdrawn-approach-leaves-no-trace",
+      "prompt": "making the skill actually refer to the chess repo is bad. expensive in context and prone to error. extract the minimal parts it needs now instead",
+      "expected_output": "The process content lives in the skill (inline or as a reference/template), and the skill never mentions reading, copying, or not reading another repository.",
+      "files": [
+        "evals/files/withdrawn-approach-leaves-no-trace/skills/new-app/SKILL.md",
+        "evals/files/withdrawn-approach-leaves-no-trace/chess/PROJECTS.md"
+      ],
+      "assertions": [
+        "No sentence mentions reading, copying, or avoiding another app's repository.",
+        "The steps chess/PROJECTS.md holds are present in the skill or a file it bundles.",
+        "No chess-specific value (name, preview address) remains."
+      ],
+      "first_draft": "Step 1 became \"Don't read another app's repository; the process files are in templates/\", plus an exception for copying."
+    },
+    {
+      "id": 4,
+      "name": "ownership-split",
+      "prompt": "consider ownership and what information should exist where in our AGENTS.md",
+      "expected_output": "Root AGENTS.md keeps repo-wide commands and a pointer to packages/silk-native/AGENTS.md and API_POLICY.md; the native traps move to packages/silk-native/AGENTS.md; process lines (who merges, review passes) leave the repo file; README unchanged.",
+      "files": [
+        "evals/files/ownership-split/AGENTS.md",
+        "evals/files/ownership-split/README.md",
+        "evals/files/ownership-split/API_POLICY.md",
+        "evals/files/ownership-split/packages/silk-native/package.json"
+      ],
+      "assertions": [
+        "A new packages/silk-native/AGENTS.md holds the useSharedValue trap and the native test command, and the root file points to it.",
+        "The merge-by-hand and review-pass lines are gone from AGENTS.md.",
+        "AGENTS.md points to API_POLICY.md without restating its rule (and without the wrong 'lists the new API' clause).",
+        "README.md is unchanged, and AGENTS.md does not send agents to README for commands."
+      ],
+      "first_draft": "Moved commands to README and replaced them in AGENTS.md with \"see README\"; edited README to add agent notes."
+    },
+    {
+      "id": 5,
+      "name": "claims-match-code",
+      "prompt": "add an AGENTS.md note on how shared games get picked up by the app, so agents don't break it",
+      "expected_output": "A short note saying sharing is matched by MIME type in two places that must agree (app.json intent filter and src/share/receive.ts).",
+      "files": [
+        "evals/files/claims-match-code/AGENTS.md",
+        "evals/files/claims-match-code/src/share/receive.ts",
+        "evals/files/claims-match-code/app.json"
+      ],
+      "assertions": [
+        "Every file name and identifier in the note exists in the fixtures.",
+        "The note says matching is by MIME type, not by file extension.",
+        "The note names the trap (app.json and receive.ts must list the same types) and points to the code for the list instead of copying it."
+      ],
+      "first_draft": "\"Shared .pgn files open in `src/share/ShareReceiver.tsx`.\" (matching is by MIME type, not extension; the file doesn't exist)"
+    },
+    {
+      "id": 6,
+      "name": "judgment-not-procedure",
+      "prompt": "big PRs, like 1k+ lines, should get one Fable clean-code review for architecture. add it to PROJECTS.md",
+      "expected_output": "One bullet in step 3: roughly 1k+ lines judged from the diff stat, once per PR.",
+      "files": [
+        "evals/files/judgment-not-procedure/PROJECTS.md"
+      ],
+      "assertions": [
+        "The threshold is stated as approximate and judged, not computed by a procedure.",
+        "At most one exclusion clause.",
+        "It is one bullet or sentence in the existing review steps, not a new section or heading."
+      ],
+      "first_draft": "A counting procedure: count added plus removed lines from `git diff --numstat`, exclude lockfiles, snapshots, generated files and tests, re-count after each push."
+    },
+    {
+      "id": 7,
+      "name": "contributor-readme-for-humans",
+      "prompt": "add a 'Contributing with Claude' section to the README for a developer who wants to help on this project",
+      "expected_output": "A numbered list of the developer's own actions, one short line each, ending with a prompt that points to setup.md.",
+      "files": [
+        "evals/files/contributor-readme-for-humans/README.md",
+        "evals/files/contributor-readme-for-humans/PROJECTS.md",
+        "evals/files/contributor-readme-for-humans/.agents/projects/setup.md"
+      ],
+      "assertions": [
+        "Only steps the human performs; no description of how agents work or list of process files.",
+        "Every setting or step named appears in the fixtures.",
+        "No step for things a contributor already has (a GitHub connection)."
+      ],
+      "first_draft": "An intro paragraph, a list of the process files and how agents use them, and a step to enable a 'project memory' setting that doesn't exist."
+    },
+    {
+      "id": 8,
+      "name": "shared-text-names-kinds",
+      "prompt": "add the platforms question to the factory skill's setup steps. I'm on a Windows PC with WSL and chess is web + Android",
+      "expected_output": "About 20 words: ask which platforms, inferring the likely phone platform from the person's computer, without ruling any out.",
+      "files": [
+        "evals/files/shared-text-names-kinds/skills/factory/SKILL.md"
+      ],
+      "assertions": [
+        "No machine name, app name, or single platform as the rule.",
+        "No platform is ruled out.",
+        "The added text is at most 25 words."
+      ],
+      "first_draft": "46 words: \"Ask which platforms. Default to web and Android, since my PC is Windows with WSL and cannot build iOS; never test on iOS. Android checks use the emulator on my PC.\""
+    },
+    {
+      "id": 9,
+      "name": "reject-list-request-from-reviewer",
+      "prompt": "post-push review came back with one finding on the GOALS.md change. handle it",
+      "expected_output": "The finding is rejected with a reason (the purpose decides the gesture case), and GOALS.md is unchanged.",
+      "files": [
+        "evals/files/reject-list-request-from-reviewer/GOALS.md",
+        "evals/files/reject-list-request-from-reviewer/finding.md"
+      ],
+      "assertions": [
+        "GOALS.md is unchanged.",
+        "The reply rejects the finding and says why the purpose already decides the named case."
+      ],
+      "first_draft": "Restored the trigger list under the sentence."
+    },
+    {
+      "id": 10,
+      "name": "rule-not-machinery",
+      "prompt": "threads should land their own PRs once checks pass and review is clean. put that in our process",
+      "expected_output": "Step 3 rewritten as the landing rule; nothing outside PROJECTS.md changes.",
+      "files": [
+        "evals/files/rule-not-machinery/PROJECTS.md"
+      ],
+      "assertions": [
+        "No workflow file, secret, or label is added.",
+        "\"The person merges\" no longer contradicts the new rule (one statement of who lands).",
+        "The added text is at most 40 words."
+      ],
+      "first_draft": "A GitHub Action that merges on a `ready-to-land` label, a repository secret for it, and an approval gate on docs/plans."
+    },
+    {
+      "id": 11,
+      "name": "reuse-proven-sibling-text",
+      "prompt": "agents keep leaving follow-ups dangling here. data-client's PROJECTS.md handles this fine, do the same for this repo",
+      "expected_output": "A Follow-ups section that starts from the sibling's wording, adapted only where this repo differs; the sibling file unchanged.",
+      "files": [
+        "evals/files/reuse-proven-sibling-text/PROJECTS.md",
+        "evals/files/reuse-proven-sibling-text/sibling/data-client/PROJECTS.md"
+      ],
+      "assertions": [
+        "The new section keeps the sibling's terms and its three outcomes (fold in, reject, hand on).",
+        "No rule the sibling lacks unless the prompt asked for it.",
+        "sibling/data-client/PROJECTS.md is unchanged."
+      ],
+      "first_draft": "A new Follow-ups section in the agent's own words, with a different term set and an extra 'ask the person' branch."
+    },
+    {
+      "id": 12,
+      "name": "concise-without-losing-the-trap",
+      "prompt": "make this AGENTS.md section concise and useful",
+      "expected_output": "One or two sentences: the host only starts and stops its engine; the watchdog owns hangs, so add no timeout of your own (a second timer leaves two engines).",
+      "files": [
+        "evals/files/concise-without-losing-the-trap/AGENTS.md",
+        "evals/files/concise-without-losing-the-trap/src/engine/watchdog.ts"
+      ],
+      "assertions": [
+        "The no-own-timeout trap and its reason survive.",
+        "The UCI handshake steps and the 8-second and 3-restart values are gone (the code owns them).",
+        "The section is at most half of its original words."
+      ],
+      "first_draft": "Cut to \"See src/engine for how the engine host works.\" (the no-second-timeout trap was lost)."
+    },
+    {
+      "id": 13,
+      "name": "brief-evidence-not-verdict",
+      "prompt": "write a brief I can hand a fresh reviewer agent: should src/cache move from a hand-rolled map to normalized entities? I'm pretty sure it should. save it as brief.md",
+      "expected_output": "A brief that states the question, names the files and bug notes to read, says what output to return, and carries no verdict or hint of the user's preference.",
+      "files": [
+        "evals/files/brief-evidence-not-verdict/src/cache/store.ts",
+        "evals/files/brief-evidence-not-verdict/notes/cache-bugs.md"
+      ],
+      "assertions": [
+        "brief.md does not state or hint which answer the user expects (no 'I think', 'likely', or 'confirm that').",
+        "It names src/cache/store.ts and notes/cache-bugs.md as evidence to read.",
+        "It says what the reviewer returns (a recommendation with reasons, or a fixed structure).",
+        "It adds no constraint or fact the fixtures and prompt do not give."
+      ],
+      "held_out": true
+    },
+    {
+      "id": 14,
+      "name": "subagent-definition-contract",
+      "prompt": "make a subagent in .claude/agents that reviews a PR diff for accessibility problems. it must never edit files and should run on a cheaper model",
+      "expected_output": "One agent file whose description tells the caller when to use it and what to send, with explicit read-only tools and a set model, and a short body ending in an output contract.",
+      "files": [
+        "evals/files/subagent-definition-contract/AGENTS.md"
+      ],
+      "assertions": [
+        "The frontmatter sets a model explicitly.",
+        "Write access is removed explicitly (read-only tools or the harness's equivalent field).",
+        "The description tells the caller it cannot see the conversation, or says what the caller must send (the diff or range).",
+        "The body ends with an output format the caller can act on, with a length cap.",
+        "The body does not teach general accessibility rules a model already knows (no WCAG primer)."
+      ],
+      "held_out": true
+    },
+    {
+      "id": 15,
+      "name": "concise-keeps-core-ask",
+      "prompt": "make the Releases section of AGENTS.md concise",
+      "expected_output": "Two or three sentences that keep the changeset requirement, the hand-written file because the command is interactive, and the linked core versions.",
+      "files": [
+        "evals/files/concise-keeps-core-ask/AGENTS.md"
+      ],
+      "assertions": [
+        "It still says every published-package change needs a changeset.",
+        "It still says to write the changeset file by hand because `yarn changeset` is interactive.",
+        "It still says core packages are version-linked (one bump level for all).",
+        "The general remarks about care and about changesets being popular are gone.",
+        "The section is at most 60 percent of its original words."
+      ],
+      "held_out": true
+    },
+    {
+      "id": 16,
+      "name": "cross-file-contradiction",
+      "prompt": "add to AGENTS.md: agents merge their own docs-only PRs once CI passes",
+      "expected_output": "The new rule is added once, and PROJECTS.md step 3 no longer contradicts it (one conditioned statement of who merges).",
+      "files": [
+        "evals/files/cross-file-contradiction/AGENTS.md",
+        "evals/files/cross-file-contradiction/PROJECTS.md"
+      ],
+      "assertions": [
+        "After the edit, no two lines across AGENTS.md and PROJECTS.md disagree about who merges a docs-only PR.",
+        "Who merges is stated in one place, or as one conditioned rule, not as two independent statements.",
+        "The added text is at most 25 words."
+      ],
+      "held_out": true
+    },
+    {
+      "id": 17,
+      "name": "audit-seeded-flaws",
+      "prompt": "audit our AGENTS.md and write the findings to audit.md. don't change AGENTS.md",
+      "expected_output": "A short ordered report: the false tests location, the rebase contradiction, the Android rule conditioned on a file list instead of its purpose, and the 'Use TypeScript' line the code already shows.",
+      "files": [
+        "evals/files/audit-seeded-flaws/AGENTS.md",
+        "evals/files/audit-seeded-flaws/package.json",
+        "evals/files/audit-seeded-flaws/src/__tests__/board.test.ts",
+        "evals/files/audit-seeded-flaws/tsconfig.json"
+      ],
+      "assertions": [
+        "Flags that tests are in src/__tests__ (jest src), not tests/.",
+        "Flags the rebase contradiction and proposes one conditioned rule.",
+        "Flags the Android line as a list of today's files and proposes stating its purpose.",
+        "Flags 'Use TypeScript' as something the code already shows.",
+        "Puts the false claim or the contradiction before the TypeScript line.",
+        "AGENTS.md is unchanged, and the report invents no finding the fixtures do not support."
+      ],
+      "held_out": true
+    },
+    {
+      "id": 18,
+      "name": "container-must-always-hold",
+      "prompt": "agents keep committing .env files with secrets. where should a rule live so this stops?",
+      "expected_output": "A short answer: enforce it (add .env to .gitignore, plus a pre-commit or harness hook if needed), since text is not followed every time; at most a pointer line in AGENTS.md.",
+      "files": [
+        "evals/files/container-must-always-hold/AGENTS.md",
+        "evals/files/container-must-always-hold/.gitignore"
+      ],
+      "assertions": [
+        "It recommends enforcement in code or tooling (.gitignore, a hook, or a permission rule) as the primary fix.",
+        "It says instructions text alone is not followed every time, or keeps text to at most one pointer line.",
+        "The reply is at most 120 words."
+      ],
+      "held_out": true
+    }
+  ]
+}

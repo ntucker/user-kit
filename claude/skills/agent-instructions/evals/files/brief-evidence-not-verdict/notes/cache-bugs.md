@@ -1,0 +1,2 @@
+- Editing a user on /users/1 left the stale name in /teams/4 members.
+- Two lists showed different prices for one product after a mutation.

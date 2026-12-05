@@ -2,6 +2,8 @@
 
 Reusable shapes for instructions an agent follows: skill bodies, subagent prompts, rules, and briefs. Pick the one that matches how the task fails without guidance; most texts use two or three.
 
+In any shape: name the exact tool, command, file, or field when only that one works, and describe the kind when a line covers a kind; refer to a skill as skill "name". Put what every run needs first and rare cases last, behind their condition.
+
 ## Decision table (routing)
 
 Condition → action, branches mutually exclusive, default first, each leaf pointing at the step or reference that handles it:
@@ -13,7 +15,7 @@ Condition → action, branches mutually exclusive, default first, each leaf poin
 | Editing existing content | Follow "Editing" below; read [Edit rules](references/editing.md) first |
 ```
 
-When the factors are checked one after another, a tree in that order, one question per step, so the agent can see which fact to establish next:
+When the factors are checked one after another, a tree in that order, one question per step. It shows which fact to establish next, which smaller models work out less reliably from a table with one row per full path, and it takes about half the space:
 
 ```markdown
 - What kind of check failed?
@@ -41,7 +43,7 @@ Use this structure, adapting sections to the analysis:
 
 ## Examples (input → output)
 
-When quality depends on seeing the target, show two or three short pairs rather than describing the style.
+When quality depends on seeing the target, show two or three short real pairs that differ in what should vary, rather than describing the style; the agent copies an example's specifics.
 
 ```markdown
 Input: Added user authentication with JWT tokens
