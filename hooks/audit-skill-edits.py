@@ -20,11 +20,15 @@ GIT_READS = {"diff", "show", "log", "status", "blame", "ls-files"}
 
 
 def shell_writes_skill(command):
+    return any(line_writes_skill(line) for line in command.splitlines())
+
+
+def line_writes_skill(command):
     try:
         lexer = shlex.shlex(command, posix=True, punctuation_chars=True)
         lexer.whitespace_split = True
         tokens = list(lexer)
-    except ValueError:  # unbalanced quotes, e.g. a heredoc body
+    except ValueError:  # unbalanced quotes, e.g. a heredoc or multi-line string
         return bool(SKILL_PATH.search(command))
     segment = []
     for token in tokens + [";"]:
@@ -37,7 +41,7 @@ def shell_writes_skill(command):
             return True
         if named and words and not (
                 words[0] in READERS
-                or (words[0] == "sed" and not any(w.startswith(("-i", "--in-place")) for w in words))
+                or (words[0] == "sed" and not any(re.match(r"-[a-zA-Z]*i|--in-place", w) for w in words))
                 or (words[0] == "git" and len(words) > 1 and words[1] in GIT_READS)):
             return True
         segment = []
