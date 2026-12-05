@@ -12,16 +12,20 @@ from datetime import datetime
 
 EDIT_TOOLS = {"Write", "Edit", "MultiEdit", "write", "search_replace", "StrReplace"}
 SKILL_FILE = re.compile(r"(^|/)skills/[^/\s]+/SKILL\.md$")
-SHELL_SKILL_PATH = re.compile(r"""[^\s'"`=<>|;&()]*skills/[^/\s'"`]+/SKILL\.md""")
+_WORD = r"""[^\s'"`=<>|;&()]"""
+# A skill path as a whole word: notskills/x/SKILL.md is not one.
+SHELL_SKILL_PATH = re.compile(rf"(?<!{_WORD})(?:{_WORD}*/)?skills/[^/\s'\"`]+/SKILL\.md")
 
 
 def changed_since(paths, cwd, since):
     """Whether any skill file a shell command named changed after `since` (epoch seconds).
-    Its timestamp shows what any write did, which no parse of shell syntax can. A file that is
+    Its timestamps show what any write did, which no parse of shell syntax can. A file that is
     gone or unreachable (moved, deleted, or behind a cd) counts as changed."""
     for path in paths:
         try:
-            if since is None or os.path.getmtime(os.path.join(cwd, os.path.expanduser(path))) >= since:
+            stat = os.stat(os.path.join(cwd, os.path.expanduser(path)))
+            # ctime too: cp -p, mv and tar keep an old mtime but give the file a new inode change
+            if since is None or max(stat.st_mtime, stat.st_ctime) >= since:
                 return True
         except OSError:
             return True
@@ -34,9 +38,11 @@ def started(transcript):
         with open(transcript, encoding="utf-8", errors="replace") as f:
             for line in f:
                 stamp = re.search(r'"timestamp":\s*"([^"]+)"', line)
-                if stamp:
+                try:
                     return datetime.fromisoformat(stamp.group(1).replace("Z", "+00:00")).timestamp()
-    except (OSError, TypeError, ValueError):
+                except (AttributeError, ValueError):
+                    continue  # no timestamp on this line, or not an ISO one
+    except (OSError, TypeError):
         pass
     return None
 
