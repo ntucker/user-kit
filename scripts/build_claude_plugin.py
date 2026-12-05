@@ -11,7 +11,7 @@ twice and could run the Cursor copy. So `claude/` holds:
   so `model` and `effort` are split and Cursor's `readonly: true` becomes
   `disallowedTools`. An agent on another provider's model (Gemini, GPT) is
   Cursor-only and gets no copy.
-- `skills/` and `workflows/`: byte-for-byte mirrors of the shared sources.
+- `skills/`, `workflows/`, and `hooks/`: byte-for-byte mirrors of the shared sources.
 - `.claude-plugin/plugin.json`: hand-written, with no component lists, since
   the defaults above are exactly the plugin's contents.
 
@@ -47,8 +47,8 @@ SOURCE = ROOT / "agents"
 PLUGIN = ROOT / "claude"
 TARGET = PLUGIN / "agents"
 SKILLS = PLUGIN / "skills"
-MIRRORED = ("skills", "workflows")
-GENERATED = (TARGET, SKILLS, PLUGIN / "workflows")
+MIRRORED = ("skills", "workflows", "hooks")
+GENERATED = (TARGET, SKILLS, PLUGIN / "workflows", PLUGIN / "hooks")
 
 MODEL_LINE = re.compile(r"^model:\s*(\S+?)(?:\[effort=([\w-]+)\])?\s*$", re.M)
 READONLY_LINE = re.compile(r"^readonly:\s*true\s*$", re.M)
