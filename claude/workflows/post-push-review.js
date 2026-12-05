@@ -4,7 +4,7 @@ export const meta = {
   description:
     "Parallel Haiku review of a pushed diff: goals, repo rules, engineering, adversarial, reuse, and React data flow",
   whenToUse:
-    'After pushing commits, in any git repo. args: { range, goals?, repo? } or just the range string. range covers only the pushed commits: "<sha before push>..HEAD", or "origin/<default branch>...HEAD" (three dots) for a whole branch. goals: the goals this work serves, as text (from your project instructions or memory); the repo\'s own goal docs are read as well. repo: absolute path to the repository when it is not the working directory. Returns unverified findings; the caller verifies each one. Changes to text written for agents are not reviewed: audit them with skill "agent-instructions".',
+    'After pushing commits, in any git repo. args: { range, goals?, repo? } or just the range string. range covers only the pushed commits: "<sha before push>..HEAD", or "origin/<default branch>...HEAD" (three dots) for a whole branch. goals: the goals this work serves, as text (from your project instructions or memory); the repo\'s own goal docs are read as well. repo: absolute path to the repository when it is not the working directory. Returns unverified problems without fixes; the caller verifies each one and designs the fix. Changes to text written for agents are not reviewed: audit them with skill "agent-instructions".',
   phases: [{ title: "Review", model: "haiku" }],
 };
 
@@ -56,9 +56,8 @@ const FINDINGS_SCHEMA = {
           detail: {
             type: "string",
             description:
-              "evidence: the code involved and the concrete failure or the principle it breaks",
+              "evidence: the code involved and the concrete failure or the principle it breaks, not a fix",
           },
-          suggestion: { type: "string", description: "the fix" },
         },
         required: ["file", "severity", "title", "detail"],
       },
@@ -86,7 +85,7 @@ ${focus}
 Rules:
 - Review only what the diff changes or breaks; pre-existing problems it doesn't touch are out of scope.
 - Do not review changes to text written for agents: instruction files such as AGENTS.md, GOALS.md and PROJECTS.md, rule files, skill and subagent instructions, and prompts, including prompt strings in code. Read that text as context and report nothing about it; a stronger model reviews it. If the diff changes nothing else, return skipped: true with the reason.
-- Report real problems only, each with evidence from the code. No praise, no summaries, no restating the diff.
+- Report real problems only, each with evidence from the code, and leave the fix to the caller. No praise, no summaries, no restating the diff.
 - Return an empty findings list when you find nothing; don't invent findings to fill it.
 - If git cannot read the range, return one blocker finding with file "(range)" saying so instead of an empty list.
 - Do not edit files, commit, or push.
@@ -121,7 +120,7 @@ Actively hunt for bugs: edge cases (empty, null, very large, concurrent, repeate
   {
     name: "reuse",
     prompt: brief(`Focus: reuse.
-Find anything the change built that should have reused something that already exists. Search the whole repo, not just the files near the change, for existing functions, types, components, hooks, styles, tokens and utilities that do the same job, and name the one to use with its path. Strongly prefer code already in the repo; a new external dependency (or suggesting one) needs a strong case.`),
+Find anything the change built that should have reused something that already exists. Search the whole repo, not just the files near the change, for existing functions, types, components, hooks, styles, tokens and utilities that do the same job, and name the existing one and its path. Strongly prefer code already in the repo; a new external dependency (or suggesting one) needs a strong case.`),
   },
   {
     name: "data-flow",
