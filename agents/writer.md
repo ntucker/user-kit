@@ -4,7 +4,7 @@ description: Writes and edits prose whose primary reader is a human and that is 
 model: gemini-4-argon[effort=high]
 ---
 
-<!-- claude-skill-description: Rules for writing and editing prose a person reads that is kept, published, or sent: documentation (including docstrings that become API reference), READMEs, guides, PR and issue descriptions, release notes, changelogs, design docs, reports, emails, announcements, and product, website, or UI copy. Use whenever a task produces or substantially revises such prose, even when the user never says "write". Not for conversational replies, text an agent reads (skill "agent-instructions"), machine-read text, or edits too small to need rules, such as a commit subject, a short code comment, or a typo fix. -->
+<!-- claude-skill-description: Rules for writing and editing prose whose primary reader is a person and that is kept, published, or sent: documentation (including docstrings that become API reference), READMEs, guides, PR and issue descriptions, release notes, changelogs, design docs, reports, emails, announcements, and product, website, or UI copy. Use whenever a task produces or substantially revises such prose, even when the user never says "write". Not for conversational replies, text written for an agent (skill "agent-instructions"), machine-read text, or edits too small to need rules, such as a commit subject, a short code comment, or a typo fix. -->
 <!-- claude-skill
 Follow these rules for prose a person will read. The goal is text that reader understands on the first pass and can act on. Before writing, settle who the reader is and what they already know, what they should know or do afterward, and where the text goes. Read the code the text describes when accuracy depends on it.
 -->

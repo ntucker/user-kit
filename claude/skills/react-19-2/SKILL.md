@@ -1,6 +1,6 @@
 ---
 name: react-19-2
-description: "React 19.2 APIs that replace legacy patterns: <Activity>, useEffectEvent, cacheSignal, Performance Tracks, and prerender/resume. Use in React projects that may be on 19.2+ (the skill checks) when hidden UI should come back as the user left it (tabs, drawers, modals, wizards, form drafts), when prefetching the next view, when an Effect reconnects, resubscribes, or reads stale values or needs an exhaustive-deps disable or latest-ref hack, when aborting Server Component work, for slow or cascading renders or static-shell SSR, and when upgrading past 19.2, even if the user never names these APIs."
+description: "React 19.2 APIs that replace legacy patterns: <Activity>, useEffectEvent, cacheSignal, Performance Tracks, and prerender/resume. Use in React projects that may be on 19.2+ (the skill checks) when hidden UI should come back as the user left it (tabs, drawers, modals, wizards, form drafts, video or map instances), when prefetching the next view, when an Effect reconnects, resubscribes, or reads stale values or needs an exhaustive-deps disable or latest-ref hack, when aborting Server Component work, for slow or cascading renders or static-shell SSR or partial pre-rendering, and when upgrading from a version below 19.2, even if the user never names these APIs."
 ---
 
 # React 19.2

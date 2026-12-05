@@ -1,6 +1,6 @@
 ---
 name: create-factory
-description: "Set a repository up as one of the person's factories: their multi-agent project process (PROJECTS.md, autoland, review passes) as files the repository owns, plus the starting scaffold for its kind of project, such as their Expo, Reactive Data Client, and Silk UI app. Use when the person asks for a new app or project like their others (\"another app like this one\", a backend set up the same way), asks to add PROJECTS.md, autoland, or the project process to a repository, or to update a repository's process to the latest. Not for a prototype, artifact, or script, or for work in a repository that already has the process, which its PROJECTS.md covers."
+description: "Set a repository up as one of the person's factories: their multi-agent project process (PROJECTS.md, autoland, review passes) as files the repository owns, plus the starting scaffold for its kind of project, such as their Expo, Reactive Data Client, and Silk UI app. Use when the person asks for a new app or project like their others (\"another app like this one\", a stock app, a backend set up the same way), asks to add PROJECTS.md, autoland, or the project process to a repository, or to update a repository's process to the latest. Not for a prototype, artifact, or script, or for work in a repository that already has the process (following it, changing a rule, or setting up a Claude project on it), which its PROJECTS.md covers."
 ---
 
 # Create a factory

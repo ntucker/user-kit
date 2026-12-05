@@ -1,6 +1,6 @@
 ---
 name: skills-best-practices
-description: Write, audit, and improve Agent Skills (SKILL.md folders) in any harness, including frontmatter and descriptions. Use whenever the user wants to create, edit, review, split, or merge a skill, fix one that triggers too rarely or too often, run evals on one, turn a rule, command, conversation, or repeated workflow into one, or have the agent reliably follow a procedure or convention across sessions without reminders, even when they never say "skill" or only point at a skills folder. Also when explaining how skills work. Not for subagents, rules, or instructions files (skill "agent-instructions").
+description: Write, audit, and improve Agent Skills (SKILL.md folders) in any harness, including frontmatter and descriptions. Use whenever the user wants to create, edit, review, split, or merge a skill, fix one that is not picked up or triggers too often, run evals or check whether one actually helps, turn a rule, command, conversation, or repeated workflow into one, or have the agent reliably follow a procedure or convention across sessions without reminders, even when they never say "skill" or only point at a skills folder. Also when explaining how skills work. Not for subagents, rules, or instructions files (skill "agent-instructions").
 license: Apache-2.0
 metadata:
   sources: agentskills.io spec and guides; anthropics/skills skill-creator

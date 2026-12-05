@@ -1,6 +1,6 @@
 ---
 name: react-19-3
-description: "React 19.3 APIs that replace libraries and workarounds: <ViewTransition> and addTransitionType, Fragment refs, and use(browser()). Use in React projects that may be on 19.3+ (the skill checks) whenever UI animates (enter/exit, list changes, shared-element morphs, page or tab transitions, theme switches, content pop-in), when code needs listeners, observers, focus, scroll, or measurement on children without a wrapper div, when browser-only values (window, localStorage, matchMedia) are read during SSR or hydration mismatches, and when upgrading to 19.3, even if the user never names these APIs. Prefer them over animation libraries, typeof window checks, and ssr:false."
+description: "React 19.3 APIs that replace libraries and workarounds: <ViewTransition> and addTransitionType, Fragment refs, and use(browser()). Use in React projects that may be on 19.3+ (the skill checks) whenever UI animates (enter/exit, list changes, shared-element morphs, page or tab transitions, theme switches, content pop-in), when code needs listeners, observers, focus, scroll, or measurement on children without a wrapper div, in-view or impression tracking, or when browser-only values (window, localStorage, timezone, matchMedia) are read during SSR, on a hydration mismatch, and when upgrading to 19.3, even if the user never names these APIs. Prefer them over animation libraries, typeof window checks, mounted flags, and ssr:false."
 ---
 
 # React 19.3

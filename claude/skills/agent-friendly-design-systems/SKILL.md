@@ -1,6 +1,6 @@
 ---
 name: agent-friendly-design-systems
-description: Design and review design systems and component library APIs so AI agents use them correctly without seeing the rendered result. Use when designing, reviewing, or evolving a component library, design system, variant or prop API, layout primitives, or design tokens, especially when agents are among its consumers or keep misusing it.
+description: Design and review design systems and component library APIs so AI agents use them correctly without seeing the rendered result. Use when designing, reviewing, or evolving a component library or design system, its variant and prop APIs, layout primitives, or design tokens, especially when agents are among its consumers or keep misusing it.
 ---
 
 # Design systems for agentic use
