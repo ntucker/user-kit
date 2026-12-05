@@ -50,8 +50,8 @@ Like a function: one job that composes with other skills. Too narrow makes sever
 Follow "Editing" in skill "agent-instructions", adding at its steps:
 
 - **Step 1:** routing text includes the trigger lever; content the agent reads too late, or never, points at re-layering.
-- **Step 2:** snapshot the skill before the first change, laid out as in [Output-quality evals](references/evals.md). A skill of your own keeps its `name` and folder. A managed one (built-ins, plugin caches) is overwritten on update, so copy it into your own skills directory under a distinct name with a sharpened description; two discovered skills with one name compete or shadow each other by the harness's precedence rules.
-- **Step 4:** if the skill has evals, also offer to re-run them against the snapshot under Creating step 4's gate.
+- **Step 3:** snapshot the skill before the first change, laid out as in [Output-quality evals](references/evals.md). A skill of your own keeps its `name` and folder. A managed one (built-ins, plugin caches) is overwritten on update, so copy it into your own skills directory under a distinct name with a sharpened description; two discovered skills with one name compete or shadow each other by the harness's precedence rules.
+- **Step 5:** if the skill has evals, also offer to re-run them against the snapshot under Creating step 4's gate.
 
 ### Auditing
 

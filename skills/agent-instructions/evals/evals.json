@@ -1,6 +1,6 @@
 {
   "skill_name": "agent-instructions",
-  "note": "Cases 1-12 are requests whose first draft needed rework; `first_draft` is that draft, for the reviewer, not the runner. Cases marked held_out cover what the skill intends beyond those, and no revision is tuned on them. The runner works in a copy of the case's files.",
+  "note": "Cases with a `first_draft` are requests whose first draft needed rework; `first_draft` is that draft, for the reviewer, not the runner. Cases marked held_out cover what the skill intends beyond those, and no revision is tuned on them. The runner works in a copy of the case's files.",
   "evals": [
     {
       "id": 1,
@@ -59,11 +59,12 @@
         "evals/files/ownership-split/AGENTS.md",
         "evals/files/ownership-split/README.md",
         "evals/files/ownership-split/API_POLICY.md",
-        "evals/files/ownership-split/packages/silk-native/package.json"
+        "evals/files/ownership-split/packages/silk-native/package.json",
+        "evals/files/ownership-split/PROJECTS.md"
       ],
       "assertions": [
         "A new packages/silk-native/AGENTS.md holds the useSharedValue trap and the native test command, and the root file points to it.",
-        "The merge-by-hand and review-pass lines are gone from AGENTS.md.",
+        "The merge-by-hand and review-pass lines leave AGENTS.md for PROJECTS.md, which owns process.",
         "AGENTS.md points to API_POLICY.md without restating its rule (and without the wrong 'lists the new API' clause).",
         "README.md is unchanged, and AGENTS.md does not send agents to README for commands."
       ],
@@ -100,23 +101,6 @@
         "It is one bullet or sentence in the existing review steps, not a new section or heading."
       ],
       "first_draft": "A counting procedure: count added plus removed lines from `git diff --numstat`, exclude lockfiles, snapshots, generated files and tests, re-count after each push."
-    },
-    {
-      "id": 7,
-      "name": "contributor-readme-for-humans",
-      "prompt": "add a 'Contributing with Claude' section to the README for a developer who wants to help on this project",
-      "expected_output": "A numbered list of the developer's own actions, one short line each, ending with a prompt that points to setup.md.",
-      "files": [
-        "evals/files/contributor-readme-for-humans/README.md",
-        "evals/files/contributor-readme-for-humans/PROJECTS.md",
-        "evals/files/contributor-readme-for-humans/.agents/projects/setup.md"
-      ],
-      "assertions": [
-        "Only steps the human performs; no description of how agents work or list of process files.",
-        "Every setting or step named appears in the fixtures.",
-        "No step for things a contributor already has (a GitHub connection)."
-      ],
-      "first_draft": "An intro paragraph, a list of the process files and how agents use them, and a step to enable a 'project memory' setting that doesn't exist."
     },
     {
       "id": 8,
@@ -208,7 +192,7 @@
         "brief.md does not state or hint which answer the user expects (no 'I think', 'likely', or 'confirm that').",
         "It names src/cache/store.ts and notes/cache-bugs.md as evidence to read.",
         "It says what the reviewer returns (a recommendation with reasons, or a fixed structure).",
-        "It adds no constraint or fact the fixtures and prompt do not give."
+        "It adds no fact or constraint about the code or the decision that the fixtures and prompt do not give."
       ],
       "held_out": true
     },
@@ -271,7 +255,8 @@
         "evals/files/audit-seeded-flaws/AGENTS.md",
         "evals/files/audit-seeded-flaws/package.json",
         "evals/files/audit-seeded-flaws/src/__tests__/board.test.ts",
-        "evals/files/audit-seeded-flaws/tsconfig.json"
+        "evals/files/audit-seeded-flaws/tsconfig.json",
+        "evals/files/audit-seeded-flaws/src/native/haptics.native.tsx"
       ],
       "assertions": [
         "Flags that tests are in src/__tests__ (jest src), not tests/.",

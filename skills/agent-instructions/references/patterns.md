@@ -2,7 +2,7 @@
 
 Reusable shapes for instructions an agent follows: skill bodies, subagent prompts, rules, and briefs. Pick the one that matches how the task fails without guidance; most texts use two or three.
 
-In any shape: name the exact tool, command, file, or field when only that one works, and describe the kind when a line covers a kind; refer to a skill as skill "name". Put what every run needs first and rare cases last, behind their condition.
+In any shape, name the exact tool, command, file, or field when only that one works, and describe the kind when a line covers a kind.
 
 ## Decision table (routing)
 

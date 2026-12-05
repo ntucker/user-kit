@@ -4,7 +4,7 @@ Read the section for the text you are writing; instructions files and rules are 
 
 ## Routing text
 
-Whatever decides when text is loaded or delegated to (a description, a rule's globs) is routing text. Write a description as a skill description is written: the capability, then when to use it in the user's terms, including indirect cases, and the boundary with competing agents or skills in one clause. Routing text is the exception to stating purposes over cases: triggering depends on its specific phrasings.
+Whatever decides when text is loaded or delegated to (a description, a rule's globs) is routing text. Write a description as a skill description is written: the capability, then when to use it in the user's terms, including indirect cases, and the boundary with competing agents or skills in one clause.
 
 ## Subagent definitions and system prompts
 

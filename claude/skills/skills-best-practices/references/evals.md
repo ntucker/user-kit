@@ -92,7 +92,7 @@ Write <run>/grading.json:
 
 ## 5. Aggregate and analyze
 
-Compute per-configuration mean pass rate and time plus the delta (a short script is fine); for a skill that writes text, also count the words it adds. When the user has a short phrasing of what the skill should do, run it as a third configuration: a long skill that loses to it should be cut. Read the delta as a trade: a large pass-rate gain justifies added time and tokens; a marginal gain at double the cost argues for cutting the skill down. Then look past the averages:
+Compute per-configuration mean pass rate and time plus the delta (a short script is fine); for a skill that writes text, also count the words it adds. When the user has a short phrasing of what the skill should do, run it as a third configuration: a long skill that does not beat it beyond run-to-run variance should be cut down. Read the delta as a trade: a large pass-rate gain justifies added time and tokens; a marginal gain at double the cost argues for cutting the skill down. Then look past the averages:
 
 - Passes in both configurations: does not measure the skill; drop or sharpen.
 - Fails in both: broken, too hard, or checking the wrong thing; fix before the next iteration.
