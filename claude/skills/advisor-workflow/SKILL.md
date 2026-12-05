@@ -1,6 +1,6 @@
 ---
 name: advisor-workflow
-description: Cost-and-speed-optimized development workflow for an implementing model consulting advisor subagents (design-advisor, frontend-design-advisor, principal-advisor, quality-reviewer). Use for design-bearing or high-risk implementation - new/changed public contracts, schemas, state/lifecycle, concurrency, security, persistence, compatibility, anything the user will see (layout, styling, motion) - or after repeated failed attempts. Do not invoke for trivial edits or solely because a change touches multiple files.
+description: "Workflow for implementing with advisor subagents (design-advisor, frontend-design-advisor, principal-advisor, quality-reviewer): when to consult, what to send, and how to act on the answers. Use before implementing a design-bearing or risky change - a new or changed public contract, schema, state or lifecycle, concurrency, security, persistence, compatibility, or anything the user will see - or after repeated failed attempts. Not for trivial edits, however many files they touch."
 ---
 
 # Advisor Workflow

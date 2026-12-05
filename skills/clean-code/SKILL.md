@@ -1,6 +1,6 @@
 ---
 name: clean-code
-description: Writes, simplifies, refactors, and reviews code so its next change is cheap and safe - reusing or extending existing abstractions instead of writing new ones, splitting code into units at one level of abstraction instead of growing existing functions, placing every concept with its owner, and stripping the cruft agent-written code accumulates. Applies Clean Code and the Zen of Python, corrected for modern Python and TypeScript. Use when writing or modifying non-trivial code, refactoring, simplifying, cleaning up, deduplicating, or reviewing code for readability, maintainability, complexity, or code smells, even if the user never says "clean code". Not for formatter or linter configuration.
+description: Write, refactor, simplify, and review code so its next change is cheap and safe. Use when writing or modifying non-trivial code, refactoring, simplifying, cleaning up, deduplicating, or reviewing code for readability, maintainability, complexity, or code smells, even if the user never says "clean code". Not for formatter or linter configuration.
 metadata:
   sources: Clean Code (Martin, 2008) incl. ch. 17 Smells and Heuristics; PEP 20 The Zen of Python; Beck's rules of simple design; A Philosophy of Software Design (Ousterhout); Metz, The Wrong Abstraction
 ---
