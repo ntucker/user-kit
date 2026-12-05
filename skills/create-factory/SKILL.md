@@ -35,7 +35,7 @@ The repository owns its copy of the process: agents there read only the reposito
 python3 <skill-dir>/scripts/sync_process.py <checkout>
 ```
 
-It adds `PROJECTS.md`, `.agents/projects/` and `docs/plans/README.md`, and records the template version in `.agents/projects/template-version`. Don't copy or compare the templates by hand. Then:
+It adds `PROJECTS.md`, `.agents/projects/` and `docs/plans/README.md`, and records the template version in `.agents/projects/template-version`. With `--sets` it also adds the files a kind of project takes from this skill, which that kind's reference names. Don't copy or compare the templates by hand. Then:
 
 1. In `PROJECTS.md`, fill in the title, the "This repository" list and the upstream list. The required checks are the jobs that run on a pull request, by the names the workflows give them. Where the repository has none of something (a PR preview, an upstream repository), write "none": the steps that use a value say what happens without it. Leave the other angle-bracket words (`<head>`, `<N>`) and every `{word}` in the other files; the agent doing the work later fills those.
 2. A PR preview comes from whatever hosts the repository's site. Its line gives the address for a PR and the signal that the preview serves the head (a bot comment or a deployment that names the commit), since autoland waits on that signal. Add the preview deploy if the repository has a site and lacks it.

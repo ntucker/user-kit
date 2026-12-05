@@ -11,7 +11,7 @@ project on this repo. Plain agent sessions follow `AGENTS.md` alone.
 
 - Repository: `<owner>/<repo>`, default branch `main`.
 
-- Required checks: <the check name of every job in the CI and deploy workflows>, `Cursor Bugbot`.
+- Required checks: <the check name of every job that runs on a pull request>, `Cursor Bugbot`.
 
 - Sign-off review: Staff, posting on the person's account. Its verdict is the most recently edited
   comment that starts with `**Staff Reviewer:**`, not counting those that go on `superseded by` or
@@ -39,7 +39,7 @@ project on this repo. Plain agent sessions follow `AGENTS.md` alone.
 3. Open the PR and watch it right away (`subscribe_pr_activity`). Mark it ready for review once validated; Bugbot skips drafts.
 4. Address every Bugbot comment and every comment from the sign-off reviewer ("This repository"). Verify each claim against the code first; push back on the PR when it is wrong. Reply on each Bugbot thread with the fix or the answer, then resolve it.
 5. Keep the PR mergeable, but act only on a real conflict with its base. Simple conflicts (lockfiles, adjacent edits, generated files): hand to a Sonnet subagent with branch, base and how to validate. Logic conflicts: resolve yourself.
-6. After every push, run workflow `user-kit:post-push-review` with the Workflow tool, passing `{ range: "<sha before push>..HEAD", goals: "<project goal>", repo: "<checkout path>" }`. The Skill tool lists it too and points to the workflow. Without the Workflow tool or that workflow, run Haiku subagents in parallel for goals, repo rules, engineering, adversarial, reuse and, where the repository has React, React data flow. Verify each finding; fix real ones, reject the rest with a reason. Do not launch them while the person is actively writing in your thread: subagents can pick up the message and reply in your name.
+6. After every push, confirm the remote branch's head is your local `HEAD` (a push from a detached `HEAD` sends nothing), then run workflow `user-kit:post-push-review` with the Workflow tool, passing `{ range: "<sha before push>..HEAD", goals: "<project goal>", repo: "<checkout path>" }`. The Skill tool lists it too and points to the workflow. Without the Workflow tool or that workflow, run Haiku subagents in parallel for goals, repo rules, engineering, adversarial, reuse and, where the repository has React, React data flow. Verify each finding; fix real ones, reject the rest with a reason. Do not launch them while the person is actively writing in your thread: subagents can pick up the message and reply in your name.
 7. Once the change is verified correct, run these passes in order. Verify each pass's findings and push the fixes (each push reruns step 6) before calling the PR done.
    - Skill "simplify", then skill "clean-code". Repeat both after every later push.
    - If the PR changes roughly 1k+ lines of code (judge from its diff stat; scripts and data don't count): once per PR, alongside the previous pass's step 6 (or alone if it pushed nothing), have a Fable subagent load skill "clean-code" and look for architectural simplifications, weighing what will likely stay the same and what might change (over time and space).
