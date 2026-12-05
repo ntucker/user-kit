@@ -4,7 +4,7 @@ Answers "does this skill make outputs better, and at what cost?" by running the 
 
 ## Workspace
 
-Put the snapshot and run outputs in a directory outside every skills root—`/tmp/<skill>-workspace/` or a gitignored folder. Both harnesses discover any `SKILL.md` under a skills root, so a snapshot placed there becomes a duplicate skill and contaminates the very runs meant to compare against it. For the same reason, store a skill used as a case's input file as `SKILL.fixture.md`, and copy it to `SKILL.md` in the run's workspace. (The case definitions themselves stay in the skill's `evals/`; they contain no `SKILL.md`.) Layout, created as you go:
+Put the snapshot and run outputs in a directory outside every skills root—`/tmp/<skill>-workspace/` or a gitignored folder. Both harnesses discover any `SKILL.md` under a skills root, so a snapshot placed there becomes a duplicate skill and contaminates the very runs meant to compare against it. For the same reason, store a skill used as a case's input file as `SKILL.fixture.md`, and copy it to `SKILL.md` in the run's workspace. (The case definitions themselves stay in the skill's `evals/`; they contain no `SKILL.md`.) Run every arm with hooks off (Claude Code: `--settings '{"disableAllHooks":true}'`), since an installed hook can load a skill into every arm. Layout, created as you go:
 
 ```
 <workspace>/
