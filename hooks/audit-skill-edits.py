@@ -16,6 +16,7 @@ SKILL_PATH = re.compile(r"""(^|[\s'"=/(])skills/[^/\s'"]+/SKILL\.md(?=$|[\s'"),;
 # Commands that only read the files they name; anything else that names a skill file counts
 # as an edit, since a missed audit costs more than an extra one.
 READERS = {"cat", "head", "tail", "less", "grep", "rg", "wc", "diff", "ls", "stat", "echo", "printf"}
+OPERATOR = set("();<>|&")  # shlex's punctuation_chars: a run of these is one token
 GIT_READS = {"diff", "show", "log", "status", "blame", "ls-files"}
 
 
@@ -32,12 +33,12 @@ def line_writes_skill(command):
         return bool(SKILL_PATH.search(command))
     segment = []
     for token in tokens + [";"]:
-        if token not in {";", "&&", "||", "|", "&", "(", ")"}:
+        if not set(token) <= OPERATOR or "<" in token or ">" in token:  # word or redirect
             segment.append(token)
             continue
         named = [i for i, word in enumerate(segment) if SKILL_PATH.search(word)]
         words = [w for w in segment if "=" not in w or w.startswith("-")]
-        if any(i and segment[i - 1] in {">", ">>", ">|"} for i in named):
+        if any(i and set(segment[i - 1]) <= OPERATOR and ">" in segment[i - 1] for i in named):
             return True
         if named and words and not (
                 words[0] in READERS
@@ -46,6 +47,7 @@ def line_writes_skill(command):
             return True
         segment = []
     return False
+
 
 def slash(path):
     return str(path or "").replace("\\", "/")
