@@ -11,7 +11,10 @@ import tempfile
 
 EDIT_TOOLS = {"Write", "Edit", "MultiEdit", "write", "search_replace", "StrReplace"}
 SKILL_FILE = re.compile(r"(^|/)skills/[^/\s]+/SKILL\.md$")
-SHELL_WRITE = re.compile(r"skills/[^/\s'\"]+/SKILL\.md")
+_SKILL_ARG = r"""['"]?[^\s'"|;&]*skills/[^/\s'"]+/SKILL\.md(?=[\s'"|;&)]|$)"""
+# A shell command whose write target is a skill file: a redirect or tee into it, or sed -i on it.
+SHELL_WRITE = re.compile(r">>?\s*" + _SKILL_ARG + r"|\btee\b(\s+-\S+)*\s+" + _SKILL_ARG
+                         + r"|\bsed\s[^|;&]*-i[^|;&]*\s" + _SKILL_ARG)
 
 
 def slash(path):
@@ -55,9 +58,8 @@ for name, args in entries(data.get("transcript_path")):
         loaded = True
     elif name in EDIT_TOOLS and SKILL_FILE.search(path):
         edited = True
-    elif name == "Bash" and re.search(r">|\btee\b|\bsed -i", str(args.get("command", ""))) \
-            and SHELL_WRITE.search(str(args.get("command", ""))):
-        edited = True
+    elif isinstance(args.get("command"), str) and SHELL_WRITE.search(args["command"]):
+        edited = True  # any shell tool: Bash, or another harness's name for it
 if not edited or loaded:
     sys.exit(0)
 marker = os.path.join(tempfile.gettempdir(), "agent-instructions-audit-" + str(data.get("session_id")))
