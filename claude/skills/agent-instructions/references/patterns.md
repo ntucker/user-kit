@@ -1,6 +1,6 @@
 # Body patterns
 
-Reusable shapes for instructions an agent follows: skill bodies, subagent prompts, rules, and briefs. Pick the one that matches how the task fails without guidance.
+Reusable shapes for instructions an agent follows: skill bodies, subagent prompts, rules, and briefs. Pick those that match how the task fails without guidance.
 
 ## Decision table (routing)
 

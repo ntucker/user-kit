@@ -14,7 +14,7 @@ Whatever decides when text is loaded or delegated to (a description, a rule's gl
 
 ## Briefs and prompts for another agent
 
-The recipient of a brief (some definitions say "context packet") knows only what you send, beyond its own definition and the instructions files its harness loads: the goal, what you have ruled out, the files or sources to read, the constraints, the scope it may change, and the output you want back.
+The recipient of a brief (some agent definitions say "context packet") knows only what you send, beyond its own definition and the instructions files its harness loads: the goal, what you have ruled out, the files or sources to read, the constraints, the scope it may change, and the output you want back.
 
 - For an independent judgment, send the evidence, not your conclusion or the answer you expect; a brief that carries your view gets your view back. Include a tentative pick only when the recipient's definition asks for one and tells it to discount it.
 - Report a failed attempt as what was tried, the error, and why it failed, not the draft that failed, so the recipient does not inherit its approach.

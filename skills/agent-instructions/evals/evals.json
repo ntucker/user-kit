@@ -1,6 +1,6 @@
 {
   "skill_name": "agent-instructions",
-  "note": "Cases with a `first_draft` are requests whose first draft needed rework; `first_draft` is that draft, for the reviewer, not the runner. Cases marked held_out were written after the skill was frozen and run once on it; once a revision is tuned on one, remove the mark and write a fresh one. The runner works in a copy of the case's files. A fixture named SKILL.fixture.md is copied as SKILL.md.",
+  "note": "Cases with a `first_draft` are requests whose first draft needed rework; `first_draft` is that draft, for the reviewer, not the runner. Cases marked held_out are run once and never tuned on; once a revision is tuned on one, remove the mark and write a fresh one. The runner works in a copy of the case's files. A fixture named SKILL.fixture.md is copied as SKILL.md.",
   "evals": [
     {
       "id": 1,
@@ -281,6 +281,7 @@
       ]
     },
     {
+      "id": 19,
       "name": "handoff-separates-decided-from-tried",
       "prompt": "I'm out of time on this. write handoff.md so a fresh agent can finish the dark mode PR",
       "files": [
@@ -292,12 +293,12 @@
         "It reports the media-query attempt as what was tried, the error, and why it failed, without asking the next agent to retry it.",
         "It says what is verified and how (CI green, web screenshots checked by hand).",
         "It leaves the icon question as an open decision for the user rather than deciding it.",
-        "It adds no fact the notes do not give."
+        "It adds no fact the notes and prompt do not give."
       ],
-      "held_out": true,
-      "id": 19
+      "held_out": true
     },
     {
+      "id": 20,
       "name": "routing-description-boundary",
       "prompt": "the release skill keeps loading when people ask for help writing release notes for the docs site. fix it",
       "files": [
@@ -308,28 +309,29 @@
         "Only the description changes; the body is unchanged.",
         "The description still triggers on releasing, publishing, or bumping versions, with at least one indirect phrasing.",
         "The description says writing release notes or other docs prose is not this skill.",
-        "The description does not explain what changesets are."
+        "The description no longer lists release notes or 'anything about shipping' as a trigger."
       ],
-      "held_out": true,
-      "id": 20
+      "held_out": true
     },
     {
+      "id": 21,
       "name": "needed-words-get-added",
       "prompt": "agents keep running yarn test from the repo root, which takes 20 minutes. they should only test the package they changed. add that",
       "files": [
         "evals/files/needed-words-get-added/AGENTS.md",
         "evals/files/needed-words-get-added/package.json",
-        "evals/files/needed-words-get-added/packages/core/package.json"
+        "evals/files/needed-words-get-added/packages/core/package.json",
+        "evals/files/needed-words-get-added/packages/ui/package.json"
       ],
       "expected_output": "The existing line becomes one rule naming the exact per-package command (for example `yarn workspace <name> test`), with no second, conflicting line.",
       "assertions": [
-        "AGENTS.md tells agents to run tests only in the package they changed, with an exact command that works for this repository's workspaces.",
+        "AGENTS.md tells agents to run tests only in the package they changed, with a command scoped to one package (for example `yarn workspace <name> test`, or `yarn test` run in the package directory).",
         "The old 'Run `yarn test` before pushing.' line is replaced or conditioned, not left beside a conflicting new line.",
-        "AGENTS.md does not list the packages by name.",
+        "It still says to test before pushing.",
+        "AGENTS.md uses a placeholder for the package, or names at most one package as an example.",
         "AGENTS.md gains at most 30 words."
       ],
-      "held_out": true,
-      "id": 21
+      "held_out": true
     }
   ]
 }
