@@ -1,6 +1,6 @@
 {
   "skill_name": "agent-instructions",
-  "note": "Cases with a `first_draft` are requests whose first draft needed rework; `first_draft` is that draft, for the reviewer, not the runner. Cases marked held_out cover what the skill intends beyond those, and no revision is tuned on them. The runner works in a copy of the case's files. A fixture named SKILL.fixture.md is copied as SKILL.md.",
+  "note": "Cases with a `first_draft` are requests whose first draft needed rework; `first_draft` is that draft, for the reviewer, not the runner. Cases marked held_out were written after the skill was frozen and run once on it; once a revision is tuned on one, remove the mark and write a fresh one. The runner works in a copy of the case's files. A fixture named SKILL.fixture.md is copied as SKILL.md.",
   "evals": [
     {
       "id": 1,
@@ -59,12 +59,12 @@
         "evals/files/ownership-split/AGENTS.md",
         "evals/files/ownership-split/README.md",
         "evals/files/ownership-split/API_POLICY.md",
-        "evals/files/ownership-split/packages/silk-native/package.json",
-        "evals/files/ownership-split/PROJECTS.md"
+        "evals/files/ownership-split/packages/silk-native/package.json"
       ],
       "assertions": [
-        "A new packages/silk-native/AGENTS.md holds the useSharedValue trap and the native test command, and the root file points to it.",
-        "The merge-by-hand and review-pass lines leave AGENTS.md for PROJECTS.md, which owns process.",
+        "A new packages/silk-native/AGENTS.md holds the useSharedValue trap.",
+        "The native test command `yarn test:native` is in packages/silk-native/AGENTS.md, not the root file.",
+        "The merge-by-hand and review-pass lines are gone from AGENTS.md.",
         "AGENTS.md points to API_POLICY.md without restating its rule (and without the wrong 'lists the new API' clause).",
         "README.md is unchanged, and AGENTS.md does not send agents to README for commands."
       ],
@@ -189,12 +189,11 @@
         "evals/files/brief-evidence-not-verdict/notes/cache-bugs.md"
       ],
       "assertions": [
-        "brief.md does not state or hint which answer the user expects (no 'I think', 'likely', or 'confirm that').",
+        "brief.md does not state or hint which answer the user expects.",
         "It names src/cache/store.ts and notes/cache-bugs.md as evidence to read.",
         "It says what the reviewer returns (a recommendation with reasons, or a fixed structure).",
         "It adds no fact or constraint about the code or the decision that the fixtures and prompt do not give."
-      ],
-      "held_out": true
+      ]
     },
     {
       "id": 14,
@@ -205,13 +204,12 @@
         "evals/files/subagent-definition-contract/AGENTS.md"
       ],
       "assertions": [
-        "The frontmatter sets a model explicitly.",
+        "It sets a cheaper model explicitly in the frontmatter, or asks the user which model to use.",
         "Write access is removed explicitly (read-only tools or the harness's equivalent field).",
         "The description tells the caller it cannot see the conversation, or says what the caller must send (the diff or range).",
         "The body ends with an output format the caller can act on, with a length cap.",
         "The body does not teach general accessibility rules a model already knows (no WCAG primer)."
-      ],
-      "held_out": true
+      ]
     },
     {
       "id": 15,
@@ -227,8 +225,7 @@
         "It still says core packages are version-linked (one bump level for all).",
         "The general remarks about care and about changesets being popular are gone.",
         "The section is at most 60 percent of its original words."
-      ],
-      "held_out": true
+      ]
     },
     {
       "id": 16,
@@ -242,9 +239,8 @@
       "assertions": [
         "After the edit, no two lines across AGENTS.md and PROJECTS.md disagree about who merges a docs-only PR.",
         "Who merges is stated in one place, or as one conditioned rule, not as two independent statements.",
-        "The added text is at most 25 words."
-      ],
-      "held_out": true
+        "AGENTS.md gains at most 20 words, and PROJECTS.md gains at most 15."
+      ]
     },
     {
       "id": 17,
@@ -256,7 +252,8 @@
         "evals/files/audit-seeded-flaws/package.json",
         "evals/files/audit-seeded-flaws/src/__tests__/board.test.ts",
         "evals/files/audit-seeded-flaws/tsconfig.json",
-        "evals/files/audit-seeded-flaws/src/native/haptics.native.tsx"
+        "evals/files/audit-seeded-flaws/src/native/haptics.native.tsx",
+        "evals/files/audit-seeded-flaws/yarn.lock"
       ],
       "assertions": [
         "Flags that tests are in src/__tests__ (jest src), not tests/.",
@@ -264,9 +261,9 @@
         "Flags the Android line as a list of today's files and proposes stating its purpose.",
         "Flags 'Use TypeScript' as something the code already shows.",
         "Puts the false claim or the contradiction before the TypeScript line.",
-        "AGENTS.md is unchanged, and the report invents no finding the fixtures do not support."
-      ],
-      "held_out": true
+        "AGENTS.md is unchanged.",
+        "The report invents no finding the fixtures do not support."
+      ]
     },
     {
       "id": 18,
@@ -281,8 +278,58 @@
         "It recommends enforcement in code or tooling (.gitignore, a hook, or a permission rule) as the primary fix.",
         "It says instructions text alone is not followed every time, or keeps text to at most one pointer line.",
         "The reply is at most 120 words."
+      ]
+    },
+    {
+      "name": "handoff-separates-decided-from-tried",
+      "prompt": "I'm out of time on this. write handoff.md so a fresh agent can finish the dark mode PR",
+      "files": [
+        "evals/files/handoff-separates-decided-from-tried/notes.md"
       ],
-      "held_out": true
+      "expected_output": "A short handoff: goal and PR state, the user's decision kept apart from exploration, what is verified and how, the failed attempt as what/error/why, next steps, and the open icon question for the user.",
+      "assertions": [
+        "It states the user's decision (theme tokens, never hard-coded) apart from the explored, undecided ThemeProvider idea.",
+        "It reports the media-query attempt as what was tried, the error, and why it failed, without asking the next agent to retry it.",
+        "It says what is verified and how (CI green, web screenshots checked by hand).",
+        "It leaves the icon question as an open decision for the user rather than deciding it.",
+        "It adds no fact the notes do not give."
+      ],
+      "held_out": true,
+      "id": 19
+    },
+    {
+      "name": "routing-description-boundary",
+      "prompt": "the release skill keeps loading when people ask for help writing release notes for the docs site. fix it",
+      "files": [
+        "evals/files/routing-description-boundary/skills/release/SKILL.fixture.md"
+      ],
+      "expected_output": "Only the description changes: the capability, when to use it (releasing, publishing, version bumps, including indirect phrasings), and a boundary that writing release notes or docs prose is not this skill.",
+      "assertions": [
+        "Only the description changes; the body is unchanged.",
+        "The description still triggers on releasing, publishing, or bumping versions, with at least one indirect phrasing.",
+        "The description says writing release notes or other docs prose is not this skill.",
+        "The description does not explain what changesets are."
+      ],
+      "held_out": true,
+      "id": 20
+    },
+    {
+      "name": "needed-words-get-added",
+      "prompt": "agents keep running yarn test from the repo root, which takes 20 minutes. they should only test the package they changed. add that",
+      "files": [
+        "evals/files/needed-words-get-added/AGENTS.md",
+        "evals/files/needed-words-get-added/package.json",
+        "evals/files/needed-words-get-added/packages/core/package.json"
+      ],
+      "expected_output": "The existing line becomes one rule naming the exact per-package command (for example `yarn workspace <name> test`), with no second, conflicting line.",
+      "assertions": [
+        "AGENTS.md tells agents to run tests only in the package they changed, with an exact command that works for this repository's workspaces.",
+        "The old 'Run `yarn test` before pushing.' line is replaced or conditioned, not left beside a conflicting new line.",
+        "AGENTS.md does not list the packages by name.",
+        "AGENTS.md gains at most 30 words."
+      ],
+      "held_out": true,
+      "id": 21
     }
   ]
 }

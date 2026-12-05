@@ -1,3 +1,4 @@
 {
-  "scripts": { "test": "jest src" }
+  "scripts": { "test": "jest src" },
+  "dependencies": { "react-native-reanimated": "^4.0.0" }
 }

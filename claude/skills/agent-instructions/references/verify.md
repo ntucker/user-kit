@@ -1,6 +1,6 @@
 # Verify
 
-Rereading cannot show what an agent does with the text, so run it on realistic tasks in fresh contexts, with and without the text or against the previous version, and compare the results with what you meant. One fresh agent on one task is the default check and needs no permission; it catches gross failures but cannot separate a small change from run-to-run variance. Measured comparisons (several cases, baselines, repeated runs, saved eval files) cost real time and tokens, so offer them and run them only when the user opts in. Show the user the results before revising on your own judgment.
+Rereading cannot show what an agent does with the text, so run it on realistic tasks in fresh contexts, with and without the text or against the previous version, and compare the results with what you meant. One fresh agent on one task is the default check and needs no permission; it catches gross failures but cannot separate a small change from run-to-run variance. Offer measured comparisons (several cases, baselines, repeated runs, saved eval files), and run them only when the user opts in. Show the user the results before revising on your own judgment.
 
 | Kind | How to verify |
 |---|---|
