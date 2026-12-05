@@ -17,17 +17,26 @@ _WORD = r"""[^\s'"`=<>|;&()]"""
 SHELL_SKILL_PATH = re.compile(rf"(?<!{_WORD})(?:{_WORD}*/)?skills/[^/\s'\"`]+/SKILL\.md")
 
 
-def changed_since(paths, cwd, since):
-    """Whether any skill file a shell command named changed after `since` (epoch seconds).
-    Its timestamps show what any write did, which no parse of shell syntax can. A file that is
-    gone or unreachable (moved, deleted, or behind a cd) counts as changed."""
+CD_TARGET = re.compile(r"""(?:^|[;&|(\s])(?:cd|pushd)\s+(['"]?)([^\s'";&|)]+)\1""")
+
+
+def changed_since(paths, bases, since):
+    """Whether any skill file a shell command named changed after `since` (epoch seconds),
+    looking for each relative path under every base: the session's cwd and each cd target.
+    Timestamps show what any write did, which no parse of shell syntax can. A file found under
+    no base (moved, deleted, or out of reach) counts as changed."""
     for path in paths:
-        try:
-            stat = os.stat(os.path.join(cwd, os.path.expanduser(path)))
-            # ctime too: cp -p, mv and tar keep an old mtime but give the file a new inode change
-            if since is None or max(stat.st_mtime, stat.st_ctime) >= since:
-                return True
-        except OSError:
+        times = []
+        for base in bases:
+            full = os.path.join(base, os.path.expanduser(path))
+            # ctime: cp -p, mv and tar keep an old mtime. lstat: a new symlink to an old file.
+            for stat in (os.stat, os.lstat):
+                try:
+                    result = stat(full)
+                    times += [result.st_mtime, result.st_ctime]
+                except OSError:
+                    pass
+        if since is None or not times or max(times) >= since:
             return True
     return False
 
@@ -80,6 +89,8 @@ if data.get("stop_hook_active") or data.get("loop_count") or data.get("status") 
 session = data.get("session_id") or data.get("conversation_id")
 edited = loaded = False
 named = set()
+cwd = data.get("cwd") or os.getcwd()
+bases = {cwd}
 for name, args in entries(data.get("transcript_path")):
     if name == "text":
         loaded = loaded or "agent-instructions</command-name>" in args
@@ -92,13 +103,11 @@ for name, args in entries(data.get("transcript_path")):
     elif name in EDIT_TOOLS and SKILL_FILE.search(path):
         edited = True
     elif isinstance(args.get("command"), str):  # any shell tool: Bash, or another harness's name for it
-        paths = SHELL_SKILL_PATH.findall(args["command"])
-        named.update(paths)
-        # after a cd, a relative path may not be the cwd's file: count it
-        edited = edited or bool(re.search(r"(^|[;&|(\s])cd\s", args["command"]) and any(
-            not path.startswith(("/", "~")) for path in paths))
+        named.update(SHELL_SKILL_PATH.findall(args["command"]))
+        bases.update(os.path.join(cwd, os.path.expanduser(target))
+                     for _, target in CD_TARGET.findall(args["command"]))
 if named and not edited and not loaded:
-    edited = changed_since(named, data.get("cwd") or os.getcwd(), started(data.get("transcript_path")))
+    edited = changed_since(named, bases, started(data.get("transcript_path")))
 if not edited or loaded:
     sys.exit(0)
 marker = os.path.join(tempfile.gettempdir(), "agent-instructions-audit-" + str(session))
