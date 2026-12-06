@@ -89,7 +89,7 @@ if data.get("stop_hook_active") or data.get("loop_count") or data.get("status") 
 session = data.get("session_id") or data.get("conversation_id")
 edited = loaded = False
 named = set()
-cwd = data.get("cwd") or os.getcwd()
+cwd = data.get("cwd") or (data.get("workspace_roots") or [None])[0] or os.getcwd()
 bases = {cwd}
 for name, args in entries(data.get("transcript_path")):
     if name == "text":
