@@ -115,7 +115,9 @@ if session:
     if os.path.exists(marker):
         sys.exit(0)  # asked once this session
     open(marker, "w").close()
-print(json.dumps({"decision": "block", "reason": (
+reason = (
     'This session changed a skill without loading skill "agent-instructions". Unless the user '
     'ruled that out, load it, check the change against its "Every line", read the skill cold as '
-    'in its "Auditing", fix what you find, then give your final reply again.')}))
+    'in its "Auditing", fix what you find, then give your final reply again.')
+# followup_message is Cursor's native field; Claude Code reads decision and reason.
+print(json.dumps({"decision": "block", "reason": reason, "followup_message": reason}))
