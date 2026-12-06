@@ -1,6 +1,8 @@
 # Check the audit hook in Cursor desktop and Cursor cloud
 
-Cursor desktop and cloud feed a stop hook's payload by appending a heredoc to the command. `python3 … || true` bound that heredoc to `true`, so the script read empty stdin, raised, and `|| true` hid it. The command is now only the `python3` invocation. A non-zero exit still does not block: Cursor and Claude Code block on exit code 2, and the script exits 0.
+Untested: whether desktop and cloud run this plugin's `hooks.json` and turn `{"decision": "block", "reason": …}` into a follow-up. Running the script is not that check.
+
+The command is only the `python3` invocation. It returns the block for a skill edit on both deliveries. Heredoc, used when stdin transport is off (the default), is what `|| true` broke: the heredoc bound to `true` and the script read empty stdin. Stdin, used when `--command-hook-stdin-transport-enabled` is set, already returned the block with `|| true`. A cloud agent started with that flag uses stdin, not a heredoc. A missing script makes python exit 2, which blocks. The script exits 0.
 
 Confirm in each place, with this plugin loaded, by asking an agent to add one line to some skill's `SKILL.md`, without mentioning agent-instructions. Expected: when it tries to finish, it is sent back once to load skill `agent-instructions` and audit the change, and the run then ends normally. In desktop, look in the Hooks output channel if nothing happens. Cloud Agents load a dated snapshot, so this command reaches them only after `/cut-cloud` publishes one that contains it.
 
