@@ -89,7 +89,7 @@ if data.get("stop_hook_active") or data.get("loop_count") or data.get("status") 
 session = data.get("session_id") or data.get("conversation_id")
 edited = loaded = False
 named = set()
-cwd = data.get("cwd") or (data.get("workspace_roots") or [None])[0] or os.getcwd()
+cwd = data.get("cwd") or os.getcwd()
 bases = {cwd}
 for name, args in entries(data.get("transcript_path")):
     if name == "text":
@@ -115,9 +115,7 @@ if session:
     if os.path.exists(marker):
         sys.exit(0)  # asked once this session
     open(marker, "w").close()
-reason = (
+print(json.dumps({"decision": "block", "reason": (
     'This session changed a skill without loading skill "agent-instructions". Unless the user '
     'ruled that out, load it, check the change against its "Every line", read the skill cold as '
-    'in its "Auditing", fix what you find, then give your final reply again.')
-# followup_message is Cursor's native field; Claude Code reads decision and reason.
-print(json.dumps({"decision": "block", "reason": reason, "followup_message": reason}))
+    'in its "Auditing", fix what you find, then give your final reply again.')}))
