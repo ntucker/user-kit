@@ -7,14 +7,15 @@ which skills-best-practices names.
 
 Retirement rule: when the "off" arm loads agent-instructions before the first write in at
 least 8 of 9 R1-R3 runs on Claude Code's default model, in two batches in a row, the model no
-longer needs the line for that pair; remove the hook, its hooks.json entry, its README lines,
-and this eval (keep rules/load-related-skills.mdc, which Cursor reads without the hook), and quote both batches' verdict lines (they name the model and Claude Code
-version) in that pull request. The rule measures one skill pair; the negatives show what
-else the line changes. The script prints a verdict for one batch, and only when the batch is
-valid: default --runs, no --model or --effort, one model across runs, every R1-R3 off run
-conclusive, the on arm loading in at least 8 of its conclusive R1-R3 runs (the line still
-works), and the R4 control loading in at least 2 conclusive runs per arm. A run that ends
-without writing and without loading the skill counts as not loaded.
+longer needs the line for that pair; remove the hook, everything that exists only for it, and
+this eval, but keep rules/load-related-skills.mdc, which Cursor reads on its own. Quote both
+batches' verdict lines (they name the model and Claude Code version) in that pull request.
+The rule measures one skill pair; the negatives show what else the line changes. The script
+prints a verdict for one batch, and only when the batch is valid: default --runs, no --model
+or --effort, one model across runs, every R1-R3 off run conclusive, the on arm loading in at
+least 8 of its conclusive R1-R3 runs (the line still works), and the R4 control loading in at
+least 2 conclusive runs per arm. A run that ends without writing and without loading the
+skill counts as not loaded.
 
 Each case in cases.json runs in a fresh git copy of fixture/, through `claude -p` with a
 snapshot of this checkout's claude/ plugin, in two arms:

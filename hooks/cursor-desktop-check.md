@@ -12,6 +12,6 @@ If either still fails, first check that the stop payload there has a `transcript
 
 Untested: whether desktop and cloud load `rules/load-related-skills.mdc`. Cursor's plugin docs say a plugin's `rules/` folder ships rules, and `alwaysApply: true` puts one in every session. The `agent` CLI ignores plugin rules (checked on 2.0.13), so there the audit hook above is the fix.
 
-Confirm in each place that the rule is listed in Customize → Rules, where Cursor's docs say plugin rules appear. Then, in a fresh chat in a workspace other than this repo, ask the agent without using tools to quote any rule that tells it to load more than one skill. Expected: it quotes the rule's line. A file search could find the rule without it loading, and the session-start hook may deliver the same line if desktop passes hook output to the model. Cloud loads the rule only from a snapshot cut after it was added.
+Confirm in each place that the rule is listed in Customize → Rules, where Cursor's docs say plugin rules appear; that listing is the pass. If it is missing, record here that the plugin rule does not reach that place. Then, in a fresh chat in a workspace other than this repo, ask the agent without using tools to quote any rule that tells it to load more than one skill: quoting the line shows it reaches the model, whether from the rule or the session-start hook. Cloud loads the rule only from a snapshot cut after it was added.
 
-Delete this file, and the links to it in `README.md` and `hooks/load-related-skills.py`, once both checks pass in desktop and cloud.
+Delete each section once its checks pass in desktop and cloud, and the file, with the links to it in `README.md` and `hooks/load-related-skills.py`, once both have.
