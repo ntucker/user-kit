@@ -24,7 +24,7 @@ A positive case (one with `expect`) scores whether that skill loaded on the main
 before the first write to its target (`writes`: "skill" is a SKILL.md in the workspace,
 "src" a file under src/). A load is a Skill call, or a Read or Bash command naming the
 skill's SKILL.md outside the workspace, that returned without error. A write is the first
-Edit or Write call on the target, a Bash call on the target that was denied for permission,
+Edit or Write call on the target, a Bash call on the target that was denied (every one is),
 or a target change git sees after a main-thread tool call (Bash or subagent writes, where
 the setup allows them); git is checked before the loads in the same batch of results, so a
 call that both writes and loads counts as a write, and a load waits for any Bash call on the
@@ -72,7 +72,8 @@ TARGETS = {
 }
 # Files stored under another name so nothing discovers them in this repo; restored in each workspace.
 FIXTURE_RENAMES = {".agents-test/skills/db-migrate/SKILL.fixture.md": "SKILL.md", "AGENTS.fixture.md": "AGENTS.md"}
-DENIED = re.compile(r"needs approval|haven't granted|permission", re.I)
+# The user's global excludes could hide the fixture or a change to the target from git.
+GIT = ["git", "-c", "core.excludesFile=" + os.devnull]
 VERDICT = dict(cases=("R1", "R2", "R3"), skill="agent-instructions", runs=3, retire_at=8, on_at=8,
                control="R4", control_at=2)
 DENY_MCP = ('import json; print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", '
@@ -121,7 +122,7 @@ def make_template(tmp):
     shutil.copytree(os.path.join(HERE, "fixture"), ws)
     for stored, name in FIXTURE_RENAMES.items():
         os.rename(os.path.join(ws, stored), os.path.join(ws, os.path.dirname(stored), name))
-    git = ["git", "-c", "user.name=eval", "-c", "user.email=eval@example.invalid"]
+    git = GIT + ["-c", "user.name=eval", "-c", "user.email=eval@example.invalid"]
     for args in (["init", "-q"], ["add", "-A"], ["commit", "-qm", "fixture"]):
         subprocess.run(git + args, cwd=ws, check=True)
     return ws
@@ -135,9 +136,7 @@ def workspace_rel(path, ws):
 
 def changed(ws, kind):
     """Whether git sees a change to the case's target in the workspace."""
-    # Ignore the user's global excludes, which could hide a change to the target.
-    out = subprocess.run(["git", "-c", "core.excludesFile=" + os.devnull, "status", "--porcelain", "-z",
-                          "--untracked-files=all"], cwd=ws,
+    out = subprocess.run(GIT + ["status", "--porcelain", "-z", "--untracked-files=all"], cwd=ws,
                          capture_output=True, text=True, check=True).stdout
     return any(TARGETS[kind](entry[3:]) for entry in out.split("\0") if entry)
 
@@ -224,8 +223,8 @@ def scan(lines, case, ws, r, target_changed, verify):
                     continue
                 what, skill, inp = call
                 if b.get("is_error"):
-                    if what == "bash" and DENIED.search(str(b.get("content"))) \
-                            and names_target(str(inp.get("command", "")), case, ws):
+                    # Only Read is allowed, so a Bash call that errors was denied, whatever its text says.
+                    if what == "bash" and names_target(str(inp.get("command", "")), case, ws):
                         r["outcome"] = "wrote"
                         return
                 elif skill:
