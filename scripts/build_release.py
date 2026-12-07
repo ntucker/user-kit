@@ -62,8 +62,14 @@ def manifest(path: str, version: str, public: bool = True) -> dict:
 
 
 def check_readme(readme: Path, names: set[str]) -> None:
-    text = readme.read_text()
-    if missing := sorted(name for name in names if f"`{name}`" not in text):
+    """Fail unless the first cell of some table row in `readme` names each part."""
+    listed = {
+        name
+        for line in readme.read_text().splitlines()
+        if line.startswith("|")
+        for name in re.findall(r"`([^`]+)`", line.split("|")[1])
+    }
+    if missing := sorted(names - listed):
         sys.exit(f"{readme.relative_to(ROOT)} does not list these shipped parts: {missing}")
 
 
