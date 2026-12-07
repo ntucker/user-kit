@@ -4,7 +4,7 @@
 Without this line, Claude Code usually loads one skill or none, so a skill that another
 one names (skill "agent-instructions" from skill "skills-best-practices") is skipped.
 Only Claude Code passes hook output to the model; Cursor's `agent` runs the hook and
-drops it.
+drops it. evals/load-related-skills/run.py measures whether the line is still needed.
 """
 import json
 

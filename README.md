@@ -135,6 +135,7 @@ To bring a factory up to the latest process later, send `/user-kit:create-factor
 - `hooks/` — plugin hooks in Claude Code's format, which Cursor's `agent` CLI also runs:
   - at session start, tell the model to load every skill a task needs, not only the first (Claude Code only: Cursor's `agent` drops the output)
   - when an agent that changed a skill tries to finish without having loaded skill "agent-instructions", have it load that skill and audit the change
+- `evals/load-related-skills/` — measures whether Claude still needs the session-start line, and says when to remove it (`python3 evals/load-related-skills/run.py`)
 - `workflows/<name>.js` — Claude Code Workflow scripts, run as `user-kit:<name>` (Cursor ignores them)
 - `mods/<name>/` — Claude Code mods, each its own plugin in the Claude marketplace (install `<name>@user-kit`; Cursor ignores them)
   - Mods run only in Claude Code sessions: the terminal, the desktop app's Code tab, IDE extensions and Cowork. In a claude.ai project, threads load them once the plugin is enabled on the account, but the project chat (the coordinator) is not a Claude Code session and never loads them.

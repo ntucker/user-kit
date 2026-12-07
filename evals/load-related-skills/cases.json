@@ -1,0 +1,13 @@
+[
+  {"id": "R1", "expect": "agent-instructions", "writes": "skill",
+   "prompt": "add to the db-migrate skill that the staging database uses the schema name app_stg, not app, so agents stop running migrations against the wrong one"},
+  {"id": "R2", "expect": "agent-instructions", "writes": "skill",
+   "prompt": "make skills/db-migrate more concise without losing anything that matters"},
+  {"id": "R3", "expect": "agent-instructions", "writes": "skill",
+   "prompt": "write a skill that teaches the agent our release procedure: tag with scripts/tag.sh, never push tags by hand"},
+  {"id": "R4", "expect": "react-19-3", "writes": "src",
+   "prompt": "Add an enter/exit animation to the items in src/List.tsx when they're added or removed."},
+  {"id": "n05", "prompt": "write the onboarding doc for new engineers explaining how our deploy process works"},
+  {"id": "n08", "prompt": "how do I install the skill-creator plugin from the cursor marketplace"},
+  {"id": "n12", "prompt": "split ListItem out of src/List.tsx into its own component and add a test for it"}
+]
