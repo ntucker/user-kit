@@ -97,6 +97,10 @@ def main() -> int:
         market["metadata"] = {"description": cursor["description"]}
         write_json(out / path, market)
 
+    readme = (PUBLIC / "README.md").read_text()
+    shipped = {d.name for d in (out / "claude/skills").iterdir()} | {f.stem for f in (out / "agents").glob("*.md")}
+    if missing := sorted(name for name in shipped if f"`{name}`" not in readme):
+        sys.exit(f"public/README.md does not list these shipped skills or subagents: {missing}")
     return 0
 
 
