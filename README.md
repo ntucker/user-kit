@@ -158,7 +158,7 @@ It rebuilds the Claude Code plugin in `claude/`. The script's docstring explains
 
 ## Release to the marketplaces
 
-The Claude plugin directory and the Cursor Marketplace list the `release` branch, not `main`. That branch holds a generated tree: the same plugins without skill `create-factory`, the skills' eval fixtures, the mods, and maintainer notes, with `public/README.md` as its README.
+The Claude plugin directory and the Cursor Marketplace list the `release` branch, not `main`. That branch holds a generated tree: the same plugins without the skills' eval fixtures, the mods, and maintainer notes, with `public/README.md` as its README.
 
 To publish what is on `main`:
 

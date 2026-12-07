@@ -4,9 +4,9 @@
 The marketplaces read the `release` branch, not `main`, so that a listing moves only
 when a release is cut, and so that `main` keeps the shape GOALS.md requires. The tree
 holds the Cursor plugin at its root and the Claude Code plugin in `claude/`, like `main`,
-minus what only works for the author: skill `create-factory`, the skills' eval fixtures,
-and maintainer notes. `public/` supplies the README, the public manifest fields, and the
-icon (`public/icon.png`, a square PNG of 512 to 2048 px, when there is one).
+minus what users do not need: the skills' eval fixtures, the mods, and maintainer
+notes. `public/` supplies the README, the public manifest fields, and the icon
+(`public/icon.png`, a square PNG of 512 to 2048 px, when there is one).
 
     python3 scripts/build_release.py --out DIR --version 1.2.0
 
@@ -24,7 +24,6 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 PUBLIC = ROOT / "public"
 SOURCES = ("skills", "agents", "rules", "hooks", "workflows", "claude")
-PRIVATE_SKILLS = ("create-factory",)
 MAINTAINER_NOTES = ("hooks/cursor-desktop-check.md",)
 VERSION = re.compile(r"(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)")
 
@@ -33,7 +32,7 @@ def excluded(path: str) -> bool:
     rel = path.removeprefix("claude/")
     parts = rel.split("/")
     return (
-        (parts[0] == "skills" and len(parts) > 2 and (parts[1] in PRIVATE_SKILLS or "evals" in parts[2:-1]))
+        (parts[0] == "skills" and len(parts) > 2 and "evals" in parts[2:-1])
         or rel in MAINTAINER_NOTES
         or path == "claude/.claude-plugin/plugin.json"
     )
@@ -98,13 +97,6 @@ def main() -> int:
         market["metadata"] = {"description": cursor["description"]}
         write_json(out / path, market)
 
-    leftovers = [
-        str(path.relative_to(out))
-        for path in out.rglob("*")
-        if path.is_file() and any(name.encode() in path.read_bytes() for name in PRIVATE_SKILLS)
-    ]
-    if leftovers:
-        sys.exit(f"these release files still name a left-out skill: {leftovers}")
     return 0
 
 

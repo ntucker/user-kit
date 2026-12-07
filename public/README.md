@@ -17,6 +17,7 @@ Skills and subagents for Claude Code and Cursor that help a coding agent design,
 | `plan-human-first` | Plan a change by first deciding what a person must always or never see. Run it by name only. |
 | `agent-friendly-design-systems` | Design component library APIs that agents use correctly |
 | `react-19-2`, `react-19-3` | Use the React 19.2 and 19.3 APIs that replace older patterns |
+| `create-factory` | Set up a repository for a Claude project where agents take work from idea to merged pull request: `PROJECTS.md`, autoland, review passes, and for an app, an Expo, Reactive Data Client, and Silk UI scaffold |
 | `rest-api-design-dataclient` | Design REST responses that Reactive Data Client can cache and update without refetching |
 
 ### Subagents
