@@ -90,6 +90,54 @@ def write_json(path: Path, data: dict) -> None:
     path.write_text(json.dumps(data, indent=2) + "\n")
 
 
+def copy_tree(out: Path, plugins: dict[str, str], folders: list[str]) -> None:
+    """Copy what ships from main, then each plugin's README and LICENSE."""
+    for name in tracked([*CURSOR_ROOT, *plugins.values()]):
+        if not excluded(name):
+            target = out / name
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(ROOT / name, target)
+    for folder in ("", plugins["user-kit"]):
+        shutil.copy2(PUBLIC / "README.md", out / folder / "README.md")
+    for folder in folders:
+        shutil.copy2(ROOT / "LICENSE", out / folder / "LICENSE")
+
+
+def write_manifests(out: Path, plugins: dict[str, str], folders: list[str], version: str) -> dict:
+    """Give every plugin but a mod, which keeps its own version, the release version and user-kit
+    its icon. Returns the Cursor user-kit manifest."""
+    manifests = {
+        path: manifest(path, version)
+        for folder in folders
+        if not folder.startswith("mods/")
+        for kind in (".claude-plugin", ".cursor-plugin")
+        if (ROOT / (path := str(Path(folder, kind, "plugin.json")))).exists()
+    }
+    cursor = manifests[".cursor-plugin/plugin.json"]
+    if (icon := PUBLIC / "icon.png").exists():
+        for target in (out / "assets/logo.png", out / plugins["user-kit"] / ".claude-plugin/icon.png"):
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(icon, target)
+        cursor["logo"] = "assets/logo.png"
+    for path, data in manifests.items():
+        write_json(out / path, data)
+    return cursor
+
+
+def write_marketplaces(out: Path, plugins: dict[str, str], cursor: dict) -> None:
+    """The Claude marketplace lists every shipped plugin; the Cursor one lists only user-kit."""
+    market = read_json(ROOT / ".claude-plugin/marketplace.json")
+    market["plugins"] = [
+        {"name": name, "source": f"./{folder}", "description": read_json(out / folder / ".claude-plugin/plugin.json")["description"]}
+        for name, folder in plugins.items()
+    ]
+    write_json(out / ".claude-plugin/marketplace.json", market)
+    market = read_json(ROOT / ".cursor-plugin/marketplace.json")
+    market["plugins"] = [{**market["plugins"][0], "description": cursor["description"]}]
+    market["metadata"] = {"description": cursor["description"]}
+    write_json(out / ".cursor-plugin/marketplace.json", market)
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--out", required=True, type=Path)
@@ -104,44 +152,10 @@ def main() -> int:
         sys.exit(f"{out} is not empty")
 
     plugins = shipped()
-    folders = ["", *plugins.values()]
-    for name in tracked([*CURSOR_ROOT, *plugins.values()]):
-        if not excluded(name):
-            target = out / name
-            target.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(ROOT / name, target)
-
-    for folder in ("", plugins["user-kit"]):
-        shutil.copy2(PUBLIC / "README.md", out / folder / "README.md")
-    for folder in folders:
-        shutil.copy2(ROOT / "LICENSE", out / folder / "LICENSE")
-
-    manifests = {}  # path -> manifest, for every plugin but a mod, which keeps its own version
-    for folder in folders:
-        for kind in (".claude-plugin", ".cursor-plugin"):
-            path = str(Path(folder, kind, "plugin.json"))
-            if (ROOT / path).exists() and not folder.startswith("mods/"):
-                manifests[path] = manifest(path, args.version)
-    cursor = manifests[".cursor-plugin/plugin.json"]
-    if (icon := PUBLIC / "icon.png").exists():
-        for target in (out / "assets/logo.png", out / plugins["user-kit"] / ".claude-plugin/icon.png"):
-            target.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(icon, target)
-        cursor["logo"] = "assets/logo.png"
-    for path, data in manifests.items():
-        write_json(out / path, data)
-
-    market = read_json(ROOT / ".claude-plugin/marketplace.json")
-    market["plugins"] = [
-        {"name": name, "source": f"./{folder}", "description": read_json(out / folder / ".claude-plugin/plugin.json")["description"]}
-        for name, folder in plugins.items()
-    ]
-    write_json(out / ".claude-plugin/marketplace.json", market)
-    market = read_json(ROOT / ".cursor-plugin/marketplace.json")
-    market["plugins"] = [{**market["plugins"][0], "description": cursor["description"]}]
-    market["metadata"] = {"description": cursor["description"]}
-    write_json(out / ".cursor-plugin/marketplace.json", market)
-
+    folders = ["", *plugins.values()]  # "" is the Cursor user-kit plugin at the root
+    copy_tree(out, plugins, folders)
+    cursor = write_manifests(out, plugins, folders, args.version)
+    write_marketplaces(out, plugins, cursor)
     for folder in folders:
         check_readme(out, folder)
     return 0

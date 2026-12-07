@@ -59,6 +59,21 @@ def files_of(kit: Path, tree: str) -> dict[str, str]:
     return {n: git(kit, "show", f"{tree}:{n}") for n in git(kit, "ls-tree", "-r", "--name-only", tree).splitlines()}
 
 
+def base_tree(kit: Path, recorded: str, base_commit: str | None) -> str:
+    """The templates tree to merge from: the one at `base_commit` when given, else the recorded one."""
+    if base_commit:
+        tree = templates_tree(kit, base_commit)
+        if tree is None:
+            sys.exit(f"{base_commit} has no {TEMPLATES}: name a kit commit that has the templates.")
+        return tree
+    if subprocess.run(["git", "cat-file", "-t", recorded], cwd=kit, capture_output=True, text=True).stdout.strip() != "tree":
+        sys.exit(
+            f"Template version {recorded} is not in the history of {KIT}. "
+            "Pass --base <the kit commit whose templates this repository last took>, found by the date the record last changed."
+        )
+    return recorded
+
+
 def merge(ours: Path, base: str, theirs: str, tmp: Path) -> bool:
     """Merge the template's change into `ours` in place; False when it left conflict markers.
 
@@ -136,18 +151,7 @@ def main() -> None:
                 return
             if git(repo, "status", "--porcelain", "--", *new, RECORD).strip():
                 sys.exit("Commit the process files first, so the merge can be reviewed and undone.")
-            if base_arg:
-                base_id = templates_tree(kit, base_arg)
-                if base_id is None:
-                    sys.exit(f"{base_arg} has no {TEMPLATES}: name a kit commit that has the templates.")
-            elif subprocess.run(["git", "cat-file", "-t", old_id], cwd=kit, capture_output=True, text=True).stdout.strip() == "tree":
-                base_id = old_id
-            else:
-                sys.exit(
-                    f"Template version {old_id} is not in the history of {KIT}. "
-                    "Pass --base <the kit commit whose templates this repository last took>, found by the date the record last changed."
-                )
-            base = files_of(kit, base_id)
+            base = files_of(kit, base_tree(kit, old_id, base_arg))
             for name, text in new.items():
                 target = repo / name
                 if name not in base:
