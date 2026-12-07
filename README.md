@@ -144,6 +144,7 @@ To bring a factory up to the latest process later, send `/user-kit:create-factor
   - A cloud session reads mod options from `~/.claude/settings.json` (`pluginConfigs`), so set them in the environment's setup script.
 - `.cursor-plugin/` — Cursor manifest and marketplace
 - `.claude-plugin/` — Claude Code marketplace
+- `public/` — the README, manifest fields, and icon of the public release (see [Release to the marketplaces](#release-to-the-marketplaces))
 
 ### Editing skills, subagents, and workflows
 
@@ -154,6 +155,17 @@ python3 scripts/build_claude_plugin.py
 ```
 
 It rebuilds the Claude Code plugin in `claude/`. The script's docstring explains why the plugin lives there. On pull requests CI fails when they are stale. On `main`, where `cursor-skills-sync` pushes without running the script, CI regenerates and commits them.
+
+## Release to the marketplaces
+
+The Claude plugin directory and the Cursor Marketplace list the `release` branch, not `main`. That branch holds a generated tree: the same plugins without skill `create-factory`, the skills' eval fixtures, the mods, and maintainer notes, with `public/README.md` as its README.
+
+To publish what is on `main`:
+
+1. Run **Release to marketplaces** from the repository's Actions tab, with a version higher than the last one.
+2. Ask Cursor to re-index the plugin. The Claude directory picks up the new commit by itself and scans it before it goes live.
+
+To preview the tree locally, run `python3 scripts/build_release.py --out /tmp/user-kit-release --version 0.0.0`.
 
 ## License
 

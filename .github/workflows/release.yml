@@ -1,0 +1,50 @@
+name: Release to marketplaces
+
+# Cuts the public tree that the Claude plugin directory and the Cursor Marketplace list.
+# Run it by hand from the Actions tab: the listings then move only when you release.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version to publish (MAJOR.MINOR.PATCH), higher than the last release
+        required: true
+
+concurrency: release
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Build the release tree
+        env:
+          VERSION: ${{ inputs.version }}
+        run: python3 scripts/build_release.py --out "$RUNNER_TEMP/release" --version "$VERSION"
+      - name: Commit it to the release branch and tag it
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          if git rev-parse -q --verify "refs/tags/v$VERSION" >/dev/null || git ls-remote --exit-code --tags origin "v$VERSION" >/dev/null; then
+            echo "v$VERSION is already released"; exit 1
+          fi
+          source=$(git rev-parse --short HEAD)
+          git config user.name "github-actions[bot]"
+          git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
+          if git ls-remote --exit-code --heads origin release >/dev/null; then
+            git fetch --depth=1 origin release
+            git worktree add "$RUNNER_TEMP/branch" FETCH_HEAD
+            git -C "$RUNNER_TEMP/branch" checkout -B release
+          else
+            git worktree add --orphan -b release "$RUNNER_TEMP/branch"
+          fi
+          cd "$RUNNER_TEMP/branch"
+          git rm -rq --ignore-unmatch .
+          cp -a "$RUNNER_TEMP/release/." .
+          git add -A
+          git commit -m "user-kit $VERSION (from main at $source)"
+          git tag "v$VERSION"
+          git push origin release "v$VERSION"
