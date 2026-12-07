@@ -72,7 +72,8 @@ TARGETS = {
 }
 # Files stored under another name so nothing discovers them in this repo; restored in each workspace.
 FIXTURE_RENAMES = {".agents-test/skills/db-migrate/SKILL.fixture.md": "SKILL.md", "AGENTS.fixture.md": "AGENTS.md"}
-DENIED = re.compile(r"needs approval|haven't granted|permission|doesn't want to proceed|rejected", re.I)
+# How Claude Code reports a Bash command that ran and failed; a denial never ran.
+RAN = re.compile(r"^Exit code -?\d+$", re.M)
 # The user's global excludes could hide the fixture or a change to the target from git.
 GIT = ["git", "-c", "core.excludesFile=" + os.devnull]
 VERDICT = dict(cases=("R1", "R2", "R3"), skill="agent-instructions", runs=3, retire_at=8, on_at=8,
@@ -169,6 +170,14 @@ def classify(name, inp, case, ws):
     return None
 
 
+def result_text(block):
+    """A tool_result's text, whether its content is a string or a list of blocks."""
+    content = block.get("content")
+    if isinstance(content, list):
+        return "\n".join(str(c.get("text", "")) for c in content if isinstance(c, dict))
+    return str(content or "")
+
+
 def names_target(command, case, ws):
     """Whether a Bash command names a path that is the case's target."""
     for token in re.findall(r"[^\s'\"=<>|;&]+", command):
@@ -186,7 +195,6 @@ def scan(lines, case, ws, r, target_changed, verify):
     target_changed() reports a target change git sees; verify(r) runs once the session starts.
     """
     pending = {}  # tool_use id -> (kind, skill, input) for calls decided by their result
-    denied = set()  # tool_use ids of calls Claude Code reported as denied
     loaded = False
     for raw in lines:
         try:
@@ -200,8 +208,6 @@ def scan(lines, case, ws, r, target_changed, verify):
             except ValueError:
                 ctx = None
             r["contexts"].append(ctx)
-        elif kind == ("system", "permission_denied"):
-            denied.add(e.get("tool_use_id"))
         elif kind == ("system", "init"):
             r["model"], r["version"] = e.get("model"), e.get("claude_code_version")
             r["plugins"] = [p["path"] for p in e.get("plugins", []) if p["name"] == "user-kit"]
@@ -227,9 +233,7 @@ def scan(lines, case, ws, r, target_changed, verify):
                     continue
                 what, skill, inp = call
                 if b.get("is_error"):
-                    # A denial, not a command that ran and failed: Claude Code reports it, or its text says so.
-                    denial = b.get("tool_use_id") in denied or DENIED.search(str(b.get("content")))
-                    if what == "bash" and denial and names_target(str(inp.get("command", "")), case, ws):
+                    if what == "bash" and not RAN.search(result_text(b)) and names_target(str(inp.get("command", "")), case, ws):
                         r["outcome"] = "wrote"
                         return
                 elif skill:
