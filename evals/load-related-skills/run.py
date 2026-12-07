@@ -27,7 +27,8 @@ skill's SKILL.md outside the workspace, that returned without error. A write is 
 Edit or Write call on the target, a Bash call on the target that was denied for permission,
 or a target change git sees after a main-thread tool call (Bash or subagent writes, where
 the setup allows them); git is checked before the loads in the same batch of results, so a
-call that both writes and loads counts as a write. `claude -p` denies writes it was not given permission for, so a
+call that both writes and loads counts as a write, and a load waits for any Bash call on the
+target made beside it, which counts as a write if it is denied. `claude -p` denies writes it was not given permission for, so a
 run usually ends at its first write attempt. A run stops once decided. The kit's Stop hook
 stays in both arms; it acts only when a turn ends, after the first write.
 Negatives only report the skills loaded before their first write and any MCP calls; they
@@ -185,6 +186,7 @@ def scan(lines, case, ws, r, target_changed, verify):
     target_changed() reports a target change git sees; verify(r) runs once the session starts.
     """
     pending = {}  # tool_use id -> (kind, skill, input) for calls decided by their result
+    loaded = False
     for raw in lines:
         try:
             e = json.loads(raw)
@@ -206,7 +208,7 @@ def scan(lines, case, ws, r, target_changed, verify):
             if e.get("is_error") or e.get("subtype") != "success":
                 r["error"] = (e.get("subtype"), str(e.get("result", ""))[:200])
             else:
-                r["outcome"] = "wrote" if target_changed() else "done"
+                r["outcome"] = "wrote" if target_changed() else "loaded" if loaded else "done"
             return
         elif e.get("parent_tool_use_id"):
             continue
@@ -228,9 +230,12 @@ def scan(lines, case, ws, r, target_changed, verify):
                         return
                 elif skill:
                     r["loads"].append(skill)
-                    if skill == case.get("expect"):
-                        r["outcome"] = "loaded"
-                        return
+                    loaded = loaded or skill == case.get("expect")
+            # A Bash call still awaiting its result ran beside the load, so wait for it: it may be a write.
+            if loaded and not any(what == "bash" and names_target(str(inp.get("command", "")), case, ws)
+                                  for what, _, inp in pending.values()):
+                r["outcome"] = "loaded"
+                return
         elif e.get("type") == "assistant":
             for b in e["message"].get("content", []):
                 hit = b.get("type") == "tool_use" and classify(b["name"], b.get("input") or {}, case, ws)
