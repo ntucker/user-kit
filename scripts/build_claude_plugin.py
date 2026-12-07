@@ -158,7 +158,8 @@ def check_session_line() -> None:
     exactly its sentence: Claude Code drops a failing hook's error silently, and a sync can
     rewrite the rule. The frontmatter must be exactly RULE_HEAD, because the rule needs no
     other key and a looser match passes files Cursor's parsers do not apply globally."""
-    rule = (ROOT / "rules/load-related-skills.mdc").read_text(encoding="utf-8")
+    # Not read_text(): it turns a bare CR into a line break, and Cursor's plugin loader does not.
+    rule = (ROOT / "rules/load-related-skills.mdc").read_bytes().decode("utf-8").replace("\r\n", "\n")
     run = subprocess.run([sys.executable, str(ROOT / "hooks/load-related-skills.py")], capture_output=True, text=True)
     try:
         line = json.loads(run.stdout)["hookSpecificOutput"]["additionalContext"]
