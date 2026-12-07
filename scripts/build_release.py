@@ -84,9 +84,9 @@ def main() -> int:
     cursor = manifest(".cursor-plugin/plugin.json", args.version)
     claude = manifest("claude/.claude-plugin/plugin.json", args.version)
     if (icon := PUBLIC / "icon.png").exists():
-        (out / "assets").mkdir()
-        shutil.copy2(icon, out / "assets/logo.png")
-        shutil.copy2(icon, out / "claude/.claude-plugin/icon.png")
+        for target in (out / "assets/logo.png", out / "claude/.claude-plugin/icon.png"):
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(icon, target)
         cursor["logo"] = "assets/logo.png"
     write_json(out / ".cursor-plugin/plugin.json", cursor)
     write_json(out / "claude/.claude-plugin/plugin.json", claude)
