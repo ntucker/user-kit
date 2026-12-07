@@ -150,24 +150,24 @@ def is_executable(path: Path) -> bool:
     return bool(path.stat().st_mode & 0o100)
 
 
-RULE_HEAD = re.compile(r"---\n(?:(?!---\n).*\n)*?alwaysApply: true[ \t]*\n(?:(?!---\n).*\n)*?---\n")
+RULE_HEAD = "---\nalwaysApply: true\n---\n"
 
 
 def check_session_line() -> None:
     """Fail unless Cursor applies the rule to every session and the session-start hook prints
     exactly its sentence: Claude Code drops a failing hook's error silently, and a sync can
-    rewrite the rule."""
+    rewrite the rule. The frontmatter must be exactly RULE_HEAD, because the rule needs no
+    other key and a looser match passes files Cursor's parsers do not apply globally."""
     rule = (ROOT / "rules/load-related-skills.mdc").read_text(encoding="utf-8")
-    head = RULE_HEAD.match(rule)
     run = subprocess.run([sys.executable, str(ROOT / "hooks/load-related-skills.py")], capture_output=True, text=True)
     try:
         line = json.loads(run.stdout)["hookSpecificOutput"]["additionalContext"]
     except (ValueError, KeyError):
         line = ""
-    if not head or not line or line != rule[head.end():].strip():
+    if not rule.startswith(RULE_HEAD) or not line or line != rule[len(RULE_HEAD):].strip():
         sys.exit(
-            "rules/load-related-skills.mdc must open with frontmatter holding `alwaysApply: true`, and "
-            f"hooks/load-related-skills.py must print its sentence; it printed: {run.stdout.strip() or run.stderr.strip()}"
+            f"rules/load-related-skills.mdc must open with exactly {RULE_HEAD!r} followed by its sentence, and "
+            f"hooks/load-related-skills.py must print that sentence; it printed: {run.stdout.strip() or run.stderr.strip()}"
         )
 
 
