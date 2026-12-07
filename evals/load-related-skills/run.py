@@ -72,7 +72,7 @@ TARGETS = {
 }
 # Files stored under another name so nothing discovers them in this repo; restored in each workspace.
 FIXTURE_RENAMES = {".agents-test/skills/db-migrate/SKILL.fixture.md": "SKILL.md", "AGENTS.fixture.md": "AGENTS.md"}
-DENIED = re.compile(r"needs approval|haven't granted|permission", re.I)
+DENIED = re.compile(r"needs approval|haven't granted|permission|doesn't want to proceed|rejected", re.I)
 # The user's global excludes could hide the fixture or a change to the target from git.
 GIT = ["git", "-c", "core.excludesFile=" + os.devnull]
 VERDICT = dict(cases=("R1", "R2", "R3"), skill="agent-instructions", runs=3, retire_at=8, on_at=8,
