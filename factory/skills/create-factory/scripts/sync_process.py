@@ -45,30 +45,18 @@ def git(cwd: Path, *args: str) -> str:
     return subprocess.run(["git", *args], cwd=cwd, check=True, capture_output=True, text=True).stdout
 
 
-def templates_tree(kit: Path, commit: str) -> tuple[str, str] | None:
-    """The templates folder at `commit` and its tree id, under its current or a former path."""
+def templates_tree(kit: Path, commit: str) -> str | None:
+    """The tree id of the templates folder at `commit`, under its current or a former path."""
     for folder in (TEMPLATES, *FORMER):
         found = subprocess.run(["git", "rev-parse", "--verify", "--quiet", f"{commit}:{folder}"], cwd=kit, capture_output=True, text=True)
         if found.stdout.strip():
-            return folder, found.stdout.strip()
+            return found.stdout.strip()
     return None
 
 
-def files_at(kit: Path, commit: str) -> dict[str, str]:
-    found = templates_tree(kit, commit)
-    if found is None:
-        return {}
-    folder = found[0]
-    names = git(kit, "ls-tree", "-r", "--name-only", commit, "--", folder).splitlines()
-    return {n[len(folder) + 1 :]: git(kit, "show", f"{commit}:{n}") for n in names}
-
-
-def commit_with_tree(kit: Path, wanted: str) -> str | None:
-    for commit in git(kit, "log", "--format=%H", "--", TEMPLATES, *FORMER).splitlines():
-        found = templates_tree(kit, commit)  # None for a commit that removed the folder
-        if found and found[1] == wanted:
-            return commit
-    return None
+def files_of(kit: Path, tree: str) -> dict[str, str]:
+    """The templates in a templates-folder tree, by path inside the folder."""
+    return {n: git(kit, "show", f"{tree}:{n}") for n in git(kit, "ls-tree", "-r", "--name-only", tree).splitlines()}
 
 
 def merge(ours: Path, base: str, theirs: str, tmp: Path) -> bool:
@@ -119,10 +107,10 @@ def main() -> None:
         kit = tmp / "kit"
         if subprocess.run(["git", "clone", "--quiet", "--bare", KIT, str(kit)]).returncode != 0:
             sys.exit(f"Could not clone {KIT}: this needs git and network access to it.")
-        new = files_at(kit, "HEAD")
-        if not new:
+        new_id = templates_tree(kit, "HEAD")
+        if new_id is None:
             sys.exit(f"{KIT} has no {TEMPLATES} on its default branch.")
-        new_id = templates_tree(kit, "HEAD")[1]
+        new = files_of(kit, new_id)
         left = unresolved(repo, new)
         if left:
             sys.exit("Resolve the conflict markers first: " + ", ".join(left))
@@ -148,16 +136,18 @@ def main() -> None:
                 return
             if git(repo, "status", "--porcelain", "--", *new, RECORD).strip():
                 sys.exit("Commit the process files first, so the merge can be reviewed and undone.")
-            base_commit = base_arg or commit_with_tree(kit, old_id)
-            if base_commit is None:
+            if base_arg:
+                base_id = templates_tree(kit, base_arg)
+                if base_id is None:
+                    sys.exit(f"{base_arg} has no {TEMPLATES}: name a kit commit that has the templates.")
+            elif subprocess.run(["git", "cat-file", "-t", old_id], cwd=kit, capture_output=True, text=True).stdout.strip() == "tree":
+                base_id = old_id
+            else:
                 sys.exit(
                     f"Template version {old_id} is not in the history of {KIT}. "
                     "Pass --base <the kit commit whose templates this repository last took>, found by the date the record last changed."
                 )
-            known = subprocess.run(["git", "cat-file", "-e", f"{base_commit}^{{commit}}"], cwd=kit, capture_output=True).returncode == 0
-            base = files_at(kit, base_commit) if known else {}
-            if not base:
-                sys.exit(f"{base_commit} has no {TEMPLATES}: name a kit commit that has the templates.")
+            base = files_of(kit, base_id)
             for name, text in new.items():
                 target = repo / name
                 if name not in base:

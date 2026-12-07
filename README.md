@@ -169,7 +169,7 @@ It rebuilds the Claude Code plugin in `claude/`. Edits in `factory/` need no bui
 
 ## Release to the marketplaces
 
-The Claude plugin directory and the Cursor Marketplace list the `release` branch, not `main`. That branch holds a generated tree of three plugins, `user-kit`, `factory` and `work-queue`, without the skills' eval fixtures, the mods' tests, `pr-steward` and maintainer notes. `public/README.md` is the user-kit README, and `factory/README.md` is factory's. The build fails when either README leaves out a skill, subagent or workflow its plugin ships.
+The Claude plugin directory and the Cursor Marketplace list the `release` branch, not `main`. That branch holds a generated tree of the plugins named in `LISTED` in `scripts/build_release.py` (`user-kit` and `factory`) and the plugins they depend on (`work-queue`), without the skills' eval fixtures, the mods' tests and maintainer notes. `public/README.md` is the user-kit README; every other plugin ships its own. The build fails when a plugin's README leaves out a skill, subagent or workflow it ships.
 
 To publish what is on `main`:
 
