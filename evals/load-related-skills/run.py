@@ -72,8 +72,8 @@ TARGETS = {
 }
 # Files stored under another name so nothing discovers them in this repo; restored in each workspace.
 FIXTURE_RENAMES = {".agents-test/skills/db-migrate/SKILL.fixture.md": "SKILL.md", "AGENTS.fixture.md": "AGENTS.md"}
-# How Claude Code reports a Bash command that ran and failed; a denial never ran.
-RAN = re.compile(r"^Exit code -?\d+$", re.M)
+# How Claude Code opens the result of a Bash command that ran and failed; a denial never ran.
+RAN = re.compile(r"Exit code -?\d+(\n|$)")
 # The user's global excludes could hide the fixture or a change to the target from git.
 GIT = ["git", "-c", "core.excludesFile=" + os.devnull]
 VERDICT = dict(cases=("R1", "R2", "R3"), skill="agent-instructions", runs=3, retire_at=8, on_at=8,
@@ -233,7 +233,7 @@ def scan(lines, case, ws, r, target_changed, verify):
                     continue
                 what, skill, inp = call
                 if b.get("is_error"):
-                    if what == "bash" and not RAN.search(result_text(b)) and names_target(str(inp.get("command", "")), case, ws):
+                    if what == "bash" and not RAN.match(result_text(b)) and names_target(str(inp.get("command", "")), case, ws):
                         r["outcome"] = "wrote"
                         return
                 elif skill:
