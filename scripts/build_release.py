@@ -26,7 +26,7 @@ PUBLIC = ROOT / "public"
 SOURCES = ("skills", "agents", "rules", "hooks", "workflows", "claude")
 PRIVATE_SKILLS = ("create-factory",)
 MAINTAINER_NOTES = ("hooks/cursor-desktop-check.md",)
-VERSION = re.compile(r"\d+\.\d+\.\d+")
+VERSION = re.compile(r"(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)")
 
 
 def excluded(path: str) -> bool:

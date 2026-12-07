@@ -28,8 +28,9 @@ jobs:
         env:
           VERSION: ${{ inputs.version }}
         run: |
-          if git rev-parse -q --verify "refs/tags/v$VERSION" >/dev/null || git ls-remote --exit-code --tags origin "v$VERSION" >/dev/null; then
-            echo "v$VERSION is already released"; exit 1
+          last=$(git ls-remote --tags --refs origin 'v*' | sed 's#.*refs/tags/v##' | sort -V | tail -n 1)
+          if [ -n "$last" ] && [ "$(printf '%s\n' "$last" "$VERSION" | sort -V | tail -n 1)" != "$VERSION" -o "$last" = "$VERSION" ]; then
+            echo "v$VERSION is not higher than the last release, v$last"; exit 1
           fi
           source=$(git rev-parse --short HEAD)
           git config user.name "github-actions[bot]"
