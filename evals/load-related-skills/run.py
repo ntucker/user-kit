@@ -8,7 +8,7 @@ which skills-best-practices names.
 Retirement rule: when the "off" arm loads agent-instructions before the first write in at
 least 8 of 9 R1-R3 runs on Claude Code's default model, in two batches in a row, the model no
 longer needs the line for that pair; remove the hook, its hooks.json entry, its README lines,
-and this eval, and quote both batches' verdict lines (they name the model and Claude Code
+and this eval (keep rules/load-related-skills.mdc, which Cursor reads without the hook), and quote both batches' verdict lines (they name the model and Claude Code
 version) in that pull request. The rule measures one skill pair; the negatives show what
 else the line changes. The script prints a verdict for one batch, and only when the batch is
 valid: default --runs, no --model or --effort, one model across runs, every R1-R3 off run

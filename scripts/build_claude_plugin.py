@@ -11,7 +11,9 @@ twice and could run the Cursor copy. So `claude/` holds:
   so `model` and `effort` are split and Cursor's `readonly: true` becomes
   `disallowedTools`. An agent on another provider's model (Gemini, GPT) is
   Cursor-only and gets no copy.
-- `skills/`, `workflows/`, and `hooks/`: byte-for-byte mirrors of the shared sources.
+- `skills/`, `workflows/`, `hooks/`, and `rules/`: byte-for-byte mirrors of the shared
+  sources. Claude Code plugins have no rules; `claude/rules/` is there because the
+  session-start hook reads its line from it.
 - `.claude-plugin/plugin.json`: hand-written, with no component lists, since
   the defaults above are exactly the plugin's contents.
 
@@ -47,8 +49,8 @@ SOURCE = ROOT / "agents"
 PLUGIN = ROOT / "claude"
 TARGET = PLUGIN / "agents"
 SKILLS = PLUGIN / "skills"
-MIRRORED = ("skills", "workflows", "hooks")
-GENERATED = (TARGET, SKILLS, PLUGIN / "workflows", PLUGIN / "hooks")
+MIRRORED = ("skills", "workflows", "hooks", "rules")
+GENERATED = (TARGET, *(PLUGIN / name for name in MIRRORED))
 
 MODEL_LINE = re.compile(r"^model:\s*(\S+?)(?:\[effort=([\w-]+)\])?\s*$", re.M)
 READONLY_LINE = re.compile(r"^readonly:\s*true\s*$", re.M)
@@ -148,7 +150,20 @@ def is_executable(path: Path) -> bool:
     return bool(path.stat().st_mode & 0o100)
 
 
+def check_session_line() -> None:
+    """Fail when the session-start hook would print no line: Claude Code drops a failing
+    hook's error silently, and the line now comes from a rule file a sync can rename or empty."""
+    run = subprocess.run([sys.executable, str(ROOT / "hooks/load-related-skills.py")], capture_output=True, text=True)
+    try:
+        line = json.loads(run.stdout)["hookSpecificOutput"]["additionalContext"]
+    except (ValueError, KeyError):
+        line = ""
+    if not line:
+        sys.exit(f"hooks/load-related-skills.py printed no line: {run.stderr.strip() or run.stdout.strip()}")
+
+
 def main() -> int:
+    check_session_line()
     files = expected()
     existing = {path for directory in GENERATED for path in directory.rglob("*") if path.is_file()}
     stale = sorted(
