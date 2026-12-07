@@ -104,12 +104,11 @@ def copy_tree(out: Path, plugins: dict[str, str], folders: list[str]) -> None:
 
 
 def write_manifests(out: Path, plugins: dict[str, str], folders: list[str], version: str) -> dict:
-    """Give every plugin but a mod, which keeps its own version, the release version and user-kit
-    its icon. Returns the Cursor user-kit manifest."""
+    """Give every plugin the release version, so a changed plugin reaches existing installs, and
+    user-kit its icon. Returns the Cursor user-kit manifest."""
     manifests = {
         path: manifest(path, version)
         for folder in folders
-        if not folder.startswith("mods/")
         for kind in (".claude-plugin", ".cursor-plugin")
         if (ROOT / (path := str(Path(folder, kind, "plugin.json")))).exists()
     }
@@ -119,6 +118,8 @@ def write_manifests(out: Path, plugins: dict[str, str], folders: list[str], vers
             target.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(icon, target)
         cursor["logo"] = "assets/logo.png"
+    else:
+        print("warning: no public/icon.png, so the listings get no icon (the Claude directory takes it only at first submission)", file=sys.stderr)
     for path, data in manifests.items():
         write_json(out / path, data)
     return cursor

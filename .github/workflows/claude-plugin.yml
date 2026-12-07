@@ -10,7 +10,13 @@ on:
       - hooks/**
       - rules/**
       - claude/**
+      - factory/**
+      - mods/**
+      - public/**
+      - .claude-plugin/**
+      - .cursor-plugin/**
       - scripts/build_claude_plugin.py
+      - scripts/build_release.py
       - .github/workflows/claude-plugin.yml
   pull_request:
     paths: *paths
@@ -26,6 +32,9 @@ jobs:
       - uses: actions/checkout@v4
       - if: github.event_name == 'pull_request'
         run: python3 scripts/build_claude_plugin.py --check
+      - if: github.event_name == 'pull_request'
+        name: Check that the release tree builds
+        run: python3 scripts/build_release.py --out "$RUNNER_TEMP/release" --version 0.0.0
       - if: github.event_name == 'push'
         run: |
           python3 scripts/build_claude_plugin.py

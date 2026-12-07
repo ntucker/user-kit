@@ -48,4 +48,4 @@ jobs:
           git add -A
           git commit -m "user-kit $VERSION (from main at $source)"
           git tag "v$VERSION"
-          git push origin release "v$VERSION"
+          git push --atomic origin release "v$VERSION"

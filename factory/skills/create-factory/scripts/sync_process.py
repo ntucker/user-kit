@@ -71,6 +71,8 @@ def base_tree(kit: Path, recorded: str, base_commit: str | None) -> str:
             f"Template version {recorded} is not in the history of {KIT}. "
             "Pass --base <the kit commit whose templates this repository last took>, found by the date the record last changed."
         )
+    if not git(kit, "ls-tree", "--name-only", recorded, "--", "PROJECTS.md").strip():
+        sys.exit(f"Template version {recorded} is not a templates folder: pass --base <the kit commit whose templates this repository last took>.")
     return recorded
 
 
