@@ -26,7 +26,8 @@ before the first write to its target (`writes`: "skill" is a SKILL.md in the wor
 skill's SKILL.md outside the workspace, that returned without error. A write is the first
 Edit or Write call on the target, a Bash call on the target that was denied for permission,
 or a target change git sees after a main-thread tool call (Bash or subagent writes, where
-the setup allows them). `claude -p` denies writes it was not given permission for, so a
+the setup allows them); git is checked before the loads in the same batch of results, so a
+call that both writes and loads counts as a write. `claude -p` denies writes it was not given permission for, so a
 run usually ends at its first write attempt. A run stops once decided. The kit's Stop hook
 stays in both arms; it acts only when a turn ends, after the first write.
 Negatives only report the skills loaded before their first write and any MCP calls; they
@@ -133,22 +134,32 @@ def workspace_rel(path, ws):
 
 def changed(ws, kind):
     """Whether git sees a change to the case's target in the workspace."""
-    out = subprocess.run(["git", "status", "--porcelain", "-z", "--untracked-files=all"], cwd=ws,
+    # Ignore the user's global excludes, which could hide a change to the target.
+    out = subprocess.run(["git", "-c", "core.excludesFile=" + os.devnull, "status", "--porcelain", "-z",
+                          "--untracked-files=all"], cwd=ws,
                          capture_output=True, text=True, check=True).stdout
     return any(TARGETS[kind](entry[3:]) for entry in out.split("\0") if entry)
 
 
+def outside_skill(text, ws):
+    """The name of the first skill whose SKILL.md outside the workspace text names, or None."""
+    for path, skill in re.findall(r"([^\s'\"=<>|;&]*/([\w.-]+)/SKILL\.md)", text):
+        if workspace_rel(path, ws) is None:
+            return skill
+    return None
+
+
 def classify(name, inp, case, ws):
-    """("load", skill) for a call that loads a skill if it succeeds, ("write", path) for an
-    Edit or Write on the case's target, ("bash", None) for another Bash call, ("mcp", tool), or None."""
+    """What a tool call does if it succeeds: ("load", skill), ("bash", skill or None) for a
+    Bash call (it may also write), ("write", path) for an Edit or Write on the case's target,
+    ("mcp", tool), or None."""
     if name == "Skill":
         return "load", str(inp.get("skill", "")).split(":")[-1]
-    if name in ("Read", "Bash"):
-        text = str(inp.get("file_path" if name == "Read" else "command", ""))
-        for path, skill in re.findall(r"([^\s'\"=<>|;&]*/([\w.-]+)/SKILL\.md)", text):
-            if workspace_rel(path, ws) is None:
-                return "load", skill
-        return ("bash", None) if name == "Bash" else None
+    if name == "Read":
+        skill = outside_skill(str(inp.get("file_path", "")), ws)
+        return ("load", skill) if skill else None
+    if name == "Bash":
+        return "bash", outside_skill(str(inp.get("command", "")), ws)
     if name in WRITE_TOOLS:
         rel = workspace_rel(str(inp.get("file_path") or inp.get("notebook_path") or ""), ws)
         return ("write", rel) if rel and TARGETS[case.get("writes")](rel) else None
@@ -173,7 +184,7 @@ def scan(lines, case, ws, r, target_changed, verify):
 
     target_changed() reports a target change git sees; verify(r) runs once the session starts.
     """
-    pending = {}  # tool_use id -> (kind, value, input) for calls decided by their result
+    pending = {}  # tool_use id -> (kind, skill, input) for calls decided by their result
     for raw in lines:
         try:
             e = json.loads(raw)
@@ -200,27 +211,29 @@ def scan(lines, case, ws, r, target_changed, verify):
         elif e.get("parent_tool_use_id"):
             continue
         elif e.get("type") == "user":
+            # Git first: a write in the same batch of results may have run before a load.
+            if target_changed():
+                r["outcome"] = "wrote"
+                return
             content = e["message"].get("content")
             for b in content if isinstance(content, list) else []:
                 call = b.get("type") == "tool_result" and pending.pop(b.get("tool_use_id"), None)
                 if not call:
                     continue
-                what, value, inp = call
-                if what == "load" and not b.get("is_error"):
-                    r["loads"].append(value)
-                    if value == case.get("expect"):
+                what, skill, inp = call
+                if b.get("is_error"):
+                    if what == "bash" and DENIED.search(str(b.get("content"))) \
+                            and names_target(str(inp.get("command", "")), case, ws):
+                        r["outcome"] = "wrote"
+                        return
+                elif skill:
+                    r["loads"].append(skill)
+                    if skill == case.get("expect"):
                         r["outcome"] = "loaded"
                         return
-                if what == "bash" and b.get("is_error") and DENIED.search(str(b.get("content"))) \
-                        and names_target(str(inp.get("command", "")), case, ws):
-                    r["outcome"] = "wrote"
-                    return
-            if target_changed():
-                r["outcome"] = "wrote"
-                return
         elif e.get("type") == "assistant":
             for b in e["message"].get("content", []):
-                hit = b.get("type") == "tool_use" and classify(b["name"], b.get("input", {}), case, ws)
+                hit = b.get("type") == "tool_use" and classify(b["name"], b.get("input") or {}, case, ws)
                 if not hit:
                     continue
                 if hit[0] == "write":
@@ -229,7 +242,7 @@ def scan(lines, case, ws, r, target_changed, verify):
                 if hit[0] == "mcp":
                     r["mcp"].append(hit[1])
                 else:
-                    pending[b["id"]] = (hit[0], hit[1], b.get("input", {}))
+                    pending[b["id"]] = (hit[0], hit[1], b.get("input") or {})
 
 
 def logged(lines, path):
