@@ -33,16 +33,16 @@ One file per subject, only what `PROJECTS.md` and the repo don't say:
 - Add a fact to project memory in the turn you learn it. Shared process rules go where
   "Keeping the process current" says; history and "why" stay in memory.
 
-## 4. Check user-kit
+## 4. Check the plugins
 
-Workers rely on user-kit's skills and workflows ("Roles and models") and its `work-queue` mod.
-Confirm they load, for example the `post-push-review` workflow. If they don't, ask the person to add
-these lines to the cloud environment's setup script:
+Workers rely on the factory plugin and the user-kit and work-queue plugins it depends on ("Roles and
+models"). Confirm they load, for example the `factory:post-push-review` workflow. If they don't, ask
+the person to add these lines to the cloud environment's setup script (installing factory installs
+the other two):
 
 ```sh
 claude plugin marketplace add ntucker/user-kit
-claude plugin install user-kit@user-kit --scope user
-claude plugin install work-queue@user-kit --scope user
+claude plugin install factory@user-kit --scope user
 ```
 
 If `PROJECTS.md` gives a PR preview, the environment's network must also reach that site, which the
@@ -75,6 +75,6 @@ These process files came from a template that keeps improving. Create a weekly s
 this prompt:
 
 > Compare `.agents/projects/template-version` on `main` of this project's repository with
-> `gh api repos/ntucker/user-kit/git/trees/main:skills/create-factory/templates --jq .sha`. If they
+> `gh api repos/ntucker/user-kit/git/trees/main:factory/skills/create-factory/templates --jq .sha`. If they
 > are equal, or an open PR or queue item already carries the update, end with no message. Otherwise
 > start a worker to update the process with skill "create-factory".

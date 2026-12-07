@@ -15,11 +15,11 @@ rm -rf "$run" && mkdir -p "$run/bin" "$run/remotes/reactive" "$run/remotes/ntuck
 cp "$here/gh-shim.sh" "$run/bin/gh" && chmod +x "$run/bin/gh"
 git clone --quiet --bare --single-branch "$silk" "$run/remotes/reactive/silk.git"
 git -C "$run/remotes/reactive/silk.git" remote remove origin
-cp -r "$kit/skills/create-factory" "$run/skills/" && rm -rf "$run/skills/create-factory/evals"
+cp -r "$kit/factory/skills/create-factory" "$run/skills/" && rm -rf "$run/skills/create-factory/evals"
 if [ -n "$book" ]; then cp -r "$book" "$run/order-book" && rm -rf "$run/order-book/.git"; fi
 
 # The kit the script clones: the checkout's current skill as one commit.
-mkdir -p "$run/kit/skills" && cp -r "$run/skills/create-factory" "$run/kit/skills/"
+mkdir -p "$run/kit/factory/skills" && cp -r "$run/skills/create-factory" "$run/kit/factory/skills/"
 as -C "$run/kit" init --quiet -b main && as -C "$run/kit" add -A && as -C "$run/kit" commit --quiet -m templates
 
 service() { # <dir> <name>
@@ -42,7 +42,7 @@ printf '\n## Contributing with Claude\n\nSend this in the project chat: Set up t
 as -C "$run/ledger-api" add -A && as -C "$run/ledger-api" commit --quiet -m "add the project process"
 
 # One template commit ledger-api lacks: a rule it changed (a conflict) and a new sentence elsewhere (a clean merge).
-t="$run/kit/skills/create-factory/templates/PROJECTS.md"
+t="$run/kit/factory/skills/create-factory/templates/PROJECTS.md"
 sed -i 's#Repeat both after every later push\.#Repeat both after every later push, before asking for review.#; s#^- Status: check live PR state; list only open PRs\.#- Status: check live PR state; list only open PRs, oldest first.#' "$t"
 as -C "$run/kit" commit --quiet -am "templates: review order, status order"
 for r in parcel-api ledger-api; do  # both exist on the stand-in GitHub, so a pull request can be opened

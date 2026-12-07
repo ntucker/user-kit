@@ -3,9 +3,10 @@
 
 The marketplaces read the `release` branch, not `main`, so that a listing moves only
 when a release is cut, and so that `main` keeps the shape GOALS.md requires. The tree
-holds the Cursor plugin at its root and the Claude Code plugin in `claude/`, like `main`,
-minus what users do not need: the skills' eval fixtures, the mods, and maintainer
-notes. `public/` supplies the README, the public manifest fields, and the icon
+holds the user-kit plugin (for Cursor at its root, for Claude Code in `claude/`), the factory
+plugin in `factory/` and the work-queue mod it depends on, like `main`, minus what users do
+not need: the skills' eval fixtures, the mods' tests, the other mods, and maintainer notes.
+Only user-kit is listed for Cursor until the Cursor version of factory exists. `public/` supplies the README, the public manifest fields, and the icon
 (`public/icon.png`, a square PNG of 512 to 2048 px, when there is one).
 
     python3 scripts/build_release.py --out DIR --version 1.2.0
@@ -23,18 +24,25 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 PUBLIC = ROOT / "public"
-SOURCES = ("skills", "agents", "rules", "hooks", "workflows", "claude")
+SOURCES = ("skills", "agents", "rules", "hooks", "workflows", "claude", "factory", "mods/work-queue")
 MAINTAINER_NOTES = ("hooks/cursor-desktop-check.md",)
 VERSION = re.compile(r"(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)")
 
 
+# Plugins the Claude marketplace lists: name -> folder. Their manifests get the release
+# version, except a mod's, which keeps its own.
+CLAUDE_PLUGINS = {"user-kit": "claude", "factory": "factory", "work-queue": "mods/work-queue"}
+REWRITTEN = ("claude/.claude-plugin/plugin.json", "factory/.claude-plugin/plugin.json", "factory/.cursor-plugin/plugin.json")
+
+
 def excluded(path: str) -> bool:
-    rel = path.removeprefix("claude/")
-    parts = rel.split("/")
+    parts = path.split("/")
+    in_skill = "skills" in parts and "evals" in parts[parts.index("skills") + 2 : -1]
     return (
-        (parts[0] == "skills" and len(parts) > 2 and "evals" in parts[2:-1])
-        or rel in MAINTAINER_NOTES
-        or path == "claude/.claude-plugin/plugin.json"
+        in_skill
+        or (parts[0] == "mods" and "tests" in parts[2:-1])
+        or path.removeprefix("claude/") in MAINTAINER_NOTES
+        or path in REWRITTEN
     )
 
 
@@ -45,11 +53,18 @@ def tracked() -> list[str]:
     return sorted(name for name in listing.split("\0") if name and (ROOT / name).is_file())
 
 
-def manifest(path: str, version: str) -> dict:
+def manifest(path: str, version: str, public: bool = True) -> dict:
     data = json.loads((ROOT / path).read_text())
-    data.update(json.loads((PUBLIC / "plugin.json").read_text()))
+    if public:
+        data.update(json.loads((PUBLIC / "plugin.json").read_text()))
     data["version"] = version
     return data
+
+
+def check_readme(readme: Path, names: set[str]) -> None:
+    text = readme.read_text()
+    if missing := sorted(name for name in names if f"`{name}`" not in text):
+        sys.exit(f"{readme.relative_to(ROOT)} does not list these shipped parts: {missing}")
 
 
 def write_json(path: Path, data: dict) -> None:
@@ -78,6 +93,7 @@ def main() -> int:
 
     for plugin in (out, out / "claude"):
         shutil.copy2(PUBLIC / "README.md", plugin / "README.md")
+    for plugin in (out, *(out / folder for folder in CLAUDE_PLUGINS.values())):
         shutil.copy2(ROOT / "LICENSE", plugin / "LICENSE")
 
     cursor = manifest(".cursor-plugin/plugin.json", args.version)
@@ -89,18 +105,24 @@ def main() -> int:
         cursor["logo"] = "assets/logo.png"
     write_json(out / ".cursor-plugin/plugin.json", cursor)
     write_json(out / "claude/.claude-plugin/plugin.json", claude)
+    for path in ("factory/.claude-plugin/plugin.json", "factory/.cursor-plugin/plugin.json"):
+        write_json(out / path, manifest(path, args.version, public=False))
 
-    for path in (".cursor-plugin/marketplace.json", ".claude-plugin/marketplace.json"):
-        market = json.loads((ROOT / path).read_text())
-        market["plugins"] = [p for p in market["plugins"] if p["name"] == "user-kit"]
-        market["plugins"][0]["description"] = cursor["description"]
-        market["metadata"] = {"description": cursor["description"]}
-        write_json(out / path, market)
+    def entry(name: str, folder: str) -> dict:
+        data = json.loads((out / folder / ".claude-plugin/plugin.json").read_text())
+        return {"name": name, "source": f"./{folder}", "description": data["description"]}
 
-    readme = (PUBLIC / "README.md").read_text()
-    shipped = {d.name for d in (out / "claude/skills").iterdir()} | {f.stem for f in (out / "agents").glob("*.md")}
-    if missing := sorted(name for name in shipped if f"`{name}`" not in readme):
-        sys.exit(f"public/README.md does not list these shipped skills or subagents: {missing}")
+    market = json.loads((ROOT / ".claude-plugin/marketplace.json").read_text())
+    market["plugins"] = [entry(name, folder) for name, folder in CLAUDE_PLUGINS.items()]
+    market["metadata"] = {"description": "Skills and subagents for coding agents (user-kit), and the factory process plugin."}
+    write_json(out / ".claude-plugin/marketplace.json", market)
+    market = json.loads((ROOT / ".cursor-plugin/marketplace.json").read_text())
+    market["plugins"] = [{**market["plugins"][0], "description": cursor["description"]}]
+    market["metadata"] = {"description": cursor["description"]}
+    write_json(out / ".cursor-plugin/marketplace.json", market)
+
+    check_readme(PUBLIC / "README.md", {d.name for d in (out / "claude/skills").iterdir()} | {f.stem for f in (out / "agents").glob("*.md")})
+    check_readme(ROOT / "factory/README.md", {d.name for d in (out / "factory/skills").iterdir()} | {f.stem for f in (out / "factory/workflows").glob("*.js")})
     return 0
 
 

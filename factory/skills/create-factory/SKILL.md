@@ -51,7 +51,7 @@ The README says how to build and run the project locally as CI does, and:
 To work on this repo through a Claude project on claude.ai:
 
 1. Create a project and attach `<owner>/<repo>` (or your fork) and <its upstream repositories>.
-2. Install [user-kit](https://github.com/ntucker/user-kit#install-in-claude-code).
+2. Install the [factory plugin](https://github.com/ntucker/user-kit#factory).
 3. Send this in the project chat, then paste the text the coordinator replies with into the project's instructions:
 
    ```text

@@ -29,7 +29,8 @@ from collections.abc import Iterable
 from pathlib import Path
 
 KIT = os.environ.get("USER_KIT_URL", "https://github.com/ntucker/user-kit")
-TEMPLATES = "skills/create-factory/templates"
+TEMPLATES = "factory/skills/create-factory/templates"
+FORMER = ("skills/create-factory/templates",)  # where older kit commits keep them
 RECORD = ".agents/projects/template-version"
 AFTER_UPDATE = """
 Read the whole diff before committing. Text that merged cleanly can still be wrong here: a new
@@ -44,19 +45,28 @@ def git(cwd: Path, *args: str) -> str:
     return subprocess.run(["git", *args], cwd=cwd, check=True, capture_output=True, text=True).stdout
 
 
-def tree_id(kit: Path, commit: str) -> str:
-    return git(kit, "rev-parse", f"{commit}:{TEMPLATES}").strip()
+def templates_tree(kit: Path, commit: str) -> tuple[str, str] | None:
+    """The templates folder at `commit` and its tree id, under its current or a former path."""
+    for folder in (TEMPLATES, *FORMER):
+        found = subprocess.run(["git", "rev-parse", "--verify", "--quiet", f"{commit}:{folder}"], cwd=kit, capture_output=True, text=True)
+        if found.stdout.strip():
+            return folder, found.stdout.strip()
+    return None
 
 
 def files_at(kit: Path, commit: str) -> dict[str, str]:
-    names = git(kit, "ls-tree", "-r", "--name-only", commit, "--", TEMPLATES).splitlines()
-    return {n[len(TEMPLATES) + 1 :]: git(kit, "show", f"{commit}:{n}") for n in names}
+    found = templates_tree(kit, commit)
+    if found is None:
+        return {}
+    folder = found[0]
+    names = git(kit, "ls-tree", "-r", "--name-only", commit, "--", folder).splitlines()
+    return {n[len(folder) + 1 :]: git(kit, "show", f"{commit}:{n}") for n in names}
 
 
 def commit_with_tree(kit: Path, wanted: str) -> str | None:
-    for commit in git(kit, "log", "--format=%H", "--", TEMPLATES).splitlines():
-        found = subprocess.run(["git", "rev-parse", "--verify", "--quiet", f"{commit}:{TEMPLATES}"], cwd=kit, capture_output=True, text=True)
-        if found.stdout.strip() == wanted:  # empty for a commit that removed the folder
+    for commit in git(kit, "log", "--format=%H", "--", TEMPLATES, *FORMER).splitlines():
+        found = templates_tree(kit, commit)  # None for a commit that removed the folder
+        if found and found[1] == wanted:
             return commit
     return None
 
@@ -112,7 +122,7 @@ def main() -> None:
         new = files_at(kit, "HEAD")
         if not new:
             sys.exit(f"{KIT} has no {TEMPLATES} on its default branch.")
-        new_id = tree_id(kit, "HEAD")
+        new_id = templates_tree(kit, "HEAD")[1]
         left = unresolved(repo, new)
         if left:
             sys.exit("Resolve the conflict markers first: " + ", ".join(left))

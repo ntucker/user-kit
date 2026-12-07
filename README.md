@@ -64,6 +64,14 @@ claude plugin update user-kit@user-kit
 
 or turn on **Enable auto-update** for `user-kit` in `/plugin` → **Marketplaces**.
 
+### Factory
+
+The `factory` plugin holds the [factory](#set-up-a-factory) process: skill `create-factory` and the `post-push-review` workflow. It depends on `user-kit` and the `work-queue` mod, so installing it installs both:
+
+```sh
+claude plugin install factory@user-kit --scope user
+```
+
 ### Mods
 
 The marketplace also lists the mods in `mods/` (`pr-steward` and `work-queue`). Install one by name, for example:
@@ -80,6 +88,8 @@ A cloud session starts from a fresh container and cannot see your local checkout
 claude plugin marketplace add ntucker/user-kit
 claude plugin install user-kit@user-kit --scope user
 ```
+
+For a factory project, install `factory@user-kit` instead, which brings `user-kit` with it.
 
 ### Suggest it to everyone working in a repo
 
@@ -113,15 +123,15 @@ Use this instead of the GitHub marketplace on the authoring machine, not alongsi
 
 A factory is a repository where agents in a Claude project take work from idea to merged pull request. The `create-factory` skill sets one up: the project process (`PROJECTS.md`, autoland, review passes) and, for an app, the app scaffold.
 
-With [user-kit installed](#install-in-claude-code), for each new project you:
+With the [factory plugin installed](#factory), for each new project you:
 
 1. Create a project on claude.ai. Attach the repository if it exists, and the upstream repositories it builds on that you own, such as `reactive/silk` for an app.
-2. Send what to build in the project chat, such as `/user-kit:create-factory a new app for tracking stock trades`, and answer its questions (name, purpose, repository, visibility).
+2. Send what to build in the project chat, such as `/factory:create-factory a new app for tracking stock trades`, and answer its questions (name, purpose, repository, visibility).
 3. Add a Staff reviewer for the repository from [the bot template](https://x.ai/bot/qxiHkZRVsbD_Xo7-Faxxi), merge the setup pull request, and follow the last steps Claude gives you.
 
 Claude does the rest: the repository, its goals, scaffold and process files, the setup pull request, project memory and the weekly process update.
 
-To bring a factory up to the latest process later, send `/user-kit:create-factory update this repo's process to the latest` in its project chat.
+To bring a factory up to the latest process later, send `/factory:create-factory update this repo's process to the latest` in its project chat.
 
 ## Layout
 
@@ -138,7 +148,8 @@ To bring a factory up to the latest process later, send `/user-kit:create-factor
   - when an agent that changed a skill tries to finish without having loaded skill "agent-instructions", have it load that skill and audit the change
 - `evals/load-related-skills/` — measures whether Claude still needs the session-start line, and says when to remove it (`python3 evals/load-related-skills/run.py`)
 - `rules/` — always-applied Cursor rules
-- `workflows/<name>.js` — Claude Code Workflow scripts, run as `user-kit:<name>` (Cursor ignores them)
+- `workflows/<name>.js` — Claude Code Workflow scripts, run as `user-kit:<name>` (Cursor ignores them; none at the moment)
+- `factory/` — the `factory` plugin: `skills/create-factory/` and `workflows/post-push-review.js`, loaded in place by Claude Code (`factory:<name>`). It has a Cursor manifest too, but the Cursor version of the process is a follow-up (see `GOALS.md` rule 12), so neither Cursor marketplace lists it yet.
 - `mods/<name>/` — Claude Code mods, each its own plugin in the Claude marketplace (install `<name>@user-kit`; Cursor ignores them)
   - Mods run only in Claude Code sessions: the terminal, the desktop app's Code tab, IDE extensions and Cowork. In a claude.ai project, threads load them once the plugin is enabled on the account, but the project chat (the coordinator) is not a Claude Code session and never loads them.
   - A cloud session reads mod options from `~/.claude/settings.json` (`pluginConfigs`), so set them in the environment's setup script.
@@ -154,11 +165,11 @@ Edit `skills/`, `agents/`, `workflows/`, `hooks/`, or `rules/`, then run:
 python3 scripts/build_claude_plugin.py
 ```
 
-It rebuilds the Claude Code plugin in `claude/`. The script's docstring explains why the plugin lives there. On pull requests CI fails when they are stale. On `main`, where `cursor-skills-sync` pushes without running the script, CI regenerates and commits them.
+It rebuilds the Claude Code plugin in `claude/`. Edits in `factory/` need no build step, since Claude Code loads that plugin in place. The script's docstring explains why the plugin lives there. On pull requests CI fails when they are stale. On `main`, where `cursor-skills-sync` pushes without running the script, CI regenerates and commits them.
 
 ## Release to the marketplaces
 
-The Claude plugin directory and the Cursor Marketplace list the `release` branch, not `main`. That branch holds a generated tree: the same plugins without the skills' eval fixtures, the mods, and maintainer notes, with `public/README.md` as its README.
+The Claude plugin directory and the Cursor Marketplace list the `release` branch, not `main`. That branch holds a generated tree of three plugins, `user-kit`, `factory` and `work-queue`, without the skills' eval fixtures, the mods' tests, `pr-steward` and maintainer notes. `public/README.md` is the user-kit README, and `factory/README.md` is factory's. The build fails when either README leaves out a skill, subagent or workflow its plugin ships.
 
 To publish what is on `main`:
 
