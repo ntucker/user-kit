@@ -150,16 +150,25 @@ def is_executable(path: Path) -> bool:
     return bool(path.stat().st_mode & 0o100)
 
 
+RULE_HEAD = re.compile(r"---\n(?:(?!---\n).*\n)*?alwaysApply: true[ \t]*\n(?:(?!---\n).*\n)*?---\n")
+
+
 def check_session_line() -> None:
-    """Fail when the session-start hook would print no line: Claude Code drops a failing
-    hook's error silently, and the line now comes from a rule file a sync can rename or empty."""
+    """Fail unless Cursor applies the rule to every session and the session-start hook prints
+    exactly its sentence: Claude Code drops a failing hook's error silently, and a sync can
+    rewrite the rule."""
+    rule = (ROOT / "rules/load-related-skills.mdc").read_text(encoding="utf-8")
+    head = RULE_HEAD.match(rule)
     run = subprocess.run([sys.executable, str(ROOT / "hooks/load-related-skills.py")], capture_output=True, text=True)
     try:
         line = json.loads(run.stdout)["hookSpecificOutput"]["additionalContext"]
     except (ValueError, KeyError):
         line = ""
-    if not line:
-        sys.exit(f"hooks/load-related-skills.py printed no line: {run.stderr.strip() or run.stdout.strip()}")
+    if not head or not line or line != rule[head.end():].strip():
+        sys.exit(
+            "rules/load-related-skills.mdc must open with frontmatter holding `alwaysApply: true`, and "
+            f"hooks/load-related-skills.py must print its sentence; it printed: {run.stdout.strip() or run.stderr.strip()}"
+        )
 
 
 def main() -> int:
