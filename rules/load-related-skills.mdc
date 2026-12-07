@@ -1,0 +1,4 @@
+---
+alwaysApply: true
+---
+A task can need more than one skill: when a step needs a skill you have not loaded, including one a loaded skill names, load it before that step.

@@ -8,6 +8,7 @@ on:
       - skills/**
       - workflows/**
       - hooks/**
+      - rules/**
       - claude/**
       - scripts/build_claude_plugin.py
       - .github/workflows/claude-plugin.yml

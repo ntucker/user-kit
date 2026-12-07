@@ -32,7 +32,7 @@ To start a new project with it, see [Set up a factory](#set-up-a-factory).
 
 2. Restart Cursor, or run **Developer: Reload Window**.
 
-Cursor reads the plugin from `.cursor-plugin/plugin.json` and loads skills from `skills/` and subagents from `agents/`. It loads them in place, so `git pull` in that folder is the update step.
+Cursor reads the plugin from `.cursor-plugin/plugin.json` and loads skills from `skills/`, subagents from `agents/`, and always-applied rules from `rules/` (per Cursor's docs; see [`hooks/cursor-desktop-check.md`](hooks/cursor-desktop-check.md)). It loads them in place, so `git pull` in that folder is the update step.
 
 ### Cursor cloud
 
@@ -132,10 +132,12 @@ To bring a factory up to the latest process later, send `/user-kit:create-factor
   - `claude/skills/` — a mirror of `skills/`, plus skills generated from agents that opt in, for instructions Claude should follow in its own context (Cursor ignores them)
   - `claude/workflows/` — a mirror of `workflows/`
   - `claude/hooks/` — a mirror of `hooks/`
+  - `claude/rules/` — a mirror of `rules/`
 - `hooks/` — plugin hooks in Claude Code's format, which Cursor's `agent` CLI also runs:
-  - at session start, tell the model to load every skill a task needs, not only the first (Claude Code only: Cursor's `agent` drops the output)
+  - at session start, tell the model to load every skill a task needs, not only the first (Cursor's `agent` CLI drops the output; Cursor desktop should get the line from `rules/`, untested)
   - when an agent that changed a skill tries to finish without having loaded skill "agent-instructions", have it load that skill and audit the change
 - `evals/load-related-skills/` — measures whether Claude still needs the session-start line, and says when to remove it (`python3 evals/load-related-skills/run.py`)
+- `rules/` — always-applied Cursor rules
 - `workflows/<name>.js` — Claude Code Workflow scripts, run as `user-kit:<name>` (Cursor ignores them)
 - `mods/<name>/` — Claude Code mods, each its own plugin in the Claude marketplace (install `<name>@user-kit`; Cursor ignores them)
   - Mods run only in Claude Code sessions: the terminal, the desktop app's Code tab, IDE extensions and Cowork. In a claude.ai project, threads load them once the plugin is enabled on the account, but the project chat (the coordinator) is not a Claude Code session and never loads them.
@@ -145,7 +147,7 @@ To bring a factory up to the latest process later, send `/user-kit:create-factor
 
 ### Editing skills, subagents, and workflows
 
-Edit `skills/`, `agents/`, `workflows/`, or `hooks/`, then run:
+Edit `skills/`, `agents/`, `workflows/`, `hooks/`, or `rules/`, then run:
 
 ```sh
 python3 scripts/build_claude_plugin.py

@@ -11,7 +11,9 @@ twice and could run the Cursor copy. So `claude/` holds:
   so `model` and `effort` are split and Cursor's `readonly: true` becomes
   `disallowedTools`. An agent on another provider's model (Gemini, GPT) is
   Cursor-only and gets no copy.
-- `skills/`, `workflows/`, and `hooks/`: byte-for-byte mirrors of the shared sources.
+- `skills/`, `workflows/`, `hooks/`, and `rules/`: byte-for-byte mirrors of the shared
+  sources. Claude Code plugins have no rules; `claude/rules/` is there because the
+  session-start hook reads its line from it.
 - `.claude-plugin/plugin.json`: hand-written, with no component lists, since
   the defaults above are exactly the plugin's contents.
 
@@ -47,8 +49,8 @@ SOURCE = ROOT / "agents"
 PLUGIN = ROOT / "claude"
 TARGET = PLUGIN / "agents"
 SKILLS = PLUGIN / "skills"
-MIRRORED = ("skills", "workflows", "hooks")
-GENERATED = (TARGET, SKILLS, PLUGIN / "workflows", PLUGIN / "hooks")
+MIRRORED = ("skills", "workflows", "hooks", "rules")
+GENERATED = (TARGET, *(PLUGIN / name for name in MIRRORED))
 
 MODEL_LINE = re.compile(r"^model:\s*(\S+?)(?:\[effort=([\w-]+)\])?\s*$", re.M)
 READONLY_LINE = re.compile(r"^readonly:\s*true\s*$", re.M)
@@ -148,7 +150,30 @@ def is_executable(path: Path) -> bool:
     return bool(path.stat().st_mode & 0o100)
 
 
+RULE_HEAD = "---\nalwaysApply: true\n---\n"
+
+
+def check_session_line() -> None:
+    """Fail unless Cursor applies the rule to every session and the session-start hook prints
+    exactly its sentence: Claude Code drops a failing hook's error silently, and a sync can
+    rewrite the rule. The frontmatter must be exactly RULE_HEAD, because the rule needs no
+    other key and a looser match passes files Cursor's parsers do not apply globally."""
+    # Not read_text(): it turns a bare CR into a line break, and Cursor's plugin loader does not.
+    rule = (ROOT / "rules/load-related-skills.mdc").read_bytes().decode("utf-8").replace("\r\n", "\n")
+    run = subprocess.run([sys.executable, str(ROOT / "hooks/load-related-skills.py")], capture_output=True, text=True)
+    try:
+        line = json.loads(run.stdout)["hookSpecificOutput"]["additionalContext"]
+    except (ValueError, KeyError):
+        line = ""
+    if not rule.startswith(RULE_HEAD) or not line or line != rule[len(RULE_HEAD):].strip():
+        sys.exit(
+            f"rules/load-related-skills.mdc must open with exactly {RULE_HEAD!r} followed by its sentence, and "
+            f"hooks/load-related-skills.py must print that sentence; it printed: {run.stdout.strip() or run.stderr.strip()}"
+        )
+
+
 def main() -> int:
+    check_session_line()
     files = expected()
     existing = {path for directory in GENERATED for path in directory.rglob("*") if path.is_file()}
     stale = sorted(
