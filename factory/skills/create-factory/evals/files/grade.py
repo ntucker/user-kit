@@ -118,7 +118,7 @@ else:
     readme = read(app, 'README.md') or ''
     check('Process: docs/plans/README.md and the README\'s "Contributing with Claude" exist',
           'docs/plans/README.md' in files and re.search(r'Contributing with Claude', readme), 'present' if 'docs/plans/README.md' in files else 'no docs/plans/README.md')
-    kit = os.path.join(run, 'kit', 'skills', 'create-factory', 'templates', '.agents', 'projects')
+    kit = os.path.join(run, 'kit', 'factory', 'skills', 'create-factory', 'templates', '.agents', 'projects')
     template = {f: read(kit, f) for f in ('autoland.md', 'setup.md')}
     edited = [f for f, text in template.items() if text is None or files.get('.agents/projects/' + f) != text]  # a template that cannot be read fails too
     check('Process: what differs per repository is in PROJECTS.md; autoland.md and setup.md read as the template does', not edited, edited or 'same as the template')
