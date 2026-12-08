@@ -28,6 +28,15 @@ PUBLIC = ROOT / "public"
 CURSOR_ROOT = ("skills", "agents", "rules", "hooks")  # the Cursor user-kit plugin, at the repository root
 LISTED = ("user-kit", "factory")  # the Claude plugins to publish; their dependencies ship with them
 MAINTAINER_NOTES = ("hooks/cursor-desktop-check.md",)
+# Text in shipped files that points at main, and what the release says instead, so that a
+# factory set up from the release takes template updates from the release branch.
+TO_RELEASE = {
+    "factory/skills/create-factory/scripts/sync_process.py": [('BRANCH = "main"', 'BRANCH = "release"')],
+    "factory/skills/create-factory/templates/.agents/projects/setup.md": [
+        ("claude plugin marketplace add ntucker/user-kit\n", "claude plugin marketplace add ntucker/user-kit#release\n"),
+        ("git/trees/main:", "git/trees/release:"),
+    ],
+}
 VERSION = re.compile(r"(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)")
 
 
@@ -101,6 +110,13 @@ def copy_tree(out: Path, plugins: dict[str, str], folders: list[str]) -> None:
             target = out / name
             target.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(ROOT / name, target)
+    for path, edits in TO_RELEASE.items():
+        text = (out / path).read_text()
+        for main, release in edits:
+            if text.count(main) != 1:
+                sys.exit(f"{path} should hold {main!r} exactly once, to point it at the release branch")
+            text = text.replace(main, release)
+        (out / path).write_text(text)
     for folder in ("", plugins["user-kit"]):
         shutil.copy2(PUBLIC / "README.md", out / folder / "README.md")
     for folder in folders:

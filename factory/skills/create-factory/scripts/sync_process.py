@@ -29,6 +29,7 @@ from collections.abc import Iterable
 from pathlib import Path
 
 KIT = os.environ.get("USER_KIT_URL", "https://github.com/ntucker/user-kit")
+BRANCH = "main"  # the public release build points this at its own branch
 TEMPLATES = "factory/skills/create-factory/templates"
 FORMER = ("skills/create-factory/templates",)  # where older kit commits keep them
 RECORD = ".agents/projects/template-version"
@@ -122,11 +123,11 @@ def main() -> None:
     with tempfile.TemporaryDirectory() as tmp_name:
         tmp = Path(tmp_name)
         kit = tmp / "kit"
-        if subprocess.run(["git", "clone", "--quiet", "--bare", KIT, str(kit)]).returncode != 0:
+        if subprocess.run(["git", "clone", "--quiet", "--bare", "--branch", BRANCH, KIT, str(kit)]).returncode != 0:
             sys.exit(f"Could not clone {KIT}: this needs git and network access to it.")
         new_id = templates_tree(kit, "HEAD")
         if new_id is None:
-            sys.exit(f"{KIT} has no {TEMPLATES} on its default branch.")
+            sys.exit(f"{KIT} has no {TEMPLATES} on its {BRANCH} branch.")
         new = files_of(kit, new_id)
         left = unresolved(repo, new)
         if left:
