@@ -1,0 +1,4 @@
+{
+  "description": "Skills and subagents for coding agents: advisor subagents for design and review, clean code, writing for people and for agents, skill authoring, prose compression, human-first planning, agent-friendly design systems, React 19.2 and 19.3, and REST API design for Reactive Data Client.",
+  "keywords": ["skills", "subagents", "code-review", "clean-code", "writing", "agent-instructions", "skill-authoring", "react", "api-design"]
+}

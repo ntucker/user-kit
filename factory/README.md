@@ -1,0 +1,37 @@
+# factory
+
+Turn a GitHub repository into a factory: a repository where agents in a claude.ai project take each task from idea to merged pull request. For example, you ask the project for a feature. A worker thread opens a pull request, runs review passes after every push, answers the reviewers, and merges the pull request once every required check and the sign-off review pass.
+
+Installing factory also installs the [user-kit](https://github.com/ntucker/user-kit) skills and subagents, which the process uses, and the `work-queue` plugin, which holds the work agents hand on.
+
+## What's included
+
+| Part | What it does |
+| --- | --- |
+| `create-factory` skill | Sets a repository up as a factory in one pull request: `PROJECTS.md`, the autoland rules, the project setup steps, and for a new app an Expo, Reactive Data Client, and Silk UI scaffold. Later, it brings the repository's process up to the newest template. |
+| `post-push-review` workflow | After each push, reviews the pushed diff with parallel Haiku subagents for goals, repository rules, engineering, adversarial cases, reuse, and React data flow. It reports problems, not fixes. |
+
+## Requirements
+
+- A Claude project on claude.ai. The process uses the project's coordinator, threads, shared files, and scheduled tasks, so it does not run in a plain Claude Code session or in Cursor yet.
+- On the repository: Claude's GitHub App, squash merging, Cursor Bugbot, and a sign-off reviewer. The setup pull request names each step.
+
+## Install
+
+```sh
+/plugin install factory@claude-community
+```
+
+## Examples
+
+- "/factory:create-factory a new app for tracking stock trades"
+- "Add the project process to this repository so a Claude project can run it."
+- "Bring this repository's process up to the latest template."
+
+## Support
+
+Report problems and ask questions in [GitHub issues](https://github.com/ntucker/user-kit/issues).
+
+## License
+
+MIT

@@ -5,12 +5,16 @@
     "email": "me@ntucker.me"
   },
   "metadata": {
-    "description": "Personal Claude Code skills and subagents (user-kit), plus Claude Code mods."
+    "description": "Claude Code skills and subagents (user-kit), the factory process plugin, and Claude Code mods."
   },
   "plugins": [
     {
       "name": "user-kit",
       "source": "./claude"
+    },
+    {
+      "name": "factory",
+      "source": "./factory"
     },
     {
       "name": "pr-steward",

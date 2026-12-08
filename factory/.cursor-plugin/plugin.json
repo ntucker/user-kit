@@ -1,0 +1,12 @@
+{
+  "name": "factory",
+  "description": "Run a repository as a factory: agents take each task from idea to merged pull request, with review passes after every push and autoland.",
+  "author": {
+    "name": "Nathaniel Tucker",
+    "email": "me@ntucker.me"
+  },
+  "repository": "https://github.com/ntucker/user-kit",
+  "homepage": "https://github.com/ntucker/user-kit",
+  "license": "MIT",
+  "keywords": ["projects", "multi-agent", "autoland", "code-review"]
+}

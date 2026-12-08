@@ -1,0 +1,51 @@
+name: Release to marketplaces
+
+# Cuts the public tree that the Claude plugin directory and the Cursor Marketplace list.
+# Run it by hand from the Actions tab: the listings then move only when you release.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version to publish (MAJOR.MINOR.PATCH), higher than the last release
+        required: true
+
+concurrency: release
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      VERSION: ${{ inputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Check the version is higher than the last release
+        run: |
+          last=$(git ls-remote --tags --refs origin 'v*' | sed 's#.*refs/tags/v##' | { grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' || true; } | sort -V | tail -n 1)
+          if [ -n "$last" ] && [ "$(printf '%s\n' "$last" "$VERSION" | sort -V | tail -n 1)" = "$last" ]; then
+            echo "v$VERSION is not higher than the last release, v$last"; exit 1
+          fi
+      - name: Build the release tree
+        run: python3 scripts/build_release.py --out "$RUNNER_TEMP/release" --version "$VERSION"
+      - name: Commit it to the release branch and tag it
+        run: |
+          source=$(git rev-parse --short HEAD)
+          git config user.name "github-actions[bot]"
+          git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
+          if git ls-remote --exit-code --heads origin release >/dev/null; then
+            git fetch --depth=1 origin release
+            git worktree add "$RUNNER_TEMP/branch" FETCH_HEAD
+            git -C "$RUNNER_TEMP/branch" checkout -B release
+          else
+            git worktree add --orphan -b release "$RUNNER_TEMP/branch"
+          fi
+          cd "$RUNNER_TEMP/branch"
+          git rm -rq --ignore-unmatch .
+          cp -a "$RUNNER_TEMP/release/." .
+          git add -A
+          git commit -m "user-kit $VERSION (from main at $source)"
+          git tag "v$VERSION"
+          git push --atomic origin release "v$VERSION"
