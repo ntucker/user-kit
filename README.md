@@ -66,7 +66,7 @@ or turn on **Enable auto-update** for `user-kit` in `/plugin` → **Marketplaces
 
 ### Factory
 
-The `factory` plugin holds the [factory](#set-up-a-factory) process: skill `create-factory` and the `post-push-review` workflow. It depends on `user-kit` and the `work-queue` mod, so installing it installs both:
+The `factory` plugin holds the [factory](#set-up-a-factory) process: skill `create-factory`, the `post-push-review` workflow and the [work queue](factory/work-queue.md). It depends on `user-kit`, so installing it installs that too:
 
 ```sh
 claude plugin install factory@user-kit --scope user
@@ -74,20 +74,21 @@ claude plugin install factory@user-kit --scope user
 
 ### Moving to the factory plugin
 
-`create-factory` and the `post-push-review` workflow used to ship in `user-kit` and now live in `factory`. On each computer that had user-kit before the split:
+`create-factory` and the `post-push-review` workflow used to ship in `user-kit`, and the work queue in its own `work-queue` plugin. All three now live in `factory`. On each computer that had them before:
 
-1. Pull the new marketplace and install factory. It installs `work-queue` too, if it isn't installed already:
+1. Pull the new marketplace, install factory, and remove the old `work-queue` plugin, whose queue would otherwise load twice:
 
    ```sh
    git -C ~/.cursor/plugins/local/user-kit pull   # only on a computer that uses the local checkout
    claude plugin marketplace update user-kit
    claude plugin update user-kit@user-kit
    claude plugin install factory@user-kit --scope user
+   claude plugin uninstall work-queue@user-kit   # if it is installed
    ```
 
-2. Check that `claude plugin list` shows `factory@user-kit`, `user-kit@user-kit` and `work-queue@user-kit`, then start a new session or run `/reload-plugins`.
+2. Check that `claude plugin list` shows `factory@user-kit` and `user-kit@user-kit`, then start a new session or run `/reload-plugins`.
 
-In each cloud environment that runs a factory, change the setup script's install line to `claude plugin install factory@user-kit --scope user`.
+In each cloud environment that runs a factory, change the setup script's install line to `claude plugin install factory@user-kit --scope user`, remove any `work-queue@user-kit` install line, and rename the queue settings' key from `work-queue@user-kit` to `factory@user-kit` (and `work-queue@synced` to `factory@synced`). The queue file itself stays where it is.
 
 Then, in each factory's project chat, send `/factory:create-factory update this repo's process to the latest`. The update points `PROJECTS.md` at `factory:post-push-review` and the weekly check at the new templates path. Ask the coordinator to recreate the weekly scheduled task from step 6 of `.agents/projects/setup.md`, since the old task still names the old path.
 
@@ -95,10 +96,10 @@ In Cursor, `create-factory` is no longer in user-kit after the pull. A Cursor ve
 
 ### Mods
 
-The marketplace also lists the mods in `mods/` (`pr-steward` and `work-queue`). Install one by name, for example:
+The marketplace also lists the mods in `mods/`, today `pr-steward`. Install one by name:
 
 ```sh
-claude plugin install work-queue@user-kit --scope user
+claude plugin install pr-steward@user-kit --scope user
 ```
 
 ### Claude Code cloud sessions
@@ -170,7 +171,7 @@ To bring a factory up to the latest process later, send `/factory:create-factory
 - `evals/load-related-skills/` — measures whether Claude still needs the session-start line, and says when to remove it (`python3 evals/load-related-skills/run.py`)
 - `rules/` — always-applied Cursor rules
 - `workflows/<name>.js` — Claude Code Workflow scripts, run as `user-kit:<name>` (Cursor ignores them; none at the moment)
-- `factory/` — the `factory` plugin: `skills/create-factory/` and `workflows/post-push-review.js`, loaded in place by Claude Code (`factory:<name>`). It has a Cursor manifest too, but the Cursor version of the process is a follow-up (see `GOALS.md` rule 12), so neither Cursor marketplace lists it yet.
+- `factory/` — the `factory` plugin: `skills/create-factory/`, `workflows/post-push-review.js` and the work queue mod (`hooks/`, `types/`, `tests/`), loaded in place by Claude Code (`factory:<name>`). It has a Cursor manifest too, but the Cursor version of the process is a follow-up (see `GOALS.md` rule 12), so neither Cursor marketplace lists it yet.
 - `mods/<name>/` — Claude Code mods, each its own plugin in the Claude marketplace (install `<name>@user-kit`; Cursor ignores them)
   - Mods run only in Claude Code sessions: the terminal, the desktop app's Code tab, IDE extensions and Cowork. In a claude.ai project, threads load them once the plugin is enabled on the account, but the project chat (the coordinator) is not a Claude Code session and never loads them.
   - A cloud session reads mod options from `~/.claude/settings.json` (`pluginConfigs`), so set them in the environment's setup script.
@@ -190,7 +191,7 @@ It rebuilds the Claude Code plugin in `claude/`. Edits in `factory/` need no bui
 
 ## Release to the marketplaces
 
-The Claude plugin directory and the Cursor Marketplace list the `release` branch, not `main`. That branch holds a generated tree of the plugins named in `LISTED` in `scripts/build_release.py` (`user-kit` and `factory`) and the plugins they depend on (`work-queue`), without the skills' eval fixtures, the mods' tests and maintainer notes. `public/README.md` is the user-kit README; every other plugin ships its own. The build fails when a plugin's README leaves out a skill, subagent or workflow it ships. The build also points factory's template updates and install lines at the `release` branch (`TO_RELEASE` in the script), so a factory set up from a listing takes process changes only when you release; factories set up from `main` keep following `main`.
+The Claude plugin directory and the Cursor Marketplace list the `release` branch, not `main`. That branch holds a generated tree of the plugins named in `LISTED` in `scripts/build_release.py` (`user-kit` and `factory`) and the plugins they depend on, without the skills' eval fixtures, test folders and maintainer notes. `public/README.md` is the user-kit README; every other plugin ships its own. The build fails when a plugin's README leaves out a skill, subagent or workflow it ships. The build also points factory's template updates and install lines at the `release` branch (`TO_RELEASE` in the script), so a factory set up from a listing takes process changes only when you release; factories set up from `main` keep following `main`.
 
 To publish what is on `main`:
 

@@ -357,7 +357,7 @@ const run = ($: any, args: string) =>
 const PANE = {
   plugin: 'factory',
   component: 'Pane',
-  requestId: 'factory',
+  requestId: 'work-queue',
   props: {
     title: 'Work queue',
     isFocused: true,
