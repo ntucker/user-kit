@@ -76,7 +76,7 @@ claude plugin install factory@user-kit --scope user
 
 `create-factory` and the `post-push-review` workflow used to ship in `user-kit`, and the work queue in its own `work-queue` plugin. All three now live in `factory`.
 
-Edit the cloud setup scripts (below) before you merge or release this change: until the settings key is renamed, the queue ignores its shared file. Then, on each computer that had them before:
+Before you merge or release this change, make each cloud setup script write the queue settings under both the old and the new key (below), since the queue reads only the key of the plugin that is installed. Then, on each computer that had them before:
 
 1. Pull the new marketplace, install or update factory, and remove the old `work-queue` plugin, which the marketplace no longer lists:
 
@@ -92,7 +92,7 @@ Edit the cloud setup scripts (below) before you merge or release this change: un
 2. In `~/.claude/settings.json` (Claude Code reads plugin options only from user settings), rename each `pluginConfigs` key `work-queue@<marketplace>` to `factory@<marketplace>`, for example `work-queue@user-kit` to `factory@user-kit`. Under the old key the options are ignored and the queue falls back to `work-queue.json` in the working folder. The queue file itself stays where it is.
 3. Check that `claude plugin list` shows `factory@user-kit` and `user-kit@user-kit`, then start a new session or run `/reload-plugins`.
 
-In each cloud environment that runs a factory, change the setup script's install line to `claude plugin install factory@user-kit --scope user`, remove any `work-queue@user-kit` install line, and rename the settings key the same way as in step 2.
+In each cloud environment that runs a factory, add `work-queue@user-kit` beside `factory@user-kit` in the setup script's settings loop, so the queue keeps its shared file before and after the switch. Once the change is merged, change the install line to `claude plugin install factory@user-kit --scope user`, remove any `work-queue@user-kit` install line, and drop the old key from the loop.
 
 Then, in each factory's project chat, send `/factory:create-factory update this repo's process to the latest`. The update points `PROJECTS.md` at `factory:post-push-review` and the weekly check at the new templates path. Ask the coordinator to recreate the weekly scheduled task from step 6 of `.agents/projects/setup.md`, since the old task still names the old path.
 
