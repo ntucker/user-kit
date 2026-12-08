@@ -69,9 +69,9 @@ def base_tree(kit: Path, recorded: str, base_commit: str | None) -> str:
         return tree
     if subprocess.run(["git", "cat-file", "-t", recorded], cwd=kit, capture_output=True, text=True).stdout.strip() != "tree":
         sys.exit(
-            f"Template version {recorded} is not in the history of the {BRANCH} branch of {KIT}. Pass --base <the "
-            f"{BRANCH} commit whose templates this repository last took, or the closest one when moving it from another "
-            "branch>, found by the date the record last changed."
+            f"Template version {recorded} is not in the history of the {BRANCH} branch of {KIT}. If this repository's "
+            "process came from another branch of the kit, update it with the create-factory skill from that branch. "
+            f"Otherwise pass --base <the {BRANCH} commit whose templates it last took>, found by the date the record last changed."
         )
     if not git(kit, "ls-tree", "--name-only", recorded, "--", "PROJECTS.md").strip():
         sys.exit(f"Template version {recorded} is not a templates folder: pass --base <the kit commit whose templates this repository last took>.")
