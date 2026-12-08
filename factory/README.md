@@ -23,6 +23,8 @@ Installing factory also installs the [user-kit](https://github.com/ntucker/user-
 /plugin install factory@claude-community
 ```
 
+Factory needs the user-kit plugin. Installing from a marketplace adds it for you. If you instead add plugins to your claude.ai account by hand, add user-kit as well: without it, Claude Code turns factory off without a message, and `claude plugin list` shows why.
+
 ## Examples
 
 - "/factory:create-factory a new app for tracking stock trades"
