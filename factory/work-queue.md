@@ -88,3 +88,5 @@ It ships in the `factory` plugin; see [the factory README](README.md) to install
 claude plugin validate factory
 claude plugin test factory
 ```
+
+Because factory names dependencies, `validate` skips type-checking `hooks/register.tsx`. To type-check it, validate a copy of `factory/` with `dependencies` removed from its `plugin.json`.

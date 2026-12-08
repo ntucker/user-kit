@@ -74,15 +74,16 @@ claude plugin install factory@user-kit --scope user
 
 ### Moving to the factory plugin
 
-`create-factory` and the `post-push-review` workflow used to ship in `user-kit`, and the work queue in its own `work-queue` plugin. All three now live in `factory`. On each computer that had them before:
+`create-factory` and the `post-push-review` workflow used to ship in `user-kit`, and the work queue in its own `work-queue` plugin. All three now live in `factory`. Edit the cloud setup scripts (below) before you merge or release this change: cloud sessions pick up the new factory on their next start, and until the settings key is renamed the queue ignores its shared file. Then, on each computer that had them before:
 
-1. Pull the new marketplace, install factory, and remove the old `work-queue` plugin, whose queue would otherwise load twice:
+1. Pull the new marketplace, install or update factory, and remove the old `work-queue` plugin, which the marketplace no longer lists:
 
    ```sh
    git -C ~/.cursor/plugins/local/user-kit pull   # only on a computer that uses the local checkout
    claude plugin marketplace update user-kit
    claude plugin update user-kit@user-kit
    claude plugin install factory@user-kit --scope user
+   claude plugin update factory@user-kit         # install does nothing if an older factory is already there
    claude plugin uninstall work-queue@user-kit   # if it is installed
    ```
 

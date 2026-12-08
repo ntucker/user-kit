@@ -36,7 +36,8 @@ One file per subject, only what `PROJECTS.md` and the repo don't say:
 ## 4. Check the plugins
 
 Workers rely on the factory plugin and the user-kit plugin it depends on ("Roles and models").
-Confirm they load, for example the `factory:post-push-review` workflow and the `queue` tool. If they don't, ask
+Confirm they load: the `factory:post-push-review` workflow here, and the `queue` tool in a worker thread
+(it never loads in the project chat). If they don't, ask
 the person to add these lines to the cloud environment's setup script, replacing any line there that
 already adds the user-kit marketplace (installing factory installs user-kit too):
 

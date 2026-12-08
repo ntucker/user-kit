@@ -59,7 +59,7 @@ def shipped() -> dict[str, str]:
 def excluded(path: str) -> bool:
     parts = path.split("/")
     in_skill = "skills" in parts and "evals" in parts[parts.index("skills") + 2 : -1]
-    return in_skill or "tests" in parts[:-1] or path.removeprefix("claude/") in MAINTAINER_NOTES
+    return in_skill or parts[1:2] == ["tests"] or path.removeprefix("claude/") in MAINTAINER_NOTES
 
 
 def tracked(sources: list[str]) -> list[str]:
