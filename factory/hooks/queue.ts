@@ -272,7 +272,7 @@ export function toMarkdown(queue: Queue, today: string): string {
   const lines = [
     '# Work queue',
     '',
-    '<!-- Generated from the queue JSON by the work-queue plugin. Edit the JSON (or use the queue tool), not this file. -->',
+    '<!-- Generated from the queue JSON by the factory plugin. Edit the JSON (or use the queue tool), not this file. -->',
     '',
     statusText(grouped),
   ];

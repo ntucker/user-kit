@@ -1,6 +1,6 @@
 {
   "name": "factory",
-  "description": "Run a repository as a factory: agents in a claude.ai project take each task from idea to merged pull request, with review passes after every push and autoland. Sets the process up with skill create-factory and reviews pushes with the post-push-review workflow.",
+  "description": "Run a repository as a factory: agents in a claude.ai project take each task from idea to merged pull request, with review passes after every push and autoland. Sets the process up with skill create-factory and reviews pushes with the post-push-review workflow, and keeps a shared work queue (a pane, a status line count, /queue commands and a queue tool) that agents hand work on through.",
   "author": {
     "name": "Nathaniel Tucker",
     "email": "me@ntucker.me"
@@ -9,5 +9,38 @@
   "homepage": "https://github.com/ntucker/user-kit",
   "license": "MIT",
   "keywords": ["projects", "multi-agent", "autoland", "code-review", "workflow"],
-  "dependencies": ["user-kit", "work-queue"]
+  "dependencies": ["user-kit"],
+  "types": "./types/index.d.ts",
+  "userConfig": {
+    "file": {
+      "type": "string",
+      "title": "Queue file",
+      "description": "The queue's JSON file, absolute or relative to the working directory",
+      "default": "work-queue.json"
+    },
+    "markdown": {
+      "type": "string",
+      "title": "Markdown copy",
+      "description": "Where to write a readable Markdown copy after each change; empty for none",
+      "default": ""
+    },
+    "checkPrs": {
+      "type": "boolean",
+      "title": "Check PRs with gh",
+      "description": "Clear a 'waits on PR' once gh reports the PR merged",
+      "default": true
+    },
+    "archive": {
+      "type": "string",
+      "title": "Archive file",
+      "description": "Where items go once they have ended a while ago: one JSON item per line. Empty for the queue file's name with .archive.jsonl",
+      "default": ""
+    },
+    "archiveAfterDays": {
+      "type": "number",
+      "title": "Archive after days",
+      "description": "Move done and dropped items to the archive this many days after they end; 0 keeps them in the queue",
+      "default": 14
+    }
+  }
 }

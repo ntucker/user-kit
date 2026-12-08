@@ -19,7 +19,7 @@ import {
 
 const TODAY = '2026-11-02';
 const FILE = 'work-queue.json';
-const TOOL = 'mcp__work-queue__queue';
+const TOOL = 'mcp__factory__queue';
 
 const item = (n: number, rest: Partial<Item> = {}): Item => ({
   n,
@@ -355,7 +355,7 @@ const run = ($: any, args: string) =>
   });
 
 const PANE = {
-  plugin: 'work-queue',
+  plugin: 'factory',
   component: 'Pane',
   requestId: 'work-queue',
   props: {

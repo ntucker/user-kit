@@ -2,13 +2,14 @@
 
 Turn a GitHub repository into a factory: a repository where agents in a claude.ai project take each task from idea to merged pull request. For example, you ask the project for a feature. A worker thread opens a pull request, runs review passes after every push, answers the reviewers, and merges the pull request once every required check and the sign-off review pass.
 
-Installing factory also installs the [user-kit](https://github.com/ntucker/user-kit) skills and subagents, which the process uses, and the `work-queue` plugin, which holds the work agents hand on.
+Installing factory also installs the [user-kit](https://github.com/ntucker/user-kit) skills and subagents, which the process uses.
 
 ## What's included
 
 | Part | What it does |
 | --- | --- |
 | `create-factory` skill | Sets a repository up as a factory in one pull request: `PROJECTS.md`, the autoland rules, the project setup steps, and for a new app an Expo, Reactive Data Client, and Silk UI scaffold. Later, it brings the repository's process up to the newest template. |
+| `queue` tool and `/queue` | The [work queue](work-queue.md) agents hand work on: one JSON file shared by every session, a pane grouped by what each item waits on, a status line count, and a tool Claude uses to add, start and finish items. |
 | `post-push-review` workflow | After each push, reviews the pushed diff with parallel Haiku subagents for goals, repository rules, engineering, adversarial cases, reuse, and React data flow. It reports problems, not fixes. |
 
 ## Requirements
@@ -21,6 +22,8 @@ Installing factory also installs the [user-kit](https://github.com/ntucker/user-
 ```sh
 /plugin install factory@claude-community
 ```
+
+If you add plugins to your claude.ai account by hand instead, add user-kit as well: without it, Claude Code turns factory off without a message, and `claude plugin list` shows why.
 
 ## Examples
 

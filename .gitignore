@@ -10,3 +10,4 @@ __pycache__/
 
 # Claude Code lays mod types beside a mod it loads from disk
 mods/*/.claude-plugin/types/
+factory/.claude-plugin/types/

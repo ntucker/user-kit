@@ -19,10 +19,6 @@
     {
       "name": "pr-steward",
       "source": "./mods/pr-steward"
-    },
-    {
-      "name": "work-queue",
-      "source": "./mods/work-queue"
     }
   ]
 }
