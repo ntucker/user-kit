@@ -27,7 +27,7 @@ Skills and subagents for Claude Code and Cursor that help a coding agent design,
 | `frontend-design-advisor` | Decides layout, styling, and motion, and can build the visual layer | Claude Opus 5.5 |
 | `principal-advisor` | Advises on the highest-stakes architecture and correctness decisions | Claude Fable 5.2 |
 | `quality-reviewer` | Reviews a finished diff for lifecycle gaps, duplication, and dead code | Claude Opus 5.5 |
-| `writer` (Cursor only) | Writes prose a person reads | Gemini 4 Argon |
+| `writer` | Writes prose a person reads | Claude Opus 5.5 |
 
 The advisors read files but do not edit them, except `frontend-design-advisor`. Each subagent runs on the model in the table, so a consult costs that model's usage.
 
