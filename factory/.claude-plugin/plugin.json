@@ -8,16 +8,8 @@
   "repository": "https://github.com/ntucker/user-kit",
   "homepage": "https://github.com/ntucker/user-kit",
   "license": "MIT",
-  "keywords": [
-    "projects",
-    "multi-agent",
-    "autoland",
-    "code-review",
-    "workflow"
-  ],
-  "dependencies": [
-    "user-kit"
-  ],
+  "keywords": ["projects", "multi-agent", "autoland", "code-review", "workflow"],
+  "dependencies": ["user-kit"],
   "types": "./types/index.d.ts",
   "userConfig": {
     "file": {

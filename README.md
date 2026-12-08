@@ -74,7 +74,9 @@ claude plugin install factory@user-kit --scope user
 
 ### Moving to the factory plugin
 
-`create-factory` and the `post-push-review` workflow used to ship in `user-kit`, and the work queue in its own `work-queue` plugin. All three now live in `factory`. Edit the cloud setup scripts (below) before you merge or release this change: cloud sessions pick up the new factory on their next start, and until the settings key is renamed the queue ignores its shared file. Then, on each computer that had them before:
+`create-factory` and the `post-push-review` workflow used to ship in `user-kit`, and the work queue in its own `work-queue` plugin. All three now live in `factory`.
+
+Edit the cloud setup scripts (below) before you merge or release this change: until the settings key is renamed, the queue ignores its shared file. Then, on each computer that had them before:
 
 1. Pull the new marketplace, install or update factory, and remove the old `work-queue` plugin, which the marketplace no longer lists:
 
@@ -98,7 +100,7 @@ In Cursor, `create-factory` is no longer in user-kit after the pull. A Cursor ve
 
 ### Mods
 
-The marketplace also lists the mods in `mods/`, today `pr-steward`. Install one by name:
+The marketplace also lists the mods in `mods/`. Install one by name:
 
 ```sh
 claude plugin install pr-steward@user-kit --scope user

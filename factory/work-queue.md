@@ -1,6 +1,6 @@
 # Work queue
 
-A work queue shared by every session that can reach one JSON file: what is waiting to start, what each item waits on, and what is running. Built for a coordinator that hands work to other sessions, it works as well for one person's backlog.
+A work queue shared by every session that can reach one JSON file: what is waiting to start, what each item waits on, and what is running. Built for a coordinator that hands work to other sessions, it works as well for one person's backlog. It ships in the `factory` plugin; see [the factory README](README.md) to install it.
 
 - **Pane** (`/queue`): open items grouped by what holds them back (Needs your call, Ready, Waiting on PRs, Waiting on other items, Waiting on events), plus Running and Done tabs. Press an item for its brief, waits and notes, and **Start** to hand it to Claude.
 - **Status line**: `queue 3 ready · 6 need you · 4 wait on PRs · 5 running`.
@@ -52,7 +52,7 @@ Items also carry `repo`, `source`, `thread` (`{ title, url }`), `prs`, dated `no
 
 ## Settings
 
-Set in `/config` or settings.json `pluginConfigs["factory@<marketplace>"].options`, where `<marketplace>` is the one factory was installed from (`claude plugin list` shows it, for example `factory@user-kit`):
+Set in `/config` or settings.json `pluginConfigs["factory@<marketplace>"].options`, for example `factory@user-kit`:
 
 | Option | Default | What |
 | --- | --- | --- |
@@ -79,8 +79,6 @@ Claude Code's built-in tasks (TaskCreate, TaskList) track steps within a session
 Mods never load in a claude.ai project chat (see the root README), so the pane, status line, `/queue` and the `queue` tool don't show there. For a view of the queue in the chat, publish the file to an artifact page and keep it current from a thread or a scheduled task.
 
 In a cloud session, set `file` in the setup script's settings. Its default, `work-queue.json`, is looked up in the session's working directory.
-
-It ships in the `factory` plugin; see [the factory README](README.md) to install it.
 
 ## Develop
 
