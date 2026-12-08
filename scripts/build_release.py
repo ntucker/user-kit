@@ -75,10 +75,15 @@ def check_readme(out: Path, folder: str) -> None:
     plugin = out / folder
     parts = {d.name for d in (plugin / "skills").glob("*") if d.is_dir()} | {f.stem for f in (plugin / "agents").glob("*.md")} | {f.stem for f in (plugin / "workflows").glob("*.js")}
     readme = plugin / "README.md"
-    listed, fenced = set(), False
+    listed, fence = set(), ""  # fence: the open code fence's marker, as CommonMark matches it
     for line in readme.read_text().splitlines() if readme.exists() else []:
-        fenced ^= line.startswith("```")
-        if line.startswith("|") and not fenced:
+        marker = re.match(r" {0,3}(`{3,}|~{3,})", line)
+        if fence:
+            if marker and marker[1][0] == fence[0] and len(marker[1]) >= len(fence) and not line[marker.end() :].strip():
+                fence = ""
+        elif marker and not (marker[1][0] == "`" and "`" in line[marker.end() :]):
+            fence = marker[1]
+        elif line.startswith("|"):
             listed.update(re.findall(r"`([^`]+)`", line.split("|")[1]))
     if missing := sorted(parts - listed):
         sys.exit(f"The README of {folder or 'the Cursor plugin'} does not list these shipped parts: {missing}")
