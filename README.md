@@ -72,6 +72,27 @@ The `factory` plugin holds the [factory](#set-up-a-factory) process: skill `crea
 claude plugin install factory@user-kit --scope user
 ```
 
+### Moving to the factory plugin
+
+`create-factory` and the `post-push-review` workflow used to ship in `user-kit` and now live in `factory`. On each computer that had user-kit before the split:
+
+1. Pull the new marketplace and install factory. It installs `work-queue` too, if it isn't installed already:
+
+   ```sh
+   git -C ~/.cursor/plugins/local/user-kit pull   # only on a computer that uses the local checkout
+   claude plugin marketplace update user-kit
+   claude plugin update user-kit@user-kit
+   claude plugin install factory@user-kit --scope user
+   ```
+
+2. Check that `claude plugin list` shows `factory@user-kit`, `user-kit@user-kit` and `work-queue@user-kit`, then start a new session or run `/reload-plugins`.
+
+In each cloud environment that runs a factory, change the setup script's install line to `claude plugin install factory@user-kit --scope user`.
+
+Then, in each factory's project chat, send `/factory:create-factory update this repo's process to the latest`. The update points `PROJECTS.md` at `factory:post-push-review` and the weekly check at the new templates path. Ask the coordinator to recreate the weekly scheduled task from step 6 of `.agents/projects/setup.md`, since the old task still names the old path.
+
+In Cursor, `create-factory` is no longer in user-kit after the pull. A Cursor version of factory is planned (issue #44).
+
 ### Mods
 
 The marketplace also lists the mods in `mods/` (`pr-steward` and `work-queue`). Install one by name, for example:
