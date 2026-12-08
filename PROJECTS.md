@@ -21,7 +21,7 @@ project on this repo. Plain agent sessions follow `AGENTS.md` alone.
 
 - PR preview: none.
 
-- Waits for the person, besides the paths [Autoland](.agents/projects/autoland.md) lists: `scripts/build_release.py`, which the release workflow runs.
+- Waits for the person, besides the paths [Autoland](.agents/projects/autoland.md) lists: `scripts/build_release.py`, which the release workflow runs, and `scripts/build_claude_plugin.py`, which the plugin workflow runs on `main` with write access.
 
 ## Roles and models
 
