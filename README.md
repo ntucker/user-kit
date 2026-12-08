@@ -86,7 +86,7 @@ claude plugin install factory@user-kit --scope user
    claude plugin uninstall work-queue@user-kit   # if it is installed
    ```
 
-2. In every settings file that sets queue options (`~/.claude/settings.json`, a project's `.claude/settings.json`), rename each `pluginConfigs` key `work-queue@<marketplace>` to `factory@<marketplace>`, for example `work-queue@user-kit` to `factory@user-kit`. Under the old key the options are ignored and the queue falls back to `work-queue.json` in the working folder. The queue file itself stays where it is.
+2. In `~/.claude/settings.json` (Claude Code reads plugin options only from user settings), rename each `pluginConfigs` key `work-queue@<marketplace>` to `factory@<marketplace>`, for example `work-queue@user-kit` to `factory@user-kit`. Under the old key the options are ignored and the queue falls back to `work-queue.json` in the working folder. The queue file itself stays where it is.
 3. Check that `claude plugin list` shows `factory@user-kit` and `user-kit@user-kit`, then start a new session or run `/reload-plugins`.
 
 In each cloud environment that runs a factory, change the setup script's install line to `claude plugin install factory@user-kit --scope user`, remove any `work-queue@user-kit` install line, and rename the settings key the same way as in step 2.
