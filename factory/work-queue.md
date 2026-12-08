@@ -52,7 +52,7 @@ Items also carry `repo`, `source`, `thread` (`{ title, url }`), `prs`, dated `no
 
 ## Settings
 
-Set in `/config` or settings.json `pluginConfigs["factory@user-kit"].options`:
+Set in `/config` or settings.json `pluginConfigs["factory@<marketplace>"].options`, where `<marketplace>` is the one factory was installed from (`claude plugin list` shows it, for example `factory@user-kit`):
 
 | Option | Default | What |
 | --- | --- | --- |
