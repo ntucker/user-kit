@@ -86,9 +86,10 @@ claude plugin install factory@user-kit --scope user
    claude plugin uninstall work-queue@user-kit   # if it is installed
    ```
 
-2. Check that `claude plugin list` shows `factory@user-kit` and `user-kit@user-kit`, then start a new session or run `/reload-plugins`.
+2. In every settings file that sets queue options (`~/.claude/settings.json`, a project's `.claude/settings.json`), rename the `pluginConfigs` key `work-queue@user-kit` to `factory@user-kit` (and `work-queue@synced` to `factory@synced`). Under the old key the options are ignored and the queue falls back to `work-queue.json` in the working folder. The queue file itself stays where it is.
+3. Check that `claude plugin list` shows `factory@user-kit` and `user-kit@user-kit`, then start a new session or run `/reload-plugins`.
 
-In each cloud environment that runs a factory, change the setup script's install line to `claude plugin install factory@user-kit --scope user`, remove any `work-queue@user-kit` install line, and rename the queue settings' key from `work-queue@user-kit` to `factory@user-kit` (and `work-queue@synced` to `factory@synced`). The queue file itself stays where it is.
+In each cloud environment that runs a factory, change the setup script's install line to `claude plugin install factory@user-kit --scope user`, remove any `work-queue@user-kit` install line, and rename the settings key the same way as in step 2.
 
 Then, in each factory's project chat, send `/factory:create-factory update this repo's process to the latest`. The update points `PROJECTS.md` at `factory:post-push-review` and the weekly check at the new templates path. Ask the coordinator to recreate the weekly scheduled task from step 6 of `.agents/projects/setup.md`, since the old task still names the old path.
 
