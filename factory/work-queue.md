@@ -1,4 +1,4 @@
-# work-queue
+# Work queue
 
 A work queue shared by every session that can reach one JSON file: what is waiting to start, what each item waits on, and what is running. Built for a coordinator that hands work to other sessions, it works as well for one person's backlog.
 
@@ -52,7 +52,7 @@ Items also carry `repo`, `source`, `thread` (`{ title, url }`), `prs`, dated `no
 
 ## Settings
 
-Set in `/config` or settings.json `pluginConfigs["work-queue"].options`:
+Set in `/config` or settings.json `pluginConfigs["factory@user-kit"].options`:
 
 | Option | Default | What |
 | --- | --- | --- |
@@ -80,16 +80,11 @@ Mods never load in a claude.ai project chat (see the root README), so the pane, 
 
 In a cloud session, set `file` in the setup script's settings. Its default, `work-queue.json`, is looked up in the session's working directory.
 
-## Install
-
-```sh
-claude plugin marketplace add ntucker/user-kit
-claude plugin install work-queue@user-kit --scope user
-```
+It ships in the `factory` plugin; see [the factory README](README.md) to install it.
 
 ## Develop
 
 ```sh
-claude plugin validate mods/work-queue
-claude plugin test mods/work-queue
+claude plugin validate factory
+claude plugin test factory
 ```

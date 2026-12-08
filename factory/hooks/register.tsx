@@ -32,10 +32,10 @@ import {
 
 const PANE = 'work-queue';
 const TITLE = 'Work queue';
-const TOOL = 'mcp__work-queue__queue';
-const snapshotAtom = atom({ plugin: 'work-queue', key: 'snapshot' } as const, null);
-const tabAtom = atom({ plugin: 'work-queue', key: 'tab' } as const, 'open');
-const selectedAtom = atom({ plugin: 'work-queue', key: 'selected' } as const, null);
+const TOOL = 'mcp__factory__queue';
+const snapshotAtom = atom({ plugin: 'factory', key: 'snapshot' } as const, null);
+const tabAtom = atom({ plugin: 'factory', key: 'tab' } as const, 'open');
+const selectedAtom = atom({ plugin: 'factory', key: 'selected' } as const, null);
 /** A stat of the file: cheap, so others' edits show within this */
 const POLL_MS = 20_000;
 const PR_POLL_MS = 5 * 60_000;

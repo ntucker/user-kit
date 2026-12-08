@@ -94,11 +94,11 @@ export type ToolInput = {
 
 declare module 'claude-code' {
   interface McpToolInputs {
-    'mcp__work-queue__queue': ToolInput;
+    'mcp__factory__queue': ToolInput;
   }
 
   interface PluginState {
-    'work-queue': {
+    factory: {
       snapshot: QueueSnapshot | null;
       tab: Tab;
       /** The item the pane shows in full */

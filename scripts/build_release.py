@@ -5,7 +5,7 @@ The marketplaces read the `release` branch, not `main`, so that a listing moves 
 when a release is cut, and so that `main` keeps the shape GOALS.md requires. The tree
 holds the user-kit plugin (for Cursor at its root, for Claude Code in `claude/`) and the
 Claude plugins in LISTED with their dependencies, laid out as on `main`, minus what users do
-not need: the skills' eval fixtures, the mods' tests, and maintainer notes. Only user-kit is
+not need: the skills' eval fixtures, test folders, and maintainer notes. Only user-kit is
 listed for Cursor until the Cursor version of factory exists. `public/` supplies user-kit's
 README, its public manifest fields, and the icon (`public/icon.png`, a square PNG of 512 to
 2048 px, when there is one).
@@ -59,7 +59,7 @@ def shipped() -> dict[str, str]:
 def excluded(path: str) -> bool:
     parts = path.split("/")
     in_skill = "skills" in parts and "evals" in parts[parts.index("skills") + 2 : -1]
-    return in_skill or (parts[0] == "mods" and "tests" in parts[2:-1]) or path.removeprefix("claude/") in MAINTAINER_NOTES
+    return in_skill or "tests" in parts[:-1] or path.removeprefix("claude/") in MAINTAINER_NOTES
 
 
 def tracked(sources: list[str]) -> list[str]:
