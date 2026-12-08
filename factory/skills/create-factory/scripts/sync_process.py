@@ -69,16 +69,12 @@ def base_tree(kit: Path, recorded: str, base_commit: str | None) -> str:
         return tree
     if subprocess.run(["git", "cat-file", "-t", recorded], cwd=kit, capture_output=True, text=True).stdout.strip() != "tree":
         sys.exit(
-            f"Template version {recorded} is not in the history of {KIT}. "
-            "Pass --base <the kit commit whose templates this repository last took>, found by the date the record last changed."
+            f"Template version {recorded} is not in the history of the {BRANCH} branch of {KIT}. Pass --base <the "
+            f"{BRANCH} commit whose templates this repository last took, or the closest one when moving it from another "
+            "branch>, found by the date the record last changed."
         )
     if not git(kit, "ls-tree", "--name-only", recorded, "--", "PROJECTS.md").strip():
         sys.exit(f"Template version {recorded} is not a templates folder: pass --base <the kit commit whose templates this repository last took>.")
-    if recorded not in git(kit, "rev-list", "--objects", BRANCH).split():
-        sys.exit(
-            f"Template version {recorded} came from another branch of {KIT} than {BRANCH}. To move this "
-            f"repository to {BRANCH}, pass --base <the {BRANCH} commit closest to the templates it last took>."
-        )
     return recorded
 
 
@@ -128,7 +124,7 @@ def main() -> None:
     with tempfile.TemporaryDirectory() as tmp_name:
         tmp = Path(tmp_name)
         kit = tmp / "kit"
-        if subprocess.run(["git", "clone", "--quiet", "--bare", "--branch", BRANCH, KIT, str(kit)]).returncode != 0:
+        if subprocess.run(["git", "clone", "--quiet", "--bare", "--no-local", "--single-branch", "--branch", BRANCH, KIT, str(kit)]).returncode != 0:
             sys.exit(f"Could not clone {KIT}: this needs git and network access to it.")
         new_id = templates_tree(kit, "HEAD")
         if new_id is None:

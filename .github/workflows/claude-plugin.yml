@@ -31,9 +31,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - if: github.event_name == 'pull_request'
-        run: python3 scripts/build_claude_plugin.py --check
-      - if: github.event_name == 'pull_request'
-        name: Check that the release tree builds
+        name: Check that claude/ is current and the release tree builds
         run: python3 scripts/build_release.py --out "$RUNNER_TEMP/release" --version 0.0.0
       - if: github.event_name == 'push'
         run: |

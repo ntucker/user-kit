@@ -34,7 +34,7 @@ TO_RELEASE = (
     (re.compile(r"marketplace add ntucker/user-kit(?![#\w/.-])"), "marketplace add ntucker/user-kit#release"),
     (re.compile(r"ntucker/user-kit/(tree|blob)/main/"), r"ntucker/user-kit/\1/release/"),
     (re.compile(r"ntucker/user-kit/git/trees/main:"), "ntucker/user-kit/git/trees/release:"),
-    (re.compile(r'^BRANCH = "main"', re.M), 'BRANCH = "release"'),  # sync_process.py's clone
+    (SYNC_BRANCH := re.compile(r'^BRANCH = "main"', re.M), 'BRANCH = "release"'),  # sync_process.py's clone
 )
 VERSION = re.compile(r"(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)")
 
@@ -78,13 +78,10 @@ def manifest(path: str, version: str) -> dict:
     return data
 
 
-def check_readme(out: Path, folder: str) -> None:
-    """Fail unless the first cell of some table row in the plugin's README names each of its parts."""
-    plugin = out / folder
-    parts = {d.name for d in (plugin / "skills").glob("*") if d.is_dir()} | {f.stem for f in (plugin / "agents").glob("*.md")} | {f.stem for f in (plugin / "workflows").glob("*.js")}
-    readme = plugin / "README.md"
-    listed, fence = set(), ""  # fence: the open code fence's marker, as CommonMark matches it
-    for line in readme.read_text().replace("\r\n", "\n").replace("\r", "\n").split("\n") if readme.exists() else []:
+def table_first_cells(markdown: str):
+    """The first cell of each table row outside code fences, which open and close as in CommonMark."""
+    fence = ""  # the open fence's marker
+    for line in markdown.split("\n"):
         marker = re.match(r" {0,3}(`{3,}|~{3,})", line)
         if fence:
             if marker and marker[1][0] == fence[0] and len(marker[1]) >= len(fence) and not line[marker.end() :].strip(" \t"):
@@ -92,7 +89,16 @@ def check_readme(out: Path, folder: str) -> None:
         elif marker and not (marker[1][0] == "`" and "`" in line[marker.end() :]):
             fence = marker[1]
         elif line.startswith("|"):
-            listed.update(re.findall(r"`([^`]+)`", line.split("|")[1]))
+            yield line.split("|")[1]
+
+
+def check_readme(out: Path, folder: str) -> None:
+    """Fail unless the first cell of some table row in the plugin's README names each of its parts."""
+    plugin = out / folder
+    parts = {d.name for d in (plugin / "skills").glob("*") if d.is_dir()} | {f.stem for f in (plugin / "agents").glob("*.md")} | {f.stem for f in (plugin / "workflows").glob("*.js")}
+    readme = plugin / "README.md"
+    text = readme.read_text() if readme.exists() else ""  # read_text turns CRLF and CR into LF
+    listed = {name for cell in table_first_cells(text) for name in re.findall(r"`([^`]+)`", cell)}
     if missing := sorted(parts - listed):
         sys.exit(f"The README of {folder or 'the Cursor plugin'} does not list these shipped parts: {missing}")
 
@@ -113,24 +119,25 @@ def copy_tree(out: Path, plugins: dict[str, str], folders: list[str]) -> None:
         shutil.copy2(PUBLIC / "README.md", out / folder / "README.md")
     for folder in folders:
         shutil.copy2(ROOT / "LICENSE", out / folder / "LICENSE")
-    point_at_release(out)
 
 
 def point_at_release(out: Path) -> None:
     """Rewrite TO_RELEASE in every shipped text file; fail unless sync_process.py now clones release."""
+    synced = 0
     for path in [*out.rglob("*.md"), *out.rglob("*.py"), *out.rglob("*.sh")]:
         text = original = path.read_text()
         for main, release in TO_RELEASE:
-            text = main.sub(release, text)
+            text, count = main.subn(release, text)
+            synced += count if main is SYNC_BRANCH else 0
         if text != original:
             path.write_text(text)
-    if 'BRANCH = "release"' not in (out / "factory/skills/create-factory/scripts/sync_process.py").read_text():
-        sys.exit('sync_process.py has no BRANCH = "main" line to point at the release branch')
+    if synced != 1:
+        sys.exit(f'Found {synced} BRANCH = "main" lines to point at the release branch; sync_process.py should hold one')
 
 
-def write_manifests(out: Path, plugins: dict[str, str], folders: list[str], version: str) -> dict:
+def write_manifests(out: Path, plugins: dict[str, str], folders: list[str], version: str) -> None:
     """Give every plugin the release version, so a changed plugin reaches existing installs, and
-    user-kit its icon. Returns the Cursor user-kit manifest."""
+    user-kit its icon."""
     manifests = {
         path: manifest(path, version)
         for folder in folders
@@ -147,10 +154,9 @@ def write_manifests(out: Path, plugins: dict[str, str], folders: list[str], vers
         print("warning: no public/icon.png, so the listings get no icon (the Claude directory takes it only at first submission)", file=sys.stderr)
     for path, data in manifests.items():
         write_json(out / path, data)
-    return cursor
 
 
-def write_marketplaces(out: Path, plugins: dict[str, str], cursor: dict) -> None:
+def write_marketplaces(out: Path, plugins: dict[str, str]) -> None:
     """The Claude marketplace lists every shipped plugin; the Cursor one lists only user-kit."""
     market = read_json(ROOT / ".claude-plugin/marketplace.json")
     market["plugins"] = [
@@ -158,9 +164,10 @@ def write_marketplaces(out: Path, plugins: dict[str, str], cursor: dict) -> None
         for name, folder in plugins.items()
     ]
     write_json(out / ".claude-plugin/marketplace.json", market)
+    description = read_json(out / ".cursor-plugin/plugin.json")["description"]
     market = read_json(ROOT / ".cursor-plugin/marketplace.json")
-    market["plugins"] = [{**market["plugins"][0], "description": cursor["description"]}]
-    market["metadata"] = {"description": cursor["description"]}
+    market["plugins"] = [{**market["plugins"][0], "description": description}]
+    market["metadata"] = {"description": description}
     write_json(out / ".cursor-plugin/marketplace.json", market)
 
 
@@ -180,8 +187,9 @@ def main() -> int:
     plugins = shipped()
     folders = ["", *plugins.values()]  # "" is the Cursor user-kit plugin at the root
     copy_tree(out, plugins, folders)
-    cursor = write_manifests(out, plugins, folders, args.version)
-    write_marketplaces(out, plugins, cursor)
+    point_at_release(out)
+    write_manifests(out, plugins, folders, args.version)
+    write_marketplaces(out, plugins)
     for folder in folders:
         check_readme(out, folder)
     return 0
