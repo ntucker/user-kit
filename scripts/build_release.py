@@ -75,12 +75,11 @@ def check_readme(out: Path, folder: str) -> None:
     plugin = out / folder
     parts = {d.name for d in (plugin / "skills").glob("*") if d.is_dir()} | {f.stem for f in (plugin / "agents").glob("*.md")} | {f.stem for f in (plugin / "workflows").glob("*.js")}
     readme = plugin / "README.md"
-    listed = {
-        name
-        for line in (readme.read_text().splitlines() if readme.exists() else [])
-        if line.startswith("|")
-        for name in re.findall(r"`([^`]+)`", line.split("|")[1])
-    }
+    listed, fenced = set(), False
+    for line in readme.read_text().splitlines() if readme.exists() else []:
+        fenced ^= line.startswith("```")
+        if line.startswith("|") and not fenced:
+            listed.update(re.findall(r"`([^`]+)`", line.split("|")[1]))
     if missing := sorted(parts - listed):
         sys.exit(f"The README of {folder or 'the Cursor plugin'} does not list these shipped parts: {missing}")
 
