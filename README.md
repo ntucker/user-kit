@@ -204,6 +204,18 @@ To publish what is on `main`:
 
 To preview the tree locally, run `python3 scripts/build_release.py --out /tmp/user-kit-release --version 0.0.0`.
 
+## Contributing with Claude
+
+To work on this repo through a Claude project on claude.ai:
+
+1. Create a project and attach `ntucker/user-kit` (or your fork).
+2. Install the [factory plugin](https://github.com/ntucker/user-kit/tree/main/factory).
+3. Send this in the project chat, then paste the text the coordinator replies with into the project's instructions:
+
+   ```text
+   Set up this project: read .agents/projects/setup.md from main in ntucker/user-kit and follow it.
+   ```
+
 ## License
 
 MIT
