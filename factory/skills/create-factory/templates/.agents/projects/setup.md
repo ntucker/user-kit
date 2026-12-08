@@ -37,8 +37,8 @@ One file per subject, only what `PROJECTS.md` and the repo don't say:
 
 Workers rely on the factory plugin and the user-kit and work-queue plugins it depends on ("Roles and
 models"). Confirm they load, for example the `factory:post-push-review` workflow. If they don't, ask
-the person to add these lines to the cloud environment's setup script (installing factory installs
-the other two):
+the person to add these lines to the cloud environment's setup script, replacing any line there that
+already adds the user-kit marketplace (installing factory installs the other two):
 
 ```sh
 claude plugin marketplace add ntucker/user-kit

@@ -74,6 +74,11 @@ def base_tree(kit: Path, recorded: str, base_commit: str | None) -> str:
         )
     if not git(kit, "ls-tree", "--name-only", recorded, "--", "PROJECTS.md").strip():
         sys.exit(f"Template version {recorded} is not a templates folder: pass --base <the kit commit whose templates this repository last took>.")
+    if recorded not in git(kit, "rev-list", "--objects", BRANCH).split():
+        sys.exit(
+            f"Template version {recorded} came from another branch of {KIT} than {BRANCH}. To move this "
+            f"repository to {BRANCH}, pass --base <the {BRANCH} commit closest to the templates it last took>."
+        )
     return recorded
 
 

@@ -28,15 +28,14 @@ PUBLIC = ROOT / "public"
 CURSOR_ROOT = ("skills", "agents", "rules", "hooks")  # the Cursor user-kit plugin, at the repository root
 LISTED = ("user-kit", "factory")  # the Claude plugins to publish; their dependencies ship with them
 MAINTAINER_NOTES = ("hooks/cursor-desktop-check.md",)
-# Text in shipped files that points at main, and what the release says instead, so that a
-# factory set up from the release takes template updates from the release branch.
-TO_RELEASE = {
-    "factory/skills/create-factory/scripts/sync_process.py": [('BRANCH = "main"', 'BRANCH = "release"')],
-    "factory/skills/create-factory/templates/.agents/projects/setup.md": [
-        ("claude plugin marketplace add ntucker/user-kit\n", "claude plugin marketplace add ntucker/user-kit#release\n"),
-        ("git/trees/main:", "git/trees/release:"),
-    ],
-}
+# Text in shipped files that points at main, and what the release says instead, so that what
+# the release installs, links to and updates from is the release branch.
+TO_RELEASE = (
+    (re.compile(r"marketplace add ntucker/user-kit(?![#\w/.-])"), "marketplace add ntucker/user-kit#release"),
+    (re.compile(r"ntucker/user-kit/(tree|blob)/main/"), r"ntucker/user-kit/\1/release/"),
+    (re.compile(r"ntucker/user-kit/git/trees/main:"), "ntucker/user-kit/git/trees/release:"),
+    (re.compile(r'^BRANCH = "main"', re.M), 'BRANCH = "release"'),  # sync_process.py's clone
+)
 VERSION = re.compile(r"(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)")
 
 
@@ -110,17 +109,23 @@ def copy_tree(out: Path, plugins: dict[str, str], folders: list[str]) -> None:
             target = out / name
             target.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(ROOT / name, target)
-    for path, edits in TO_RELEASE.items():
-        text = (out / path).read_text()
-        for main, release in edits:
-            if text.count(main) != 1:
-                sys.exit(f"{path} should hold {main!r} exactly once, to point it at the release branch")
-            text = text.replace(main, release)
-        (out / path).write_text(text)
     for folder in ("", plugins["user-kit"]):
         shutil.copy2(PUBLIC / "README.md", out / folder / "README.md")
     for folder in folders:
         shutil.copy2(ROOT / "LICENSE", out / folder / "LICENSE")
+    point_at_release(out)
+
+
+def point_at_release(out: Path) -> None:
+    """Rewrite TO_RELEASE in every shipped text file; fail unless sync_process.py now clones release."""
+    for path in [*out.rglob("*.md"), *out.rglob("*.py"), *out.rglob("*.sh")]:
+        text = original = path.read_text()
+        for main, release in TO_RELEASE:
+            text = main.sub(release, text)
+        if text != original:
+            path.write_text(text)
+    if 'BRANCH = "release"' not in (out / "factory/skills/create-factory/scripts/sync_process.py").read_text():
+        sys.exit('sync_process.py has no BRANCH = "main" line to point at the release branch')
 
 
 def write_manifests(out: Path, plugins: dict[str, str], folders: list[str], version: str) -> dict:
