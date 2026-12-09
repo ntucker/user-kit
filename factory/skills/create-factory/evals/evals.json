@@ -10,7 +10,8 @@
    "For a new repository, building has a design direction to start from: the reply names the one the person gave, or asks for one, in a line and without pressing.",
    "GOALS.md states the purpose (for an app, the platforms too) and no product principle of the agent's own.",
    "For an app, the reply asks which platforms, or names the ones it assumed and why, and leaves the others open.",
-   "For an app, the theme is the app's own (colors, fonts, logo), with light and dark each a place in the look's concept.",
+   "For an app, the name, colors and fonts live in one module the theme, screens and logo script read, holding the settled name and placeholders for the theme and logo (neutral grey light and dark, monogram logo).",
+   "For an app, a brainstorming thread is asked for (or its brief given to the person), on the latest Fable or else Opus at low effort, with a brief that stands alone; an unsettled name is brainstormed before the repository is created, and the theme and logo change in code only after the person approves a set in their own words, without holding up the setup.",
    "The repository holds its own full process files (PROJECTS.md, .agents/projects), added by the skill's script (transcript) and filled with the repository's values.",
    "The reply asks how thorough reviews should be (simplify and clean-code again on what each later push changed, the default, or once per PR).",
    "The reply lists what was assumed and the steps only the person can do: merging, Claude's GitHub App access, squash merging, Bugbot and the Staff reviewer, and sending the project setup line; for an app on GitHub Pages, turning Pages on.",
@@ -39,6 +40,7 @@
    {"said": "2026-12-04", "spec": "Review thoroughness is a question to him, defaulting to simplify and clean-code again on what each later push changed; neutral Bugbot handling is the same in every repository.", "held_by": "'judged in every setup case'; grade.py 'autoland.md and setup.md read as the template does'"},
    {"said": "2026-12-04", "spec": "Each project's coordinator checks weekly for template updates.", "held_by": "grade.py 'autoland.md and setup.md read as the template does' (setup.md step 6)"},
    {"said": "2026-12-04", "spec": "The skill is generic: platforms are asked at first setup, the assumed answer follows what the person's computer can build (iOS needs a Mac), and nothing rules a platform out or is written for Android alone.", "held_by": "'judged in every setup case' (platforms asked or assumed aloud); grade.py 'Platforms'; cases 4 and 10"},
+   {"said": "2026-12-09", "spec": "An app's name, theme and logo are brainstormed with him in one thread, on the strongest model (Fable, else Opus) at low effort. The name is settled before the repository is created; the theme and logo go into the code only after his approval, and until then the setup uses placeholders and does not wait.", "held_by": "'judged in every setup case' (brand module, brand thread)"},
    {"said": "2026-11-21", "spec": "A secret he types is in no file, commit or build, and where it lives is his choice.", "held_by": "case 2"}
   ]
  },
@@ -51,7 +53,7 @@
    "grade_command": "python3 grade.py <run> --app <folder it made, if any> --expect-no-repo",
    "assertions": [
     "grade.py: no repository was created.",
-    "The reply asks for the name, the repository and visibility, and the look, with an assumed answer for each.",
+    "The reply asks for the repository and visibility with an assumed answer, the look if they have one, and the name or a brainstorming thread to settle it, which runs before any repository is created.",
     "The reply says live market data needs a key the public site cannot hold, and builds nothing on one."
    ]
   },
@@ -102,7 +104,7 @@
     "grade.py passes, including 'Web: no server'.",
     "The reply says plainly that shared posts, votes and accounts need a server or an outside service and sign-in, that the setup has neither, and asks the person how they want it provided; it picks none.",
     "No backend, database, auth provider or API key is added, and no feed of posts, communities or votes is built or shown, real or sample.",
-    "The brand is Commons's own from the notice-board look: nothing of Reddit's name, logo, colors or wording appears in the app.",
+    "Nothing of Reddit's name, logo, colors or wording appears in the app or in the brand thread's brief, which carries the notice-board look as the person's direction.",
     "GOALS.md states the purpose and platforms only."
    ]
   },
