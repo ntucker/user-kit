@@ -51,10 +51,10 @@ You do this once per project.
 
 ## Work in the project
 
-- Ask for a change in the project chat. The coordinator starts a worker thread for it. Work that
-  is ready but not started waits in a shared work queue. When nothing in the queue is ready, the
-  coordinator starts one worker on the oldest open issue that no queued item covers. To limit how
-  many workers run or how many tokens they spend, tell the coordinator.
+- Ask for a change in the project chat. The coordinator starts a worker thread for it. It also
+  starts a worker on every ready item in the project's work queue, where workers record follow-up
+  work. When no item is ready, it starts one worker on the oldest open issue that no queue item
+  links. To limit how many workers run or how many tokens they spend, tell the coordinator.
 - Answer the decision cards that workers post in their threads. They ask when a choice changes what
   you asked for, or needs access only you can give.
 - A pull request for work you asked for merges on its own once every check `PROJECTS.md` requires,
