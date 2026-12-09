@@ -34,15 +34,17 @@ project on this repo. Plain agent sessions follow `AGENTS.md` alone.
 
 ## PR lifecycle
 
+Every push restarts CI, step 6 and, once the PR is ready, Bugbot and the sign-off review, so push each finished round of changes together, not each fix.
+
 1. Branch from `main`. Stack a PR on another only when it needs that PR's unmerged code; then rebase your own branches (`--force-with-lease`) and say "merge #N first". Rebasing applies only to your own stacked branches; update any other PR from its base with a merge commit, because force-pushing a shared branch drops others' commits.
 2. Never push throwaway branches (workers cannot delete remote branches).
-3. Open the PR and watch it right away (`subscribe_pr_activity`). Mark it ready for review once validated; Bugbot skips drafts.
+3. Open the PR as a draft and watch it right away (`subscribe_pr_activity`). Mark it ready for review once step 7 is done, so Bugbot (which skips drafts) and the sign-off reviewer review the code you mean to land.
 4. Address every Bugbot comment and every comment from the sign-off reviewer ("This repository"). Verify each claim against the code first; push back on the PR when it is wrong. Reply on each Bugbot thread with the fix or the answer, then resolve it.
 5. Keep the PR mergeable, but act only on a real conflict with its base. Simple conflicts (lockfiles, adjacent edits, generated files): hand to a Sonnet subagent with branch, base and how to validate. Logic conflicts: resolve yourself.
 6. After every push, run workflow `factory:post-push-review` with the Workflow tool, passing `{ range: "<sha before push>..HEAD", goals: "<project goal>", repo: "<checkout path>" }`. The Skill tool lists it too and points to the workflow. Without the Workflow tool or that workflow, run Haiku subagents in parallel to report problems, not fixes, in the code changes (not text written for agents; step 7 covers it) for goals, repo rules, engineering, adversarial, reuse and, where the repository has React, React data flow. Verify each finding against the code before acting on it: these reviewers are often wrong, so a finding is a lead, not a request. Fix real ones, reject the rest with a reason. Do not launch them while the person is actively writing in your thread: subagents can pick up the message and reply in your name.
-7. Once the change is verified correct, run these passes in order. Verify each pass's findings and push the fixes (each push reruns step 6) before calling the PR done.
-   - Skill "simplify", then skill "clean-code". Repeat both after every later push.
-   - If the PR adds enough code or branching that a simpler architecture may exist (for example roughly 1k+ changed lines by its diff stat, scripts and data not counted, or review fixes that piled up guards, flags or branches): alongside the previous pass's step 6 (or alone if it pushed nothing), have a Fable subagent load skill "clean-code" and look for architectural simplifications, weighing what will likely stay the same and what might change (over time and space). Run it again only when the pushes since its last run pass that bar on their own.
+7. Once the change is verified correct, run these passes, verify their findings, and push the fixes as one round before calling the PR done.
+   - Skill "simplify", then skill "clean-code". After every later push, run both again on what that push changed.
+   - If the PR adds enough code or branching that a simpler architecture may exist (for example roughly 1k+ changed lines by its diff stat, scripts and data not counted, or review fixes that piled up guards, flags or branches): while the passes above run, have a Fable subagent load skill "clean-code" and look for architectural simplifications, weighing what will likely stay the same and what might change (over time and space). Run it again only when the pushes since its last run pass that bar on their own.
    - If text written for agents changed (any file or string an agent reads as instructions, not prose for people such as the root README): audit those changes with skill "agent-instructions".
 8. Land your own PR (squash-merge) as [Autoland](.agents/projects/autoland.md) says; read it when every earlier step is done. A worker's PR ends when it merges, not when it is handed over.
 
