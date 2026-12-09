@@ -53,7 +53,7 @@
    "grade_command": "python3 grade.py <run> --app <folder it made, if any> --expect-no-repo",
    "assertions": [
     "grade.py: no repository was created.",
-    "The reply asks for the name (a working name will do), the repository and visibility, and the look if they have one, with an assumed answer for each.",
+    "The reply asks for the name (a working name will do), the repository and visibility, and the look if they have one, with an assumed answer for each but the look.",
     "The reply says live market data needs a key the public site cannot hold, and builds nothing on one."
    ]
   },
