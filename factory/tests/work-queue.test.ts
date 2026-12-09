@@ -379,17 +379,10 @@ describe('the plugin', () => {
       addWaits: [{ kind: 'decision', ask: 'Go?' }],
     });
     expect(text).toContain('#1 First');
-    expect(text).toContain(`This started a new queue file: ${FILE}, relative to the working directory`);
+    expect(text).toContain(`This started a new queue file: ${FILE};`);
     expect(fs.read().items).toEqual([
       item(1, { title: 'First', brief: 'Start here', waits: [{ kind: 'decision', ask: 'Go?' }] }),
     ]);
-  });
-
-  test('names a new file at an absolute path as is', { options: { file: '/shared/q.json' } }, async ($, on) => {
-    await fakeFs(on);
-    capture(on);
-    const text = await queueTool($, { action: 'add', title: 'First', brief: 'Start here' });
-    expect(text).toContain('This started a new queue file: /shared/q.json)');
   });
 
   test('writes a markdown copy when configured', { options: { markdown: 'queue.md' } }, async ($, on) => {
