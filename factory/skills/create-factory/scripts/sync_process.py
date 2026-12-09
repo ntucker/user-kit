@@ -37,7 +37,7 @@ FORMER = ("skills/create-factory/templates",)  # where older kit commits keep th
 RECORD = ".agents/projects/template-version"
 SECTIONS = ("README.md",)
 HEADING = re.compile(r" {0,3}(#{1,6})[ \t]")
-FENCE = re.compile(r"[ \t]*(`{3,}|~{3,})")
+FENCE = re.compile(r"[ \t]*(`{3,}|~{3,})")  # any indent: a fence in a list item is indented
 AFTER_UPDATE = """
 Read the whole diff before committing. Text that merged cleanly can still be wrong here: a new
 sentence about something this repository has none of, or one that restates a rule the repository
@@ -83,10 +83,10 @@ def base_tree(kit: Path, recorded: str, base_commit: str | None) -> str:
     return recorded
 
 
-def merge(ours: str, base: str, theirs: str, tmp: Path) -> tuple[str, bool]:
+def merge_text(ours: str, base: str, theirs: str, tmp: Path) -> tuple[str, bool]:
     """The template's change merged into `ours`, and False when that left conflict markers."""
     for name, text in (("ours", ours), ("base", base), ("theirs", theirs)):
-        (tmp / name).write_bytes(text.encode())
+        write(tmp / name, text)
     done = subprocess.run(
         ["git", "merge-file", "--diff3", "-L", "this repository", "-L", "old template", "-L", "new template",
          str(tmp / "ours"), str(tmp / "base"), str(tmp / "theirs")],
@@ -108,7 +108,7 @@ def write(path: Path, text: str, crlf: bool = False) -> None:
     path.write_bytes((text.replace("\n", "\r\n") if crlf else text).encode())
 
 
-def section_of(text: str, heading: str) -> tuple[str, str, str] | None:
+def split_section(text: str, heading: str) -> tuple[str, str, str] | None:
     """`text` split around the section under `heading`, which runs to the next heading of its level or
     above outside code fences, without its trailing blank lines; None when there is no such heading."""
     level = len(HEADING.match(heading)[1])
@@ -119,12 +119,11 @@ def section_of(text: str, heading: str) -> tuple[str, str, str] | None:
         if fence:
             if mark and mark[1][0] == fence[0] and len(mark[1]) >= len(fence) and not line[mark.end():].strip():
                 fence = ""
-        elif mark:
+        elif mark and not (mark[1][0] == "`" and "`" in line[mark.end():]):
             fence = mark[1]
-        elif start is None:
-            if line.strip() == heading.strip():
-                start = i
-        elif (found := HEADING.match(line)) and len(found[1]) <= level:
+        elif start is None and line.strip() == heading.strip():
+            start = i
+        elif start is not None and (found := HEADING.match(line)) and len(found[1]) <= level:
             end = i
             break
     if start is None:
@@ -140,15 +139,15 @@ class Target:
 
     def __init__(self, repo: Path, name: str, template: str):
         self.path = repo / name
-        self.heading = template.split("\n", 1)[0] if name in SECTIONS else None
-        self.label = f"{name} section {self.heading.lstrip('# ')!r}" if self.heading else name
+        heading = template.split("\n", 1)[0] if name in SECTIONS else None
+        self.label = f"{name} section {heading.lstrip('# ')!r}" if heading else name
         self.file, self.crlf = read(self.path) if self.path.exists() else (None, False)
         if self.file is None:
             self.parts = None
-        elif self.heading is None:
+        elif heading is None:
             self.parts = ("", self.file, "")
         else:
-            self.parts = section_of(self.file, self.heading)
+            self.parts = split_section(self.file, heading)
 
     @property
     def exists(self) -> bool:
@@ -160,7 +159,7 @@ class Target:
 
     def merge(self, base: str, theirs: str, tmp: Path) -> bool:
         before, ours, after = self.parts
-        merged, clean = merge(ours, base, theirs, tmp)
+        merged, clean = merge_text(ours, base, theirs, tmp)
         write(self.path, before + merged + after, self.crlf)
         return clean
 
@@ -207,7 +206,7 @@ def main() -> None:
                 target.add(text)
                 print(f"added     {target.label}")
             if kept:
-                sys.exit("No version recorded: bring the kept files level with the template, then rerun with --record.")
+                sys.exit("No version recorded: bring what was kept level with the template, then rerun with --record.")
         else:
             old_id = record.read_text().strip()
             if old_id == new_id:
@@ -223,9 +222,9 @@ def main() -> None:
                         target.add(text)
                         print(f"added     {target.label} (fill in this repository's values)")
                     else:
-                        print(f"kept      {target.label} (new in the template, already here: rewrite it as the template with this repository's values and rules)")
+                        print(f"kept      {target.label} (new in the template, already here: rewrite it as the template with this repository's values, rules and added lines)")
                 elif not target.exists:
-                    print(f"skipped   {target.label} (the repository removed it)")
+                    print(f"skipped   {target.label} (the repository removed or renamed it)")
                 elif base[name] == text:
                     continue
                 elif target.merge(base[name], text, tmp):
@@ -233,7 +232,7 @@ def main() -> None:
                 else:
                     print(f"CONFLICT  {target.label} (take the template's new wording with this repository's values; where the two disagree on a rule, keep the repository's rule and name the place in the pull request)")
             for name in base.keys() - new.keys():
-                print(f"removed upstream: {name} (carry this repository's values to the file that replaced it, then delete it unless the repository still uses it)")
+                print(f"removed upstream: {Target(repo, name, base[name]).label} (carry this repository's values to the file that replaced it, then delete it unless the repository still uses it)")
             print(AFTER_UPDATE)
         write(record, new_id + "\n")
         if unresolved(repo, new):
