@@ -35,7 +35,7 @@ For an app, or when the person asks, the name, theme and logo are settled with t
    - the purpose, the platforms, what the person settled (it stays unless they reopen it), and a look they described as the direction;
    - where to send an approved name: this session's thread, or outside a project the person, who brings it back;
    - the model and effort it should be on; its first message names what it is running and, if that differs, asks the person to switch;
-   - the work: offer a few names if the name is not settled, then a few distinct sets of theme (light and dark each a place in the concept) and logo, drawn so the person sees them. Act only on a choice the person approves in their own words: send an approved name; for an approved set, watch the setup's pull request until it merges, then replace the placeholders in one pull request, following `PROJECTS.md` from a freshly fetched `origin/main` of the new repository.
+   - the work: act only on a choice the person approves in their own words. If the name is not settled, offer a few names and send the approved one before anything else. Then offer a few distinct sets of theme (light and dark each a place in the concept) and logo, drawn so the person sees them; for an approved set, watch the setup's pull request until it merges, then replace the placeholders in one pull request, following `PROJECTS.md` from a freshly fetched `origin/main` of the new repository.
 2. Once the name is settled, set up with placeholders for the theme and logo, swappable in one place as [App scaffold](references/app.md) describes: a neutral grey theme in light and dark and a monogram logo. Send the thread the setup's pull request once it is open.
 
 ## The process
