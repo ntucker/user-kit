@@ -210,7 +210,8 @@ function apply($: EngineInterface, input: ToolInput): Promise<string> {
       // by content: a synced folder's mtimes can be coarse or carried over
       if ((await readIfExists($, options.file)) === text) {
         await write($, ran.queue, day);
-        return ran.text;
+        // an unset file option starts a private queue in the working directory: make that visible
+        return isMissing ? `${ran.text}\n(This started a new queue file: ${options.file})` : ran.text;
       }
     }
     throw new QueueError('the queue file kept changing while this ran; try again');
