@@ -38,8 +38,9 @@ RECORD = ".agents/projects/template-version"
 SECTIONS = ("README.md",)
 HEADING = re.compile(r" {0,3}(#{1,6})(?:[ \t]+(.*?))?(?:[ \t]+#+)?[ \t]*")
 FENCE = re.compile(r"[ \t]*(`{3,}|~{3,})")  # any indent: a fence in a list item is indented
-HTML_BLOCK = re.compile(r"[ \t]*(<!--|<pre|<script|<style|<textarea)", re.I)  # Markdown inside these is text
 HTML_END = {"<!--": "-->", "<pre": "</pre>", "<script": "</script>", "<style": "</style>", "<textarea": "</textarea>"}
+# Markdown inside these HTML blocks is text; a tag name ends at a space, ">" or the line's end.
+HTML_BLOCK = re.compile(r"[ \t]*(<!--|(?:" + "|".join(t for t in HTML_END if t != "<!--") + r")(?=[\s>]|$))", re.I)
 INLINE = re.compile(r"\[([^\]]*)\]\([^)]*\)|[*_`]")  # a link (kept: its text) or emphasis and code marks
 AFTER_UPDATE = """
 Read the whole diff before committing. Text that merged cleanly can still be wrong here: a new
@@ -127,16 +128,16 @@ def split_section(text: str, heading: str) -> tuple[str, str, str] | None:
     start, end, fence, html_end = None, len(lines), "", ""
     for i, line in enumerate(lines):
         mark = FENCE.match(line)
-        if html_end:
-            if html_end in line.lower():
-                html_end = ""
-        elif (html := HTML_BLOCK.match(line)) and HTML_END[html[1].lower()] not in line[html.end():].lower():
-            html_end = HTML_END[html[1].lower()]
-        elif fence:
+        if fence:
             if mark and mark[1][0] == fence[0] and len(mark[1]) >= len(fence) and not line[mark.end():].strip():
                 fence = ""
+        elif html_end:
+            if html_end in line.lower():
+                html_end = ""
         elif mark and not (mark[1][0] == "`" and "`" in line[mark.end():]):  # a backtick after the run makes it inline code
             fence = mark[1]
+        elif (html := HTML_BLOCK.match(line)) and HTML_END[html[1].lower()] not in line[html.end():].lower():
+            html_end = HTML_END[html[1].lower()]
         elif start is None and heading_key(line) == key:
             start = i
         elif start is not None and (found := heading_key(line)) and found[0] <= key[0]:
