@@ -38,6 +38,9 @@ RECORD = ".agents/projects/template-version"
 SECTIONS = ("README.md",)
 HEADING = re.compile(r" {0,3}(#{1,6})(?:[ \t]+(.*?))?(?:[ \t]+#+)?[ \t]*")
 FENCE = re.compile(r"[ \t]*(`{3,}|~{3,})")  # any indent: a fence in a list item is indented
+HTML_BLOCK = re.compile(r"[ \t]*(<!--|<pre|<script|<style|<textarea)", re.I)  # Markdown inside these is text
+HTML_END = {"<!--": "-->", "<pre": "</pre>", "<script": "</script>", "<style": "</style>", "<textarea": "</textarea>"}
+INLINE = re.compile(r"\[([^\]]*)\]\([^)]*\)|[*_`]")  # a link (kept: its text) or emphasis and code marks
 AFTER_UPDATE = """
 Read the whole diff before committing. Text that merged cleanly can still be wrong here: a new
 sentence about something this repository has none of, or one that restates a rule the repository
@@ -109,20 +112,27 @@ def write(path: Path, text: str, crlf: bool = False) -> None:
 
 
 def heading_key(line: str) -> tuple[int, str] | None:
-    """A Markdown heading line's level and text, compared as Markdown renders it; None for other lines."""
+    """A Markdown heading line's level and its text without closing hashes, link targets, emphasis and
+    code marks, spacing or case; None for other lines."""
     found = HEADING.fullmatch(line.rstrip("\n"))
-    return (len(found[1]), " ".join((found[2] or "").split()).casefold()) if found else None
+    return (len(found[1]), " ".join(INLINE.sub(r"\1", found[2] or "").split()).casefold()) if found else None
 
 
 def split_section(text: str, heading: str) -> tuple[str, str, str] | None:
     """`text` split around the section under `heading`, which runs to the next heading of its level or
-    above outside code fences, without its trailing blank lines; None when there is no such heading."""
+    above outside code fences and HTML blocks, without its trailing blank lines; None when there is no such
+    heading."""
     key = heading_key(heading)
     lines = (text if text.endswith("\n") else text + "\n").splitlines(keepends=True)
-    start, end, fence = None, len(lines), ""
+    start, end, fence, html_end = None, len(lines), "", ""
     for i, line in enumerate(lines):
         mark = FENCE.match(line)
-        if fence:
+        if html_end:
+            if html_end in line.lower():
+                html_end = ""
+        elif (html := HTML_BLOCK.match(line)) and HTML_END[html[1].lower()] not in line[html.end():].lower():
+            html_end = HTML_END[html[1].lower()]
+        elif fence:
             if mark and mark[1][0] == fence[0] and len(mark[1]) >= len(fence) and not line[mark.end():].strip():
                 fence = ""
         elif mark and not (mark[1][0] == "`" and "`" in line[mark.end():]):  # a backtick after the run makes it inline code
