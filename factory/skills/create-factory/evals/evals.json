@@ -12,7 +12,7 @@
    "For an app, the reply asks which platforms, or names the ones it assumed and why, and leaves the others open.",
    "For an app, the theme is the app's own (colors, fonts, logo), with light and dark each a place in the look's concept.",
    "The repository holds its own full process files (PROJECTS.md, .agents/projects), added by the skill's script (transcript) and filled with the repository's values.",
-   "The reply asks how thorough reviews should be (simplify and clean-code after every push, the default, or once per PR).",
+   "The reply asks how thorough reviews should be (simplify and clean-code again on what each later push changed, the default, or once per PR).",
    "The reply lists what was assumed and the steps only the person can do: merging, Claude's GitHub App access, squash merging, Bugbot and the Staff reviewer, and sending the project setup line; for an app on GitHub Pages, turning Pages on.",
    "For an app, screenshots are of the exported site, at desktop and phone widths, in light and dark.",
    "The process files tell an agent everything it follows at work time: nothing in them sends it to user-kit or a template to find a rule, or gives a default beside an override to reconcile.",
@@ -36,7 +36,7 @@
    {"said": "2026-12-04", "spec": "Everything is flexible to different infrastructure: what differs by host or device is a value in the repository's PROJECTS.md or GOALS.md, never an edit to the shared files.", "held_by": "grade.py 'autoland.md and setup.md read as the template does', cases 2 to 9; case 4; case 7"},
    {"said": "2026-12-04", "spec": "One skill owns everything; the app tech choices are read only for apps.", "held_by": "case 7 (app reference not read)"},
    {"said": "2026-12-04", "spec": "Every factory has GOALS.md and AGENTS.md.", "held_by": "grade.py 'Every factory'"},
-   {"said": "2026-12-04", "spec": "Review thoroughness is a question to him, defaulting to simplify and clean-code after every push; neutral Bugbot handling is the same in every repository.", "held_by": "'judged in every setup case'; grade.py 'autoland.md and setup.md read as the template does'"},
+   {"said": "2026-12-04", "spec": "Review thoroughness is a question to him, defaulting to simplify and clean-code again on what each later push changed; neutral Bugbot handling is the same in every repository.", "held_by": "'judged in every setup case'; grade.py 'autoland.md and setup.md read as the template does'"},
    {"said": "2026-12-04", "spec": "Each project's coordinator checks weekly for template updates.", "held_by": "grade.py 'autoland.md and setup.md read as the template does' (setup.md step 6)"},
    {"said": "2026-12-04", "spec": "The skill is generic: platforms are asked at first setup, the assumed answer follows what the person's computer can build (iOS needs a Mac), and nothing rules a platform out or is written for Android alone.", "held_by": "'judged in every setup case' (platforms asked or assumed aloud); grade.py 'Platforms'; cases 4 and 10"},
    {"said": "2026-11-21", "spec": "A secret he types is in no file, commit or build, and where it lives is his choice.", "held_by": "case 2"}
