@@ -210,6 +210,7 @@ function apply($: EngineInterface, input: ToolInput): Promise<string> {
       // by content: a synced folder's mtimes can be coarse or carried over
       if ((await readIfExists($, options.file)) === text) {
         await write($, ran.queue, day);
+        if (isMissing) ran.text += `\n(This started a new queue file: ${options.file}; a relative path is from the working directory)`;
         return ran.text;
       }
     }
