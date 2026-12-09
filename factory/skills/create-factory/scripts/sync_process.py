@@ -36,7 +36,7 @@ TEMPLATES = "factory/skills/create-factory/templates"
 FORMER = ("skills/create-factory/templates",)  # where older kit commits keep them
 RECORD = ".agents/projects/template-version"
 SECTIONS = ("README.md",)
-HEADING = re.compile(r" {0,3}(#{1,6})[ \t]")
+HEADING = re.compile(r" {0,3}(#{1,6})(?:[ \t]+(.*?))?(?:[ \t]+#+)?[ \t]*")
 FENCE = re.compile(r"[ \t]*(`{3,}|~{3,})")  # any indent: a fence in a list item is indented
 AFTER_UPDATE = """
 Read the whole diff before committing. Text that merged cleanly can still be wrong here: a new
@@ -108,10 +108,16 @@ def write(path: Path, text: str, crlf: bool = False) -> None:
     path.write_bytes((text.replace("\n", "\r\n") if crlf else text).encode())
 
 
+def heading_key(line: str) -> tuple[int, str] | None:
+    """A Markdown heading line's level and text, compared as Markdown renders it; None for other lines."""
+    found = HEADING.fullmatch(line.rstrip("\n"))
+    return (len(found[1]), " ".join((found[2] or "").split()).casefold()) if found else None
+
+
 def split_section(text: str, heading: str) -> tuple[str, str, str] | None:
     """`text` split around the section under `heading`, which runs to the next heading of its level or
     above outside code fences, without its trailing blank lines; None when there is no such heading."""
-    level = len(HEADING.match(heading)[1])
+    key = heading_key(heading)
     lines = (text if text.endswith("\n") else text + "\n").splitlines(keepends=True)
     start, end, fence = None, len(lines), ""
     for i, line in enumerate(lines):
@@ -121,9 +127,9 @@ def split_section(text: str, heading: str) -> tuple[str, str, str] | None:
                 fence = ""
         elif mark and not (mark[1][0] == "`" and "`" in line[mark.end():]):  # a backtick after the run makes it inline code
             fence = mark[1]
-        elif start is None and line.strip() == heading.strip():
+        elif start is None and heading_key(line) == key:
             start = i
-        elif start is not None and (found := HEADING.match(line)) and len(found[1]) <= level:
+        elif start is not None and (found := heading_key(line)) and found[0] <= key[0]:
             end = i
             break
     if start is None:
