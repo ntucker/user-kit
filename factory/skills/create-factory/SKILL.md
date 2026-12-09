@@ -32,14 +32,14 @@ Every factory has two files, which the process and every later task read. Add wh
 An app's name, theme and logo are brainstormed with the person in a thread of their own, so the setup never waits on them. Do this for an app, and for anything else only when the person asks.
 
 1. Build the setup with placeholders. What the person settled stays, such as a name they gave; a look they described seeds the brainstorm and does not settle the theme. The rest is a placeholder made to be swapped in one place, as [App scaffold](references/app.md) describes: the working name is the repository's name, the theme a neutral grey in light and dark, the logo a monogram.
-2. Ask for a separate thread for the brainstorm. In a Claude project, ask the coordinator (`message_coordinator`), or start it yourself if you are the coordinator; elsewhere, give the person the brief to start a new session with. The thread runs on the strongest model (the latest Fable; Opus where Fable is not offered) at low effort. Where only the person can change a session's model or effort, the thread asks them to in its first message, in one line.
+2. Once the setup's pull request is open, ask for a separate thread for the brainstorm. In a Claude project, ask the coordinator (`message_coordinator`), or start it yourself if you are the coordinator; elsewhere, give the person the brief to start a new session with. The thread runs on the strongest model (the latest Fable; Opus where Fable is not offered) at low effort. Where only the person can change a session's model or effort, the thread asks them to in its first message, in one line.
 
 The brief stands alone, since the thread sees nothing of this session:
 
 - The purpose, the platforms, and what the person gave: what they settled stays unless they reopen it, and a look they described is the direction.
 - The repository, the setup's pull request, and where the placeholders live.
 - The work: brainstorm with the person. Offer a few distinct directions, each a name, a theme (colors and fonts, light and dark each a place in the concept) and a logo, with the logo drawn and the colors shown so they can see them. Develop what they react to. Nothing goes into the code until the person approves the whole set in their own words ("LGTM", "ship it").
-- After approval: replace the placeholders in one pull request, from `main` once the setup's pull request has merged, or stacked on its branch with "merge #N first" until then, following the repository's `PROJECTS.md`.
+- After approval: replace the placeholders in one pull request, from `main` once the setup's pull request has merged, or stacked on its branch with "merge #N first" until then, following the repository's `PROJECTS.md` (on the setup's branch until it merges).
 
 ## The process
 
