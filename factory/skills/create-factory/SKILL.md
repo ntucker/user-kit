@@ -46,29 +46,13 @@ The repository owns its copy of the process: agents there read only the reposito
 python3 <skill-dir>/scripts/sync_process.py <checkout>
 ```
 
-It adds `PROJECTS.md`, `.agents/projects/` and `docs/plans/README.md`, and records the template version in `.agents/projects/template-version`. Don't copy or compare the templates by hand. Then:
+It adds `PROJECTS.md`, `.agents/projects/`, `docs/plans/README.md` and the README's "Contributing with Claude" section, and records the template version in `.agents/projects/template-version`. Don't copy or compare the templates by hand. Then:
 
 1. In `PROJECTS.md`, fill in the title, the "This repository" list and the upstream list. The required checks are the jobs that run on a pull request, by the names the workflows give them. Where the repository has none of something (a PR preview, an upstream repository), write "none": the steps that use a value say what happens without it. Leave the other angle-bracket words (`<head>`, `<N>`) and every `{word}` in the other files; the agent doing the work later fills those.
 2. A PR preview comes from whatever hosts the repository's site. Its line gives the address for a PR and the signal that the preview serves the head (a bot comment or a deployment that names the commit), since autoland waits on that signal. Add the preview deploy if the repository has a site and lacks it.
-3. Add the README section below.
+3. In the README's section, fill in the repository and its upstream repositories, dropping that clause when there are none. The README also says how to build and run the project locally as CI does.
 
-If the script says it `kept` a file, the repository already had process files of its own, and it recorded no version. Ask the person whether to bring those files level with the template; if yes, rewrite each kept file as the template with the repository's values and rules, then run the script again with `--record`.
-
-The README says how to build and run the project locally as CI does, and:
-
-````markdown
-## Contributing with Claude
-
-To work on this repo through a Claude project on claude.ai:
-
-1. Create a project and attach `<owner>/<repo>` (or your fork) and <its upstream repositories>.
-2. Install the [factory plugin](https://github.com/ntucker/user-kit/tree/main/factory).
-3. Send this in the project chat, then paste the text the coordinator replies with into the project's instructions:
-
-   ```text
-   Set up this project: read .agents/projects/setup.md from main in <owner>/<repo> and follow it.
-   ```
-````
+If the script says it `kept` a file or section, the repository already had process files of its own, and it recorded no version. Ask the person whether to bring them level with the template; if yes, rewrite each kept one as the template with the repository's values and rules, then run the script again with `--record`.
 
 ## Delivering
 
@@ -85,4 +69,4 @@ The setup's pull request is all this skill delivers, plus, for a brand, its thre
 
 ## Updating the process
 
-On a branch, with the process files committed, run `python3 <skill-dir>/scripts/sync_process.py <checkout>`. It merges what changed in the templates since the recorded version into the repository's files, leaves what the repository changed, and prints what to do with each file it touched and with the result. It leaves the README alone: bring its "Contributing with Claude" steps level with the sample under "The process", keeping the repository's names and the lines it added. The result is one pull request for the person to merge.
+On a branch, with the process files committed, run `python3 <skill-dir>/scripts/sync_process.py <checkout>`. It merges what changed in the templates since the recorded version into the repository's files, leaves what the repository changed, and prints what to do with each file it touched and with the result. The result is one pull request for the person to merge.

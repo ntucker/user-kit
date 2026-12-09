@@ -8,7 +8,8 @@ The repository records the template version it last took in `.agents/projects/te
 lacks is copied in. With one, each file gets a three-way merge: the repository's file, the
 template at the recorded version, and the template now. What the repository changed stays; a
 part both changed is left with conflict markers and reported, and the script exits non-zero
-while any marker remains.
+while any marker remains. A template in SECTIONS is one section of the repository's file, the part
+under the template's first line (a heading): it is merged there, or added at the end of the file.
 
 --record        write the current template version and change nothing else: for a repository whose
                 own process files were brought level with the template by hand.
@@ -22,6 +23,7 @@ from __future__ import annotations
 
 import argparse
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -33,6 +35,13 @@ BRANCH = "main"  # the public release build points this at its own branch
 TEMPLATES = "factory/skills/create-factory/templates"
 FORMER = ("skills/create-factory/templates",)  # where older kit commits keep them
 RECORD = ".agents/projects/template-version"
+SECTIONS = ("README.md",)
+HEADING = re.compile(r" {0,3}(#{1,6})(?:[ \t]+(.*?))?(?:[ \t]+#+)?[ \t]*")
+FENCE = re.compile(r"[ \t]*(`{3,}|~{3,})")  # any indent: a fence in a list item is indented
+HTML_END = {"<!--": "-->", "<pre": "</pre>", "<script": "</script>", "<style": "</style>", "<textarea": "</textarea>"}
+# Markdown inside these HTML blocks is text (indented 4 or more, the line is code); a tag name ends at a space or ">".
+HTML_BLOCK = re.compile(r" {0,3}(<!--|(?:" + "|".join(t for t in HTML_END if t != "<!--") + r")(?=[\s>]))", re.I)
+INLINE = re.compile(r"\[([^\]]*)\]\([^)]*\)|[*_`]")  # a link (kept: its text) or emphasis and code marks
 AFTER_UPDATE = """
 Read the whole diff before committing. Text that merged cleanly can still be wrong here: a new
 sentence about something this repository has none of, or one that restates a rule the repository
@@ -78,31 +87,106 @@ def base_tree(kit: Path, recorded: str, base_commit: str | None) -> str:
     return recorded
 
 
-def merge(ours: Path, base: str, theirs: str, tmp: Path) -> bool:
-    """Merge the template's change into `ours` in place; False when it left conflict markers.
-
-    Line endings are set aside for the merge, so a CRLF checkout merges line by line; a file that
-    was all CRLF is written back as CRLF.
-    """
-    raw = ours.read_bytes()
-    crlf = raw.count(b"\r\n") == raw.count(b"\n") > 0
-    for name, data in (("ours", raw.replace(b"\r\n", b"\n")), ("base", base.encode()), ("theirs", theirs.encode())):
-        (tmp / name).write_bytes(data)
+def merge_text(ours: str, base: str, theirs: str, tmp: Path) -> tuple[str, bool]:
+    """The template's change merged into `ours`, and False when that left conflict markers."""
+    for name, text in (("ours", ours), ("base", base), ("theirs", theirs)):
+        write(tmp / name, text)
     done = subprocess.run(
         ["git", "merge-file", "--diff3", "-L", "this repository", "-L", "old template", "-L", "new template",
          str(tmp / "ours"), str(tmp / "base"), str(tmp / "theirs")],
         capture_output=True,
     )
     if done.returncode < 0 or done.returncode > 127:
-        sys.exit(f"git merge-file failed on {ours}: {done.stderr.decode()}")
-    merged = (tmp / "ours").read_bytes()
-    ours.write_bytes(merged.replace(b"\n", b"\r\n") if crlf else merged)
-    return done.returncode == 0
+        sys.exit(f"git merge-file failed: {done.stderr.decode()}")
+    return (tmp / "ours").read_bytes().decode(), done.returncode == 0
 
 
-def write(path: Path, text: str) -> None:
+def read(path: Path) -> tuple[str, bool]:
+    """The file's text with LF line endings, and whether it was all CRLF, so it can be written back so."""
+    raw = path.read_bytes()
+    return raw.replace(b"\r\n", b"\n").decode(), raw.count(b"\r\n") == raw.count(b"\n") > 0
+
+
+def write(path: Path, text: str, crlf: bool = False) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(text)
+    path.write_bytes((text.replace("\n", "\r\n") if crlf else text).encode())
+
+
+def heading_key(line: str) -> tuple[int, str] | None:
+    """A Markdown heading line's level and its text without closing hashes, link targets, emphasis and
+    code marks, spacing or case; None for other lines."""
+    found = HEADING.fullmatch(line.rstrip("\n"))
+    return (len(found[1]), " ".join(INLINE.sub(r"\1", found[2] or "").split()).casefold()) if found else None
+
+
+def split_section(text: str, heading: str) -> tuple[str, str, str] | None:
+    """`text` split around the section under `heading`, which runs to the next heading of its level or
+    above outside code fences and HTML blocks, without its trailing blank lines; None when there is no such
+    heading."""
+    key = heading_key(heading)
+    lines = (text if text.endswith("\n") else text + "\n").splitlines(keepends=True)
+    start, end, fence, html_end = None, len(lines), "", ""
+    for i, line in enumerate(lines):
+        mark = FENCE.match(line)
+        if fence:
+            if mark and mark[1][0] == fence[0] and len(mark[1]) >= len(fence) and not line[mark.end():].strip():
+                fence = ""
+        elif html_end:
+            if html_end in line.lower():
+                html_end = ""
+        elif mark and not (mark[1][0] == "`" and "`" in line[mark.end():]):  # a backtick after the run makes it inline code
+            fence = mark[1]
+        elif (html := HTML_BLOCK.match(line)) and HTML_END[html[1].lower()] not in line[html.end():].lower():
+            html_end = HTML_END[html[1].lower()]
+        elif start is None and heading_key(line) == key:
+            start = i
+        elif start is not None and (found := heading_key(line)) and found[0] <= key[0]:
+            end = i
+            break
+    if start is None:
+        return None
+    while not lines[end - 1].strip():
+        end -= 1
+    return "".join(lines[:start]), "".join(lines[start:end]), "".join(lines[end:])
+
+
+def heading_of(name: str, template: str) -> str | None:
+    """The heading that finds a SECTIONS template's section: its first line."""
+    return template.split("\n", 1)[0] if name in SECTIONS else None
+
+
+def label(name: str, heading: str | None) -> str:
+    return f"{name} section {heading.lstrip('# ')!r}" if heading else name
+
+
+class Target:
+    """What a template is merged into: its file in the repository, or for a template in SECTIONS its
+    section of that file."""
+
+    def __init__(self, repo: Path, name: str, heading: str | None):
+        self.path = repo / name
+        self.label = label(name, heading)
+        self.file, self.crlf = read(self.path) if self.path.exists() else (None, False)
+        if self.file is None:
+            self.parts = None
+        elif heading is None:
+            self.parts = ("", self.file, "")
+        else:
+            self.parts = split_section(self.file, heading)
+
+    @property
+    def exists(self) -> bool:
+        return self.parts is not None
+
+    def add(self, text: str) -> None:
+        """Write the template where the repository has none: the file, or the section at its end."""
+        write(self.path, text if self.file is None else self.file.rstrip("\n") + "\n\n" + text, self.crlf)
+
+    def merge(self, base: str, theirs: str, tmp: Path) -> bool:
+        before, ours, after = self.parts
+        merged, clean = merge_text(ours, base, theirs, tmp)
+        write(self.path, before + merged + after, self.crlf)
+        return clean
 
 
 def unresolved(repo: Path, names: Iterable[str]) -> list[str]:
@@ -139,15 +223,15 @@ def main() -> None:
         elif not record.exists():
             kept = False
             for name, text in new.items():
-                target = repo / name
-                if target.exists():
+                target = Target(repo, name, heading_of(name, text))
+                if target.exists:
                     kept = True
-                    print(f"kept      {name} (already in the repository, not from the template)")
+                    print(f"kept      {target.label} (already in the repository, not from the template)")
                     continue
-                write(target, text)
-                print(f"added     {name}")
+                target.add(text)
+                print(f"added     {target.label}")
             if kept:
-                sys.exit("No version recorded: bring the kept files level with the template, then rerun with --record.")
+                sys.exit("No version recorded: bring what was kept level with the template, then rerun with --record.")
         else:
             old_id = record.read_text().strip()
             if old_id == new_id:
@@ -157,23 +241,24 @@ def main() -> None:
                 sys.exit("Commit the process files first, so the merge can be reviewed and undone.")
             base = files_of(kit, base_tree(kit, old_id, base_arg))
             for name, text in new.items():
-                target = repo / name
+                # the repository's section still carries the heading of the template it took
+                target = Target(repo, name, heading_of(name, base.get(name, text)))
                 if name not in base:
-                    if not target.exists():
-                        write(target, text)
-                        print(f"added     {name} (fill in this repository's values)")
+                    if not target.exists:
+                        target.add(text)
+                        print(f"added     {target.label} (fill in this repository's values)")
                     else:
-                        print(f"kept      {name} (new in the template, already here: rewrite it as the template with this repository's values and rules)")
-                elif not target.exists():
-                    print(f"skipped   {name} (the repository removed it)")
+                        print(f"kept      {target.label} (new in the template, already here: rewrite it as the template with this repository's values, rules and added lines)")
+                elif not target.exists:
+                    print(f"skipped   {target.label} (the repository removed or renamed it)")
                 elif base[name] == text:
                     continue
-                elif merge(target, base[name], text, tmp):
-                    print(f"merged    {name}")
+                elif target.merge(base[name], text, tmp):
+                    print(f"merged    {target.label}")
                 else:
-                    print(f"CONFLICT  {name} (take the template's new wording with this repository's values; where the two disagree on a rule, keep the repository's rule and name the place in the pull request)")
+                    print(f"CONFLICT  {target.label} (take the template's new wording with this repository's values; where the two disagree on a rule, keep the repository's rule and name the place in the pull request)")
             for name in base.keys() - new.keys():
-                print(f"removed upstream: {name} (carry this repository's values to the file that replaced it, then delete it unless the repository still uses it)")
+                print(f"removed upstream: {label(name, heading_of(name, base[name]))} (carry this repository's values to the file that replaced it, then delete it unless the repository still uses it)")
             print(AFTER_UPDATE)
         write(record, new_id + "\n")
         if unresolved(repo, new):
