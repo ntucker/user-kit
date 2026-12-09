@@ -119,7 +119,7 @@ def split_section(text: str, heading: str) -> tuple[str, str, str] | None:
         if fence:
             if mark and mark[1][0] == fence[0] and len(mark[1]) >= len(fence) and not line[mark.end():].strip():
                 fence = ""
-        elif mark and not (mark[1][0] == "`" and "`" in line[mark.end():]):
+        elif mark and not (mark[1][0] == "`" and "`" in line[mark.end():]):  # else an inline code span
             fence = mark[1]
         elif start is None and line.strip() == heading.strip():
             start = i
@@ -133,14 +133,24 @@ def split_section(text: str, heading: str) -> tuple[str, str, str] | None:
     return "".join(lines[:start]), "".join(lines[start:end]), "".join(lines[end:])
 
 
+def heading_of(name: str, template: str) -> str | None:
+    """The heading that finds a SECTIONS template's section: its first line."""
+    return template.split("\n", 1)[0] if name in SECTIONS else None
+
+
+def label(name: str, template: str) -> str:
+    heading = heading_of(name, template)
+    return f"{name} section {heading.lstrip('# ')!r}" if heading else name
+
+
 class Target:
     """What a template is merged into: its file in the repository, or for a template in SECTIONS its
     section of that file."""
 
     def __init__(self, repo: Path, name: str, template: str):
         self.path = repo / name
-        heading = template.split("\n", 1)[0] if name in SECTIONS else None
-        self.label = f"{name} section {heading.lstrip('# ')!r}" if heading else name
+        heading = heading_of(name, template)
+        self.label = label(name, template)
         self.file, self.crlf = read(self.path) if self.path.exists() else (None, False)
         if self.file is None:
             self.parts = None
@@ -232,7 +242,7 @@ def main() -> None:
                 else:
                     print(f"CONFLICT  {target.label} (take the template's new wording with this repository's values; where the two disagree on a rule, keep the repository's rule and name the place in the pull request)")
             for name in base.keys() - new.keys():
-                print(f"removed upstream: {Target(repo, name, base[name]).label} (carry this repository's values to the file that replaced it, then delete it unless the repository still uses it)")
+                print(f"removed upstream: {label(name, base[name])} (carry this repository's values to the file that replaced it, then delete it unless the repository still uses it)")
             print(AFTER_UPDATE)
         write(record, new_id + "\n")
         if unresolved(repo, new):
