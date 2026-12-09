@@ -31,7 +31,7 @@ MAINTAINER_NOTES = ("hooks/cursor-desktop-check.md",)
 # Text in shipped files that points at main, and what the release says instead, so that what
 # the release installs, links to and updates from is the release branch.
 SYNC_BRANCH = re.compile(r'^BRANCH = "main"', re.M)
-VERSION_CHECK = re.compile(r"--branch main (https://github\.com/ntucker/user-kit)\b")
+VERSION_CHECK = re.compile(r"--branch main (https://github\.com/ntucker/user-kit)(?![\w.-])")
 TO_RELEASE = (
     (re.compile(r"marketplace add ntucker/user-kit(?![#\w/.-])"), "marketplace add ntucker/user-kit#release"),
     (re.compile(r"ntucker/user-kit/(tree|blob)/main/"), r"ntucker/user-kit/\1/release/"),
