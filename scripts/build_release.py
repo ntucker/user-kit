@@ -29,8 +29,8 @@ CURSOR_ROOT = ("skills", "agents", "rules", "hooks")  # the Cursor user-kit plug
 LISTED = ("user-kit", "factory")  # the Claude plugins to publish; their dependencies ship with them
 MAINTAINER_NOTES = ("hooks/cursor-desktop-check.md",)
 # Text in shipped files that points at main, and what the release says instead, so that what
-# the release installs, links to and updates from is the release branch. A rewrite that names the
-# one place it must match is required there exactly once, or the release would compare template
+# the release installs, links to and updates from is the release branch. The third field, when set,
+# names the one place a rewrite must match, exactly once, or the release would compare template
 # versions with main's.
 TO_RELEASE = (
     (re.compile(r"marketplace add ntucker/user-kit(?![#\w/.-])"), "marketplace add ntucker/user-kit#release", None),
@@ -138,7 +138,7 @@ def point_at_release(out: Path) -> None:
             path.write_text(text)
     for place, count in found.items():
         if count != 1:
-            sys.exit(f"Found {count} lines to point at the release branch where {place} should hold one")
+            sys.exit(f"Found {count} matches to point at the release branch where {place} should hold one")
 
 
 def write_manifests(out: Path, plugins: dict[str, str], folders: list[str], version: str) -> None:
