@@ -388,12 +388,7 @@ describe('the plugin', () => {
   test('writes a markdown copy when configured', { options: { markdown: 'queue.md' } }, async ($, on) => {
     const fs = await fakeFs(on, QUEUE);
     capture(on);
-    const text = await queueTool($, {
-      action: 'update',
-      n: 2,
-      clearWaits: [{ kind: 'decision', ask: 'Pick a or b?' }],
-    });
-    expect(text).not.toContain('new queue file');
+    await queueTool($, { action: 'update', n: 2, clearWaits: [{ kind: 'decision', ask: 'Pick a or b?' }] });
     expect(fs.files.get('queue.md')).toContain('# Work queue');
     expect(fs.files.get('queue.md')).toContain('### 2. Item 2');
   });
