@@ -32,7 +32,7 @@ Every factory has two files, which the process and every later task read. Add wh
 For an app, and anything else only when the person asks, the name, theme and logo are settled in a brainstorm with the person in a thread of its own, so the setup never waits on them.
 
 1. The setup keeps what the person settled, such as a name they gave, and uses placeholders for the rest, swappable in one place as [App scaffold](references/app.md) describes: the repository's name, a neutral grey theme, a monogram logo. A look they described is the brainstorm's direction, not the theme.
-2. Once the setup's pull request is open, have the thread started: in a Claude project by the coordinator (`message_coordinator`), elsewhere by the person in a new session. It runs on the latest Fable (else Opus) at low effort. Its brief stands alone and gives:
+2. Once the setup's pull request is open, have the thread started: in a Claude project by the coordinator (`message_coordinator`, naming the model, the effort and skill "create-factory" as the rule that sets them), elsewhere by the person in a new session. It runs on the latest Fable (else Opus) at low effort. Its brief stands alone and gives:
    - the purpose, the platforms, what the person settled, and the look's direction;
    - the setup's pull request and where the placeholders live;
    - its model and effort, which it asks the person to set in its first message if only they can;
