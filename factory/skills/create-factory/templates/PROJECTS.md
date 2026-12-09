@@ -29,6 +29,7 @@ project on this repo. Plain agent sessions follow `AGENTS.md` alone.
 - Default for advisors and subagents: the strongest model (latest Fable). Exceptions:
   - Haiku: post-push reviews.
   - Sonnet: simple merge conflicts, the autoland review, and every check (test and lint runs, browser checks, device checks); judge its results yourself.
+- Brainstorming (open-ended choices made with the person, such as a name or a look): its own thread, on the strongest model at low effort unless the person says otherwise.
 - The coordinator keeps a worker on all ready work ("Follow-ups"), unless the person set a cap or token budget in project memory, for the window they named.
 - Workers rely on the skills (Skill tool) and workflows (Workflow tool) of the factory and user-kit plugins, named `factory:<name>` and `user-kit:<name>`. Claude Code disables a plugin whose dependency is missing without saying so in the session, so at the start of every session, coordinator included, confirm both plugins' skills are listed. If either is missing, run `claude plugin list` for the reason and tell the person in your first reply, naming the fix: [Project setup](.agents/projects/setup.md), step 4. Then use the fallback the step gives, or pause that step when there is none.
 
