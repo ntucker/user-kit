@@ -29,7 +29,7 @@ project on this repo. Plain agent sessions follow `AGENTS.md` alone.
 - Default for advisors and subagents: the strongest model (latest Fable). Exceptions:
   - Haiku: post-push reviews.
   - Sonnet: simple merge conflicts, the autoland review, and every check (test and lint runs, browser checks, device checks); judge its results yourself.
-- Brainstorming (open-ended choices made with the person, such as a name or a look): its own thread, on the strongest model at low effort unless the person says otherwise.
+- Brainstorming (open-ended choices made with the person, such as a name or a look): its own thread, on the strongest model at low effort unless the person says otherwise. Nothing goes into code until the person approves a choice in their own words.
 - The coordinator keeps a worker on all ready work ("Follow-ups"), unless the person set a cap or token budget in project memory, for the window they named.
 - Workers rely on the skills (Skill tool) and workflows (Workflow tool) of the factory and user-kit plugins, named `factory:<name>` and `user-kit:<name>`. Claude Code disables a plugin whose dependency is missing without saying so in the session, so at the start of every session, coordinator included, confirm both plugins' skills are listed. If either is missing, run `claude plugin list` for the reason and tell the person in your first reply, naming the fix: [Project setup](.agents/projects/setup.md), step 4. Then use the fallback the step gives, or pause that step when there is none.
 
@@ -37,7 +37,7 @@ project on this repo. Plain agent sessions follow `AGENTS.md` alone.
 
 Every push restarts CI, step 6 and, once the PR is ready, Bugbot and the sign-off review, so push each finished round of changes together, not each fix.
 
-1. Branch from `main`. Stack a PR on another only when it needs that PR's unmerged code; then rebase your own branches (`--force-with-lease`) and say "merge #N first". Rebasing applies only to your own stacked branches; update any other PR from its base with a merge commit, because force-pushing a shared branch drops others' commits.
+1. Branch from a freshly fetched `origin/main`. Stack a PR on another only when it needs that PR's unmerged code; then rebase your own branches (`--force-with-lease`) and say "merge #N first". Rebasing applies only to your own stacked branches; update any other PR from its base with a merge commit, because force-pushing a shared branch drops others' commits.
 2. Never push throwaway branches (workers cannot delete remote branches).
 3. Open the PR as a draft and watch it right away (`subscribe_pr_activity`). Mark it ready for review once step 7 and the step 6 of its last push are done, so Bugbot (which skips drafts) and the sign-off reviewer review the code you mean to land.
 4. Address every Bugbot comment and every comment from the sign-off reviewer ("This repository"). Verify each claim against the code first; push back on the PR when it is wrong. Reply on each Bugbot thread with the fix or the answer, then resolve it.

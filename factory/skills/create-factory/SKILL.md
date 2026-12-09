@@ -29,14 +29,14 @@ Every factory has two files, which the process and every later task read. Add wh
 
 ## The brand
 
-For an app, and anything else only when the person asks, the name, theme and logo are settled in a brainstorm with the person in a thread of its own, so the setup never waits on them.
+For an app, or when the person asks, the name, theme and logo are settled in a brainstorm with the person in a thread of its own, so the setup never waits on them.
 
-1. The setup keeps what the person settled, such as a name they gave, and uses placeholders for the rest, swappable in one place as [App scaffold](references/app.md) describes: the repository's name, a neutral grey theme in light and dark, a monogram logo. A look they described is the brainstorm's direction, not the theme.
-2. Once the setup's pull request is open, have a brainstorming thread started, on the strongest model (the latest Fable, else Opus) at low effort: in a Claude project by the coordinator (by you if you are it, otherwise ask with `message_coordinator`, naming the model and effort), elsewhere by the person in a new session. Its brief stands alone and gives:
+1. The setup keeps what the person settled and uses placeholders for the rest, swappable in one place as [App scaffold](references/app.md) describes: the repository's name, a neutral grey theme in light and dark, a monogram logo. A look they described is the brainstorm's direction, not the theme.
+2. Once the setup's pull request is open, have a brainstorming thread started, on the strongest model (the latest Fable, else Opus) at low effort: in a Claude project by the coordinator (ask it with `message_coordinator` unless you are it), elsewhere by the person in a new session. Its brief stands alone and gives:
    - the purpose, the platforms, what the person settled (it stays unless they reopen it), and the look's direction;
    - the setup's pull request and where the placeholders live;
    - its model and effort, which it asks the person to set in its first message if only they can;
-   - the work: offer a few distinct sets of name, theme (light and dark each a place in the concept) and logo, drawn so the person sees them. Change no code until the person approves a set in their own words. Then watch the setup's pull request until it merges, and replace the placeholders in one pull request branched from `origin/main` fetched after the merge, following the repository's `PROJECTS.md`.
+   - the work: offer a few distinct sets of name, theme (light and dark each a place in the concept) and logo, drawn so the person sees them. Change no code until the person approves a set in their own words. Then watch the setup's pull request until it merges, and replace the placeholders in one pull request, following the repository's `PROJECTS.md`.
 
 ## The process
 
@@ -78,7 +78,7 @@ The setup is one pull request, the repository's first when it is new, for the pe
 - Ask how thorough reviews should be: simplify and clean-code again on what each later push changed (the default), or once per PR to spend fewer tokens. For once per PR, edit that step in `PROJECTS.md`.
 - List the steps only they can do. On the repository: give Claude's GitHub App access, allow squash merging, and add Cursor Bugbot and a Staff reviewer for it, from the bot template whose link you give them (https://x.ai/bot/qxiHkZRVsbD_Xo7-Faxxi); without these every PR waits for their merge. Then, once the pull request is merged, send the setup line from the README in their project chat.
 
-The setup's pull request, and the brand thread if one started, are all this skill delivers. With a brand thread, link it if you can and say the brand is a placeholder until they approve one there. Nothing of the product is started before it merges and the project is set up, because only then are the process and its skills in place. For a new repository, end the reply with:
+The setup's pull request is all this skill delivers, plus the brand thread if one started: link it if you can and say the brand is a placeholder until they approve one there. Nothing of the product is started before it merges and the project is set up, because only then are the process and its skills in place. For a new repository, end the reply with:
 
 - The product is specified in full (a written spec, or an existing product to recreate; a name and a purpose are not one): what the project builds first, the design direction it will follow, and anything in the spec this setup cannot carry.
 - Otherwise: the questions whose answers would let the first plan be written, about what it should do for whom and its design direction, not how to build it.

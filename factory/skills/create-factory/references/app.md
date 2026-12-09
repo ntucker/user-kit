@@ -4,7 +4,7 @@ The person's apps start from these choices. Each holds unless they say otherwise
 
 Ask with the rest in "Before starting":
 
-- The look, as a short concept of the app's own, if they have one: the brand thread's direction.
+- The look, as a short concept of the app's own, if they have one.
 - The platforms: web, Android, iOS, or any mix. Unanswered, assume web plus the phone platforms their computer can build.
 
 And say what the idea needs that a public site with no server can't give (a server, accounts, shared data, a secret), and ask how they want it provided.
