@@ -29,12 +29,14 @@ CURSOR_ROOT = ("skills", "agents", "rules", "hooks")  # the Cursor user-kit plug
 LISTED = ("user-kit", "factory")  # the Claude plugins to publish; their dependencies ship with them
 MAINTAINER_NOTES = ("hooks/cursor-desktop-check.md",)
 # Text in shipped files that points at main, and what the release says instead, so that what
-# the release installs, links to and updates from is the release branch.
+# the release installs, links to and updates from is the release branch. The third field, when set,
+# names the one place a rewrite must match, exactly once, or the release would compare template
+# versions with main's.
 TO_RELEASE = (
-    (re.compile(r"marketplace add ntucker/user-kit(?![#\w/.-])"), "marketplace add ntucker/user-kit#release"),
-    (re.compile(r"ntucker/user-kit/(tree|blob)/main/"), r"ntucker/user-kit/\1/release/"),
-    (re.compile(r"ntucker/user-kit/git/trees/main:"), "ntucker/user-kit/git/trees/release:"),
-    (SYNC_BRANCH := re.compile(r'^BRANCH = "main"', re.M), 'BRANCH = "release"'),  # sync_process.py's clone
+    (re.compile(r"marketplace add ntucker/user-kit(?![#\w/.-])"), "marketplace add ntucker/user-kit#release", None),
+    (re.compile(r"ntucker/user-kit/(tree|blob)/main/"), r"ntucker/user-kit/\1/release/", None),
+    (re.compile(r"--branch main (https://github\.com/ntucker/user-kit)(?![\w.-])"), r"--branch release \1", "setup.md's weekly version check"),
+    (re.compile(r'^BRANCH = "main"', re.M), 'BRANCH = "release"', "sync_process.py's clone"),
 )
 VERSION = re.compile(r"(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)")
 
@@ -124,17 +126,19 @@ def copy_tree(out: Path, plugins: dict[str, str], folders: list[str]) -> None:
 
 
 def point_at_release(out: Path) -> None:
-    """Rewrite TO_RELEASE in every shipped text file; fail unless sync_process.py now clones release."""
-    synced = 0
+    """Rewrite TO_RELEASE in every shipped text file; fail unless each rewrite that names its place matched once."""
+    found = {place: 0 for _, _, place in TO_RELEASE if place}
     for path in [*out.rglob("*.md"), *out.rglob("*.py"), *out.rglob("*.sh")]:
         text = original = path.read_text()
-        for main, release in TO_RELEASE:
+        for main, release, place in TO_RELEASE:
             text, count = main.subn(release, text)
-            synced += count if main is SYNC_BRANCH else 0
+            if place:
+                found[place] += count
         if text != original:
             path.write_text(text)
-    if synced != 1:
-        sys.exit(f'Found {synced} BRANCH = "main" lines to point at the release branch; sync_process.py should hold one')
+    for place, count in found.items():
+        if count != 1:
+            sys.exit(f"Found {count} matches to point at the release branch where {place} should hold one")
 
 
 def write_manifests(out: Path, plugins: dict[str, str], folders: list[str], version: str) -> None:
