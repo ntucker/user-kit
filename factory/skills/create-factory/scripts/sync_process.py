@@ -119,7 +119,7 @@ def split_section(text: str, heading: str) -> tuple[str, str, str] | None:
         if fence:
             if mark and mark[1][0] == fence[0] and len(mark[1]) >= len(fence) and not line[mark.end():].strip():
                 fence = ""
-        elif mark and not (mark[1][0] == "`" and "`" in line[mark.end():]):  # else an inline code span
+        elif mark and not (mark[1][0] == "`" and "`" in line[mark.end():]):  # a backtick after the run makes it inline code
             fence = mark[1]
         elif start is None and line.strip() == heading.strip():
             start = i
@@ -138,8 +138,7 @@ def heading_of(name: str, template: str) -> str | None:
     return template.split("\n", 1)[0] if name in SECTIONS else None
 
 
-def label(name: str, template: str) -> str:
-    heading = heading_of(name, template)
+def label(name: str, heading: str | None) -> str:
     return f"{name} section {heading.lstrip('# ')!r}" if heading else name
 
 
@@ -147,10 +146,9 @@ class Target:
     """What a template is merged into: its file in the repository, or for a template in SECTIONS its
     section of that file."""
 
-    def __init__(self, repo: Path, name: str, template: str):
+    def __init__(self, repo: Path, name: str, heading: str | None):
         self.path = repo / name
-        heading = heading_of(name, template)
-        self.label = label(name, template)
+        self.label = label(name, heading)
         self.file, self.crlf = read(self.path) if self.path.exists() else (None, False)
         if self.file is None:
             self.parts = None
@@ -208,7 +206,7 @@ def main() -> None:
         elif not record.exists():
             kept = False
             for name, text in new.items():
-                target = Target(repo, name, text)
+                target = Target(repo, name, heading_of(name, text))
                 if target.exists:
                     kept = True
                     print(f"kept      {target.label} (already in the repository, not from the template)")
@@ -226,7 +224,8 @@ def main() -> None:
                 sys.exit("Commit the process files first, so the merge can be reviewed and undone.")
             base = files_of(kit, base_tree(kit, old_id, base_arg))
             for name, text in new.items():
-                target = Target(repo, name, base.get(name, text))
+                # the repository's section still carries the heading of the template it took
+                target = Target(repo, name, heading_of(name, base.get(name, text)))
                 if name not in base:
                     if not target.exists:
                         target.add(text)
@@ -242,7 +241,7 @@ def main() -> None:
                 else:
                     print(f"CONFLICT  {target.label} (take the template's new wording with this repository's values; where the two disagree on a rule, keep the repository's rule and name the place in the pull request)")
             for name in base.keys() - new.keys():
-                print(f"removed upstream: {label(name, base[name])} (carry this repository's values to the file that replaced it, then delete it unless the repository still uses it)")
+                print(f"removed upstream: {label(name, heading_of(name, base[name]))} (carry this repository's values to the file that replaced it, then delete it unless the repository still uses it)")
             print(AFTER_UPDATE)
         write(record, new_id + "\n")
         if unresolved(repo, new):
