@@ -17,7 +17,7 @@ it once the required checks and the sign-off review pass. The agents follow
 You do this once per project.
 
 1. On claude.ai, open Code, then Projects, then New project. Under Context, add `<owner>/<repo>`
-   (or your fork) and <its upstream repositories>.
+   (or your fork) and `<its upstream repositories>`.
 
    ![The New project dialog with a repository added under Context](https://github.com/ntucker/user-kit/blob/main/factory/docs/images/new-project.png?raw=true)
 
@@ -51,12 +51,15 @@ You do this once per project.
 
 ## Work in the project
 
-- Ask for a change in the project chat. The coordinator starts a worker thread for it. When no
-  asked-for work is ready, it starts on the repository's oldest open issue. To limit how many
-  workers run or how many tokens they spend, tell the coordinator.
+- Ask for a change in the project chat. The coordinator starts a worker thread for it. Work that
+  is ready but not started waits in a shared work queue. When nothing in the queue is ready, the
+  coordinator starts one worker on the oldest open issue that no queued item covers. To limit how
+  many workers run or how many tokens they spend, tell the coordinator.
 - Answer the decision cards that workers post in their threads. They ask when a choice changes what
   you asked for, or needs access only you can give.
-- A pull request for work you asked for merges on its own once every check `PROJECTS.md` requires
-  and the sign-off review pass. It waits for a person to merge it if it changes a file that sets the
-  rules, such as `PROJECTS.md`, `AGENTS.md` or `.github/` ([Autoland](../.agents/projects/autoland.md)
-  lists them all). It also waits if your GitHub account cannot merge on the repository.
+- A pull request for work you asked for merges on its own once every check `PROJECTS.md` requires,
+  the sign-off review, and a last automated review before merging all pass. If `PROJECTS.md` names
+  no required check or no sign-off review, the pull request waits for a person to merge it. It also
+  waits if it changes a file that sets the rules, such as `PROJECTS.md`, `AGENTS.md` or `.github/`
+  ([Autoland](../.agents/projects/autoland.md) lists them all), or if your GitHub account cannot
+  merge on the repository.
