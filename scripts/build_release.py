@@ -29,17 +29,15 @@ CURSOR_ROOT = ("skills", "agents", "rules", "hooks")  # the Cursor user-kit plug
 LISTED = ("user-kit", "factory")  # the Claude plugins to publish; their dependencies ship with them
 MAINTAINER_NOTES = ("hooks/cursor-desktop-check.md",)
 # Text in shipped files that points at main, and what the release says instead, so that what
-# the release installs, links to and updates from is the release branch.
-SYNC_BRANCH = re.compile(r'^BRANCH = "main"', re.M)
-VERSION_CHECK = re.compile(r"--branch main (https://github\.com/ntucker/user-kit)(?![\w.-])")
+# the release installs, links to and updates from is the release branch. A rewrite that names the
+# one place it must match is required there exactly once, or the release would compare template
+# versions with main's.
 TO_RELEASE = (
-    (re.compile(r"marketplace add ntucker/user-kit(?![#\w/.-])"), "marketplace add ntucker/user-kit#release"),
-    (re.compile(r"ntucker/user-kit/(tree|blob)/main/"), r"ntucker/user-kit/\1/release/"),
-    (VERSION_CHECK, r"--branch release \1"),
-    (SYNC_BRANCH, 'BRANCH = "release"'),
+    (re.compile(r"marketplace add ntucker/user-kit(?![#\w/.-])"), "marketplace add ntucker/user-kit#release", None),
+    (re.compile(r"ntucker/user-kit/(tree|blob)/main/"), r"ntucker/user-kit/\1/release/", None),
+    (re.compile(r"--branch main (https://github\.com/ntucker/user-kit)(?![\w.-])"), r"--branch release \1", "setup.md's weekly version check"),
+    (re.compile(r'^BRANCH = "main"', re.M), 'BRANCH = "release"', "sync_process.py's clone"),
 )
-# Rewrites that must each match exactly once, or the release would compare template versions with main's.
-ONCE = {SYNC_BRANCH: "sync_process.py's clone", VERSION_CHECK: "setup.md's weekly version check"}
 VERSION = re.compile(r"(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)")
 
 
@@ -128,19 +126,19 @@ def copy_tree(out: Path, plugins: dict[str, str], folders: list[str]) -> None:
 
 
 def point_at_release(out: Path) -> None:
-    """Rewrite TO_RELEASE in every shipped text file; fail unless each ONCE rewrite matched once."""
-    found = dict.fromkeys(ONCE, 0)
+    """Rewrite TO_RELEASE in every shipped text file; fail unless each rewrite that names its place matched once."""
+    found = {place: 0 for _, _, place in TO_RELEASE if place}
     for path in [*out.rglob("*.md"), *out.rglob("*.py"), *out.rglob("*.sh")]:
         text = original = path.read_text()
-        for main, release in TO_RELEASE:
+        for main, release, place in TO_RELEASE:
             text, count = main.subn(release, text)
-            if main in found:
-                found[main] += count
+            if place:
+                found[place] += count
         if text != original:
             path.write_text(text)
-    for main, count in found.items():
+    for place, count in found.items():
         if count != 1:
-            sys.exit(f"Found {count} matches of {main.pattern!r} to point at the release branch; {ONCE[main]} should hold one")
+            sys.exit(f"Found {count} lines to point at the release branch where {place} should hold one")
 
 
 def write_manifests(out: Path, plugins: dict[str, str], folders: list[str], version: str) -> None:
