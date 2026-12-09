@@ -36,7 +36,7 @@ For an app, and anything else only when the person asks, the name, theme and log
    - the purpose, the platforms, what the person settled (it stays unless they reopen it), and the look's direction;
    - the setup's pull request and where the placeholders live;
    - its model and effort, which it asks the person to set in its first message if only they can;
-   - the work: offer a few distinct sets of name, theme (light and dark each a place in the concept) and logo, drawn so the person sees them. Change no code until the person approves a set in their own words. Then watch the setup's pull request until it merges, and replace the placeholders in one pull request from the merged `origin/main`, following the repository's `PROJECTS.md`.
+   - the work: offer a few distinct sets of name, theme (light and dark each a place in the concept) and logo, drawn so the person sees them. Change no code until the person approves a set in their own words. Then watch the setup's pull request until it merges, and replace the placeholders in one pull request branched from `origin/main` fetched after the merge, following the repository's `PROJECTS.md`.
 
 ## The process
 
