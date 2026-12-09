@@ -69,9 +69,9 @@ let options: Options = {
   archiveAfterDays: DEFAULT_ARCHIVE_DAYS,
 };
 
-/** The queue file as the agent should read it: a relative path is under its working directory */
+/** The queue file as the agent should read it: a relative path resolves from its working directory */
 const whereFile = () =>
-  /^([/\\]|[A-Za-z]:)/.test(options.file) ? options.file : `${options.file} in the working directory`;
+  /^([/\\]|[A-Za-z]:)/.test(options.file) ? options.file : `${options.file}, relative to the working directory`;
 
 /** The archive file: the option, or the queue file's name with .archive.jsonl */
 const archivePath = () => options.archive || options.file.replace(/(\.json)?$/, '.archive.jsonl');

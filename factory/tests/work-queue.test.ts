@@ -379,7 +379,7 @@ describe('the plugin', () => {
       addWaits: [{ kind: 'decision', ask: 'Go?' }],
     });
     expect(text).toContain('#1 First');
-    expect(text).toContain(`This started a new queue file: ${FILE} in the working directory`);
+    expect(text).toContain(`This started a new queue file: ${FILE}, relative to the working directory`);
     expect(fs.read().items).toEqual([
       item(1, { title: 'First', brief: 'Start here', waits: [{ kind: 'decision', ask: 'Go?' }] }),
     ]);
