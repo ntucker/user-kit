@@ -40,7 +40,7 @@ The brief stands alone, since the thread sees nothing of this session:
 - The repository, the setup's pull request, and where the placeholders live.
 - The model and effort it runs on. Where only the person can change a session's model or effort, it asks them to in its first message, in one line.
 - The work: brainstorm with the person. Offer a few distinct directions, each a name, a theme (colors and fonts, light and dark each a place in the concept) and a logo, with the logo drawn and the colors shown so they can see them. Develop what they react to. Nothing goes into the code until the person approves the whole set in their own words ("LGTM", "ship it").
-- After approval: once the setup's pull request has merged (watch it until then), replace the placeholders in one pull request from `main`, following the repository's `PROJECTS.md`.
+- After approval: once the setup's pull request has merged (watch it until then), replace the placeholders in one pull request from the merged `origin/main`, following the repository's `PROJECTS.md`.
 
 ## The process
 
