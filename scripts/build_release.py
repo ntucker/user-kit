@@ -33,7 +33,7 @@ MAINTAINER_NOTES = ("hooks/cursor-desktop-check.md",)
 TO_RELEASE = (
     (re.compile(r"marketplace add ntucker/user-kit(?![#\w/.-])"), "marketplace add ntucker/user-kit#release"),
     (re.compile(r"ntucker/user-kit/(tree|blob)/main/"), r"ntucker/user-kit/\1/release/"),
-    (re.compile(r"ntucker/user-kit/git/trees/main:"), "ntucker/user-kit/git/trees/release:"),
+    (re.compile(r"--branch main (https://github\.com/ntucker/user-kit)\b"), r"--branch release \1"),  # setup.md's version check
     (SYNC_BRANCH := re.compile(r'^BRANCH = "main"', re.M), 'BRANCH = "release"'),  # sync_process.py's clone
 )
 VERSION = re.compile(r"(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)")

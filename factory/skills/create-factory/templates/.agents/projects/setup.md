@@ -75,7 +75,9 @@ Save any worker cap or budget the person sets to project memory.
 These process files came from a template that keeps improving. Create a weekly scheduled task with
 this prompt:
 
-> Compare `.agents/projects/template-version` on `main` of this project's repository with
-> `gh api repos/ntucker/user-kit/git/trees/main:factory/skills/create-factory/templates --jq .sha`. If they
+> Compare `.agents/projects/template-version` on `main` of this project's repository with the
+> template's current version, read with
+> `git clone -q --depth 1 --filter=blob:none --no-checkout --branch main https://github.com/ntucker/user-kit <a new scratch folder>`
+> and then `git -C <that folder> rev-parse HEAD:factory/skills/create-factory/templates`. If they
 > are equal, or an open PR or queue item already carries the update, end with no message. Otherwise
 > start a worker to update the process with skill "create-factory".
