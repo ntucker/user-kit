@@ -69,6 +69,10 @@ let options: Options = {
   archiveAfterDays: DEFAULT_ARCHIVE_DAYS,
 };
 
+/** The queue file as the agent should read it: a relative path is under its working directory */
+const whereFile = () =>
+  /^([/\\]|[A-Za-z]:)/.test(options.file) ? options.file : `${options.file} in the working directory`;
+
 /** The archive file: the option, or the queue file's name with .archive.jsonl */
 const archivePath = () => options.archive || options.file.replace(/(\.json)?$/, '.archive.jsonl');
 let poll: Timer | undefined;
@@ -210,7 +214,7 @@ function apply($: EngineInterface, input: ToolInput): Promise<string> {
       // by content: a synced folder's mtimes can be coarse or carried over
       if ((await readIfExists($, options.file)) === text) {
         await write($, ran.queue, day);
-        if (isMissing) ran.text += `\n(This started a new queue file: ${options.file})`;
+        if (isMissing) ran.text += `\n(This started a new queue file: ${whereFile()})`;
         return ran.text;
       }
     }
