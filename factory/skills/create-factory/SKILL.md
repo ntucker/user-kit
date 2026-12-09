@@ -35,9 +35,9 @@ The repository owns its copy of the process: agents there read only the reposito
 python3 <skill-dir>/scripts/sync_process.py <checkout>
 ```
 
-It adds `PROJECTS.md`, `.agents/projects/` and `docs/plans/README.md`, and records the template version in `.agents/projects/template-version`. Don't copy or compare the templates by hand. Then:
+It adds `PROJECTS.md`, `.agents/projects/`, `docs/plans/README.md` and `docs/contributing-with-claude.md`, and records the template version in `.agents/projects/template-version`. Don't copy or compare the templates by hand. Then:
 
-1. In `PROJECTS.md`, fill in the title, the "This repository" list and the upstream list. The required checks are the jobs that run on a pull request, by the names the workflows give them. Where the repository has none of something (a PR preview, an upstream repository), write "none": the steps that use a value say what happens without it. Leave the other angle-bracket words (`<head>`, `<N>`) and every `{word}` in the other files; the agent doing the work later fills those.
+1. In `PROJECTS.md`, fill in the title, the "This repository" list and the upstream list. In `docs/contributing-with-claude.md`, fill in `<owner>/<repo>` and the upstream repositories. The required checks are the jobs that run on a pull request, by the names the workflows give them. Where the repository has none of something (a PR preview, an upstream repository), write "none": the steps that use a value say what happens without it. Leave the other angle-bracket words (`<head>`, `<N>`) and every `{word}` in the other files; the agent doing the work later fills those.
 2. A PR preview comes from whatever hosts the repository's site. Its line gives the address for a PR and the signal that the preview serves the head (a bot comment or a deployment that names the commit), since autoland waits on that signal. Add the preview deploy if the repository has a site and lacks it.
 3. Add the README section below.
 
@@ -45,19 +45,11 @@ If the script says it `kept` a file, the repository already had process files of
 
 The README says how to build and run the project locally as CI does, and:
 
-````markdown
+```markdown
 ## Contributing with Claude
 
-To work on this repo through a Claude project on claude.ai:
-
-1. Create a project and attach `<owner>/<repo>` (or your fork) and <its upstream repositories>.
-2. Install the [factory plugin](https://github.com/ntucker/user-kit/tree/main/factory).
-3. Send this in the project chat, then paste the text the coordinator replies with into the project's instructions:
-
-   ```text
-   Set up this project: read .agents/projects/setup.md from main in <owner>/<repo> and follow it.
-   ```
-````
+Agents in a Claude project on claude.ai can take a change to this repository from idea to merged pull request: you ask for it in the project chat, and a worker opens the pull request, reviews it, and merges it once the checks pass. [Contributing with Claude](docs/contributing-with-claude.md) shows how to set up a project and work in it.
+```
 
 ## Delivering
 
@@ -74,4 +66,4 @@ The setup's pull request is all this skill delivers. Nothing of the product is s
 
 ## Updating the process
 
-On a branch, with the process files committed, run `python3 <skill-dir>/scripts/sync_process.py <checkout>`. It merges what changed in the templates since the recorded version into the repository's files, leaves what the repository changed, and prints what to do with each file it touched and with the result. It leaves the README alone: bring its "Contributing with Claude" steps level with the sample under "The process", keeping the repository's names and the lines it added. The result is one pull request for the person to merge.
+On a branch, with the process files committed, run `python3 <skill-dir>/scripts/sync_process.py <checkout>`. It merges what changed in the templates since the recorded version into the repository's files, leaves what the repository changed, and prints what to do with each file it touched and with the result. It leaves the README alone: bring its "Contributing with Claude" section level with the sample under "The process", keeping the lines the repository added; the setup steps it used to hold now live in `docs/contributing-with-claude.md`. The result is one pull request for the person to merge.
