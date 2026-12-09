@@ -39,8 +39,8 @@ SECTIONS = ("README.md",)
 HEADING = re.compile(r" {0,3}(#{1,6})(?:[ \t]+(.*?))?(?:[ \t]+#+)?[ \t]*")
 FENCE = re.compile(r"[ \t]*(`{3,}|~{3,})")  # any indent: a fence in a list item is indented
 HTML_END = {"<!--": "-->", "<pre": "</pre>", "<script": "</script>", "<style": "</style>", "<textarea": "</textarea>"}
-# Markdown inside these HTML blocks is text; a tag name ends at a space, ">" or the line's end.
-HTML_BLOCK = re.compile(r"[ \t]*(<!--|(?:" + "|".join(t for t in HTML_END if t != "<!--") + r")(?=[\s>]|$))", re.I)
+# Markdown inside these HTML blocks is text (indented 4 or more, the line is code); a tag name ends at a space or ">".
+HTML_BLOCK = re.compile(r" {0,3}(<!--|(?:" + "|".join(t for t in HTML_END if t != "<!--") + r")(?=[\s>]))", re.I)
 INLINE = re.compile(r"\[([^\]]*)\]\([^)]*\)|[*_`]")  # a link (kept: its text) or emphasis and code marks
 AFTER_UPDATE = """
 Read the whole diff before committing. Text that merged cleanly can still be wrong here: a new
