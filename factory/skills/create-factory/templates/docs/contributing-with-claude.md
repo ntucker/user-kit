@@ -16,10 +16,19 @@ it once the required checks and the sign-off review pass. The agents follow
 
 You do this once per project.
 
-1. On claude.ai, create a project. Attach `<owner>/<repo>` (or your fork) and <its upstream
-   repositories>.
-2. Open the project's settings, then Cloud environment, then the gear beside the environment. Add
-   these lines to Setup script:
+1. On claude.ai, open Code, then Projects, then New project. Under Context, add `<owner>/<repo>`
+   (or your fork) and <its upstream repositories>.
+
+   ![The New project dialog with a repository added under Context](https://github.com/ntucker/user-kit/blob/main/factory/docs/images/new-project.png?raw=true)
+
+2. In the project, open the settings (the gear at the top of the chat), then Environment. Choose a
+   cloud environment, then select Edit.
+
+   ![Project settings, Environment, with a cloud environment chosen](https://github.com/ntucker/user-kit/blob/main/factory/docs/images/environment.png?raw=true)
+
+3. Open Setup script and add these lines:
+
+   ![The Edit cloud environment dialog with its Setup script entry](https://github.com/ntucker/user-kit/blob/main/factory/docs/images/edit-environment.png?raw=true)
 
    ```sh
    claude plugin marketplace add ntucker/user-kit
@@ -27,17 +36,18 @@ You do this once per project.
    ```
 
    They install the [factory plugin](https://github.com/ntucker/user-kit/tree/main/factory), which
-   the agents use, and the user-kit plugin it depends on.
-3. Send this in the project chat:
+   the agents use, and the user-kit plugin it depends on. Every project that uses this cloud
+   environment gets them.
+4. Send this in the project chat:
 
    ```text
    Set up this project: read .agents/projects/setup.md from main in <owner>/<repo> and follow it.
    ```
 
-4. Answer the coordinator's questions about the project's goal and scope. The coordinator is the
+5. Answer the coordinator's questions about the project's goal and scope. The coordinator is the
    Claude that answers in the project chat.
-5. Paste the text the coordinator gives you into the project's instructions, and add the block it
-   gives you to the setup script.
+6. Paste the text the coordinator gives you into the settings, under General, "What do you want to
+   work on?". Add the block it gives you to the setup script.
 
 ## Work in the project
 
