@@ -4,7 +4,7 @@ The person's apps start from these choices. Each holds unless they say otherwise
 
 Ask with the rest in "Before starting":
 
-- The look, as a short concept of the app's own.
+- The look, as a short concept of the app's own, if they have one. It seeds the brand thread (SKILL.md, "The brand"), which can start without it.
 - The platforms: web, Android, iOS, or any mix. Unanswered, assume web plus the phone platforms their computer can build.
 
 And say what the idea needs that a public site with no server can't give (a server, accounts, shared data, a secret), and ask how they want it provided.
@@ -22,7 +22,7 @@ The scaffold's home screen shows the brand and the purpose, nothing more. `GOALS
 - **Pages**: the export builds only the paths known at build time, so a page for anything else (a symbol, an id the person types or makes) takes it as a search param, read after the first render.
 - **Browser-only libraries**: a library that needs the DOM (a chart, a board) runs in an Expo DOM component, so phones keep the feature.
 - **State**: Reactive Data Client, on-device work included; no other state library. Its skills ship inside its packages: install `@data-client/react`, then follow the skill "data-client-setup" found in `node_modules/@data-client/core/skills`, which links and commits the rest.
-- **UI**: Silk (`@reactive/silk-native`, the person's design system, from `reactive/silk`: installed from npm once it is published there, until then from tarballs built from that repo and committed). Themed from the look and never stock: light and dark are each a place in the concept. The brand is the app's own: colors, fonts, and a logo and icons drawn by a script.
+- **UI**: Silk (`@reactive/silk-native`, the person's design system, from `reactive/silk`: installed from npm once it is published there, until then from tarballs built from that repo and committed). Themed from the look and never stock: light and dark are each a place in the concept. The brand is the app's own: colors, fonts, and a logo and icons drawn by a script. The name, colors and fonts live in one module that the theme and the screens read, and the logo script draws from it, so the brand thread swaps the placeholders in one place.
 - **UI rules**: explanations live in tooltips (a tap on a phone), not text blocks; a control that does nothing right now is shown disabled; icons over text labels; each area of a screen has one way to change what it shows; motion is springs, and gestures run on the UI thread.
 - **Storage**: on an origin other sites share (a GitHub Pages project site), everything an app saves in the browser is named with the app's prefix, and a preview adds its own.
 - **Checks**: format, lint, typecheck and tests, and a layout check that opens the exported site in a real browser at phone sizes (each page fits the screen, nothing is clipped or overlaps); all run in CI and before any task is called done.
