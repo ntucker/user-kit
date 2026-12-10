@@ -202,7 +202,8 @@ else:
             except yaml.YAMLError: wf = {}
             on = (wf.get('on', wf.get(True)) or {}) if isinstance(wf, dict) else {}  # YAML reads a bare `on` key as True
             push = on.get('push') if isinstance(on, dict) else None
-            ignored = (push.get('paths-ignore') or []) if isinstance(push, dict) else []
+            ignored = push.get('paths-ignore') if isinstance(push, dict) else None
+            ignored = [ignored] if isinstance(ignored, str) else ignored if isinstance(ignored, list) else []
             rules = {'arm64 only': re.search(r'reactNativeArchitectures=["\']?arm64-v8a["\']?(?![\w,-])', text),
                      'Gradle cache': re.search(r'gradle/actions/setup-gradle@', text), 'build cache': re.search(r'--build-cache', text),
                      'skips Markdown-only pushes': '**/*.md' in ignored or '**.md' in ignored}
