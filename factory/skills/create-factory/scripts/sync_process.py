@@ -110,11 +110,11 @@ def write(path: Path, text: str, crlf: bool = False) -> None:
 
 
 def split_section(text: str, bounds: tuple[str, str]) -> tuple[str, str, str] | None:
-    """`text` split around its lines from one equal to `bounds[0]` through the next equal to `bounds[1]`;
-    None without them."""
+    """`text` split around its lines from one equal to `bounds[0]` through the next equal to `bounds[1]`,
+    surrounding spaces aside; None without them."""
     lines = (text if text.endswith("\n") else text + "\n").splitlines(keepends=True)
     stripped = [line.strip() for line in lines]
-    first, last = (b.strip() for b in bounds)
+    first, last = bounds
     try:
         start = stripped.index(first)
         end = stripped.index(last, start + 1) + 1
@@ -125,8 +125,8 @@ def split_section(text: str, bounds: tuple[str, str]) -> tuple[str, str, str] | 
 
 def bounds_of(name: str, template: str) -> tuple[str, str] | None:
     """The marker lines that find a SECTIONS template's section: its first and last lines."""
-    lines = template.strip("\n").split("\n")
-    return (lines[0], lines[-1]) if name in SECTIONS else None
+    lines = template.strip().split("\n")
+    return (lines[0].strip(), lines[-1].strip()) if name in SECTIONS else None
 
 
 def label(name: str) -> str:
