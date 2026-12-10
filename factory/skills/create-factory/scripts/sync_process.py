@@ -51,7 +51,7 @@ BLOCK_TAGS = (
 HTML_TO_BLANK = re.compile(r" {0,3}</?(?:" + "|".join(BLOCK_TAGS) + r")(?=[ \t>]|/>|$)", re.I)
 INLINE_LINK = re.compile(r"\[([^\]]*)\]\([^)]*\)")
 REF_LINK = re.compile(r"\[([^\]]*)\](?:\[([^\]]*)\])?")  # [text][label], [text][] or [text]: a link only if label is defined
-LINK_DEF = re.compile(r" {0,3}\[([^\]]+)\]:", re.M)
+LINK_DEF = re.compile(r" {0,3}\[([^\]]+)\]:")  # matched at a line start
 BLANK = "\n"  # html_end for a block that a blank line ends
 AFTER_UPDATE = """
 Read the whole diff before committing. Text that merged cleanly can still be wrong here: a new
@@ -139,14 +139,9 @@ def heading_key(line: str, defined: frozenset[str] = frozenset()) -> tuple[int, 
     return len(found[1]), normal(text)
 
 
-def split_section(text: str, heading: str) -> tuple[str, str, str] | None:
-    """`text` split around the section under `heading`, which runs to the next heading of its level or
-    above outside code fences and HTML blocks, without its trailing blank lines; None when there is no such
-    heading."""
-    key = heading_key(heading)
-    defined = frozenset(normal(m) for m in LINK_DEF.findall(text))
-    lines = (text if text.endswith("\n") else text + "\n").splitlines(keepends=True)
-    start, end, fence, html_end = None, len(lines), "", ""
+def markdown_lines(lines: list[str]):
+    """The index and text of each line outside code fences and HTML blocks."""
+    fence, html_end = "", ""
     for i, line in enumerate(lines):
         mark = FENCE.match(line)
         if fence:
@@ -161,7 +156,20 @@ def split_section(text: str, heading: str) -> tuple[str, str, str] | None:
             html_end = HTML_END[html[1].lower()]
         elif HTML_TO_BLANK.match(line):
             html_end = BLANK
-        elif start is None and heading_key(line, defined) == key:
+        else:
+            yield i, line
+
+
+def split_section(text: str, heading: str) -> tuple[str, str, str] | None:
+    """`text` split around the section under `heading`, which runs to the next heading of its level or
+    above outside code fences and HTML blocks, without its trailing blank lines; None when there is no such
+    heading."""
+    key = heading_key(heading)
+    lines = (text if text.endswith("\n") else text + "\n").splitlines(keepends=True)
+    defined = frozenset(normal(m[1]) for _, line in markdown_lines(lines) if (m := LINK_DEF.match(line)))
+    start, end = None, len(lines)
+    for i, line in markdown_lines(lines):
+        if start is None and heading_key(line, defined) == key:
             start = i
         elif start is not None and (found := heading_key(line, defined)) and found[0] <= key[0]:
             end = i
