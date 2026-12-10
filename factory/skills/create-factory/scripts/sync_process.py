@@ -126,8 +126,10 @@ def split_section(text: str, bounds: tuple[str, str]) -> tuple[str, str, str] | 
 
 def bounds_of(name: str, template: str) -> tuple[str, str] | None:
     """The marker lines that find a SECTIONS template's section: its first and last lines."""
+    if name not in SECTIONS:
+        return None
     lines = template.strip().split("\n")
-    return (lines[0].strip(), lines[-1].strip()) if name in SECTIONS else None
+    return lines[0].strip(), lines[-1].strip()
 
 
 def label(name: str) -> str:
@@ -136,18 +138,20 @@ def label(name: str) -> str:
 
 class Target:
     """What a template is merged into: its file in the repository, or for a template in SECTIONS its
-    section of that file."""
+    section of that file, found by the first of `bounds` (marker lines) that matches."""
 
-    def __init__(self, repo: Path, name: str, bounds: tuple[str, str] | None):
+    def __init__(self, repo: Path, name: str, *bounds: tuple[str, str] | None):
         self.path = repo / name
         self.label = label(name)
         self.file, self.crlf = read(self.path) if self.path.exists() else (None, False)
-        if self.file is None:
-            self.parts = None
-        elif bounds is None:
-            self.parts = ("", self.file, "")
-        else:
-            self.parts = split_section(self.file, bounds)
+        self.parts, self.found_by = None, None
+        for each in bounds if self.file is not None else ():
+            self.parts = ("", self.file, "") if each is None else split_section(self.file, each)
+            if self.parts:
+                self.found_by = each
+                break
+        # found by older marker lines whose last line the template replaced: lines after it are now outside
+        self.last_moved = self.found_by is not None and self.found_by[1] != bounds[0][1]
 
     @property
     def exists(self) -> bool:
@@ -156,7 +160,7 @@ class Target:
     @property
     def appended(self) -> bool:
         """Whether the file was there without the section, so `add` appends to it."""
-        return self.file is not None and self.parts is None
+        return self.file is not None and not self.exists
 
     def add(self, text: str) -> None:
         """Write the template where the repository has none: the file, or the section at its end."""
@@ -208,8 +212,9 @@ def main() -> None:
                     kept = True
                     print(f"kept      {target.label} (already in the repository, not from the template)")
                     continue
+                unmarked = f" ({UNMARKED})" if target.appended else ""
                 target.add(text)
-                print(f"added     {target.label}" + (f" ({UNMARKED})" if target.appended else ""))
+                print(f"added     {target.label}{unmarked}")
             if kept:
                 sys.exit("No version recorded: bring what was kept level with the template, then rerun with --record.")
         else:
@@ -221,17 +226,14 @@ def main() -> None:
                 sys.exit("Commit the process files first, so the merge can be reviewed and undone.")
             base = files_of(kit, base_tree(kit, old_id, base_arg))
             for name, text in new.items():
-                target = Target(repo, name, bounds_of(name, text))
-                fresh = name not in base
-                remarked = False  # found by the recorded template's last line, which the new one replaced
-                if not fresh and not target.exists and bounds_of(name, base[name]) != bounds_of(name, text):
-                    took = Target(repo, name, bounds_of(name, base[name]))  # a section from before the markers changed
-                    target, fresh = (took, False) if took.exists else (target, True)
-                    remarked = took.exists and bounds_of(name, base[name])[1] != bounds_of(name, text)[1]
-                if fresh:
+                now = bounds_of(name, text)
+                took = bounds_of(name, base[name]) if name in base else now  # the markers the repository took
+                target = Target(repo, name, now, took)
+                if name not in base or (not target.exists and took != now):  # new, or never marked by the old lines
                     if not target.exists:
+                        unmarked = f" {UNMARKED}" if target.appended else ""
                         target.add(text)
-                        print(f"added     {target.label} (fill in this repository's values." + (f" {UNMARKED}" if target.appended else "") + ")")
+                        print(f"added     {target.label} (fill in this repository's values.{unmarked})")
                     else:
                         print(f"kept      {target.label} (new in the template, already here: rewrite it as the template with this repository's values, rules and added lines)")
                 elif not target.exists:
@@ -239,9 +241,9 @@ def main() -> None:
                 elif base[name] == text:
                     continue
                 elif target.merge(base[name], text, tmp):
-                    print(f"merged    {target.label}" + (f" ({REMARKED})" if remarked else ""))
+                    print(f"merged    {target.label}" + (f" ({REMARKED})" if target.last_moved else ""))
                 else:
-                    print(f"CONFLICT  {target.label} (take the template's new wording with this repository's values; where the two disagree on a rule, keep the repository's rule and name the place in the pull request" + (f". {REMARKED}" if remarked else "") + ")")
+                    print(f"CONFLICT  {target.label} (take the template's new wording with this repository's values; where the two disagree on a rule, keep the repository's rule and name the place in the pull request" + (f". {REMARKED}" if target.last_moved else "") + ")")
             for name in base.keys() - new.keys():
                 print(f"removed upstream: {label(name)} (carry this repository's values to the file that replaced it, then delete it unless the repository still uses it)")
             print(AFTER_UPDATE)
