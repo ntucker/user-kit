@@ -26,6 +26,7 @@ from __future__ import annotations
 
 import argparse
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -40,11 +41,11 @@ RECORD = ".agents/projects/template-version"
 SECTIONS = ("README.md",)
 UNMARKED = "If the file already had this section without the marker lines, move its values and added lines into the new copy and delete the old one."
 REMARKED = "Its last line changed: if this repository had added lines to the section after the old last line, move them inside the closing marker."
+VALUE = re.compile(r"<[^<>\n]+>")  # a value the repository fills in, such as <owner>/<repo>
 AFTER_UPDATE = """
 Read the whole diff before committing. Text that merged cleanly can still be wrong here: a new
 sentence about something this repository has none of, or one that restates a rule the repository
-changed. Fix it to fit the repository and name it in the pull request. Fill each new angle-bracket
-value in PROJECTS.md, moving it from any file that states it now.
+changed. Fix it to fit the repository and name it in the pull request.
 In the pull request, list what the update changes in how agents work, one line each. A changed step
 in .agents/projects/setup.md is one the project's coordinator has yet to run: name it and tell the
 coordinator."""
@@ -245,6 +246,11 @@ def main() -> None:
                     print(f"merged    {target.label}" + (f" ({REMARKED})" if target.last_moved else ""))
                 else:
                     print(f"CONFLICT  {target.label} (take the template's new wording with this repository's values; where the two disagree on a rule, keep the repository's rule and name the place in the pull request" + (f". {REMARKED}" if target.last_moved else "") + ")")
+                if name in base and target.exists and base[name] != text:
+                    after = read(target.path)[0]
+                    for value in sorted(set(VALUE.findall(text)) - set(VALUE.findall(base[name]))):
+                        if value in after:
+                            print(f"fill      {target.label}: {value} (move it from any file that states it now; where this file already states it, delete the new line)")
             for name in base.keys() - new.keys():
                 print(f"removed upstream: {label(name)} (carry this repository's values to the file that replaced it, then delete it unless the repository still uses it)")
             print(AFTER_UPDATE)
