@@ -9,8 +9,10 @@ lacks is copied in. With one, each file gets a three-way merge: the repository's
 template at the recorded version, and the template now. What the repository changed stays; a
 part both changed is left with conflict markers and reported, and the script exits non-zero
 while any marker remains. A template in SECTIONS is one section of the repository's file, from a
-line equal to the template's first line through one equal to its last (marker lines): it is merged
-there, or added at the end of the file.
+line equal to the template's first line through one equal to its last (marker lines). An update
+finds it by the current template's marker lines, else by those of the recorded one, and merges it
+there; a section found by neither is added at the end of the file, unless its marker lines are
+unchanged (then the repository removed it).
 
 --record        write the current template version and change nothing else: for a repository whose
                 own process files were brought level with the template by hand.
@@ -152,7 +154,7 @@ class Target:
 
     @property
     def appended(self) -> bool:
-        """Whether `add` puts a section into a file that was already there."""
+        """Whether the file was there without the section, so `add` appends to it."""
         return self.file is not None and self.parts is None
 
     def add(self, text: str) -> None:
@@ -218,13 +220,12 @@ def main() -> None:
                 sys.exit("Commit the process files first, so the merge can be reviewed and undone.")
             base = files_of(kit, base_tree(kit, old_id, base_arg))
             for name, text in new.items():
-                # the repository's section carries the marker lines of the template it took
-                target = Target(repo, name, bounds_of(name, base.get(name, text)))
-                new_section = False
-                if name in base and not target.exists and bounds_of(name, text) != bounds_of(name, base[name]):
-                    target = Target(repo, name, bounds_of(name, text))  # it never took the old marker lines
-                    new_section = not target.exists
-                if name not in base or new_section:
+                target = Target(repo, name, bounds_of(name, text))
+                fresh = name not in base
+                if not fresh and not target.exists and bounds_of(name, base[name]) != bounds_of(name, text):
+                    took = Target(repo, name, bounds_of(name, base[name]))  # a section from before the markers changed
+                    target, fresh = (took, False) if took.exists else (target, True)
+                if fresh:
                     if not target.exists:
                         target.add(text)
                         print(f"added     {target.label} (fill in this repository's values." + (f" {UNMARKED}" if target.appended else "") + ")")
