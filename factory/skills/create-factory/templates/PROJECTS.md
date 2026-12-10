@@ -21,6 +21,8 @@ project on this repo. Plain agent sessions follow `AGENTS.md` alone.
 
 - PR preview: <the address of PR `<N>`'s preview, and how to tell it serves the head; or none>.
 
+- Device checks: <which changes need a check on a phone because no other check can show them working there; or none>.
+
 - Waits for the person, besides the paths [Autoland](.agents/projects/autoland.md) lists: <scripts the deploy workflow runs, and any other path that decides what lands>.
 
 ## Roles and models
@@ -53,7 +55,7 @@ Every push restarts CI, step 6 and, once the PR is ready, Bugbot and the sign-of
 
 - A description states what landing the PR does. Its numbers (test counts, timings, match rates) come from one measurement of the PR's final head against its base. Never report or pool runs made while iterating. Say plainly when a case shows no difference.
 - Visible UI changes include screenshots of it built and served locally as the repository's README describes. Add light and dark versions only when the change looks different between the two (colors, theme tokens, images).
-- PRs that `GOALS.md` says to check on a device are checked there and say what was checked. Other PRs say they did not need it.
+- PRs that "This repository" says to check on a device are checked there and say what was checked. Other PRs say they did not need it.
 
 ## Follow-ups
 

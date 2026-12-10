@@ -19,7 +19,7 @@ If the request is for an app, read [App scaffold](references/app.md) first: it a
 
 Every factory has two files, which the process and every later task read. Add whichever is missing:
 
-- `GOALS.md`: the purpose the person gave, who it is for, and which changes need a check on a device, if any. The product is theirs, so features, principles and taglines come from them.
+- `GOALS.md`: the purpose the person gave and who it is for. Which changes need a check on a device is process, so it goes in `PROJECTS.md`. The product is theirs, so features, principles and taglines come from them.
 - `AGENTS.md`: opens by pointing to `GOALS.md`, then carries the choices later work must keep and how to run the checks.
 
 ## The kind of project
