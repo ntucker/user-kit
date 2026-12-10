@@ -69,4 +69,4 @@ The setup's pull request is all this skill delivers, plus, for a brand, its thre
 
 ## Updating the process
 
-On a branch, with the process files committed, run `python3 <skill-dir>/scripts/sync_process.py <checkout>`. It merges what changed in the templates since the recorded version into the repository's files, leaves what the repository changed, and prints what to do with each file it touched and with the result. The result is one pull request for the person to merge.
+On a branch, with the process files committed, run `python3 <skill-dir>/scripts/sync_process.py <checkout>`. It merges what changed in the templates since the recorded version into the repository's files, leaves what the repository changed, and prints what to do with each file it touched and with the result. When a README section's steps moved to a file it now links, such as `docs/contributing-with-claude.md`, move the repository's own lines from those steps into that file, and fill in that file's values. The result is one pull request for the person to merge.
