@@ -26,6 +26,7 @@ from __future__ import annotations
 
 import argparse
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -40,6 +41,8 @@ RECORD = ".agents/projects/template-version"
 SECTIONS = ("README.md",)
 UNMARKED = "If the file already had this section without the marker lines, move its values and added lines into the new copy and delete the old one."
 REMARKED = "Its last line changed: if this repository had added lines to the section after the old last line, move them inside the closing marker."
+# a value the repository fills in: a list item whose value, to the end of its line, starts with an angle-bracket span
+VALUE = re.compile(r"^- [^:\n]+: (`?<.*)$", re.M)
 AFTER_UPDATE = """
 Read the whole diff before committing. Text that merged cleanly can still be wrong here: a new
 sentence about something this repository has none of, or one that restates a rule the repository
@@ -244,6 +247,11 @@ def main() -> None:
                     print(f"merged    {target.label}" + (f" ({REMARKED})" if target.last_moved else ""))
                 else:
                     print(f"CONFLICT  {target.label} (take the template's new wording with this repository's values; where the two disagree on a rule, keep the repository's rule and name the place in the pull request" + (f". {REMARKED}" if target.last_moved else "") + ")")
+                if name in base and target.exists and base[name] != text:
+                    after = read(target.path)[0]
+                    for value in sorted(set(VALUE.findall(text)) - set(VALUE.findall(base[name]))):
+                        if value in after:
+                            print(f"fill      {target.label}: {value} (move it from any file that states it now; where this file already states it, delete the new line)")
             for name in base.keys() - new.keys():
                 print(f"removed upstream: {label(name)} (carry this repository's values to the file that replaced it, then delete it unless the repository still uses it)")
             print(AFTER_UPDATE)
