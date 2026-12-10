@@ -127,8 +127,8 @@ def bounds_of(name: str, template: str) -> tuple[str, str] | None:
     return (lines[0], lines[-1]) if name in SECTIONS else None
 
 
-def label(name: str, bounds: tuple[str, str] | None) -> str:
-    return f"{name} section" if bounds else name
+def label(name: str) -> str:
+    return f"{name} section" if name in SECTIONS else name
 
 
 class Target:
@@ -137,7 +137,7 @@ class Target:
 
     def __init__(self, repo: Path, name: str, bounds: tuple[str, str] | None):
         self.path = repo / name
-        self.label = label(name, bounds)
+        self.label = label(name)
         self.file, self.crlf = read(self.path) if self.path.exists() else (None, False)
         if self.file is None:
             self.parts = None
@@ -149,6 +149,11 @@ class Target:
     @property
     def exists(self) -> bool:
         return self.parts is not None
+
+    @property
+    def appended(self) -> bool:
+        """Whether `add` puts a section into a file that was already there."""
+        return self.file is not None and self.parts is None
 
     def add(self, text: str) -> None:
         """Write the template where the repository has none: the file, or the section at its end."""
@@ -201,7 +206,7 @@ def main() -> None:
                     print(f"kept      {target.label} (already in the repository, not from the template)")
                     continue
                 target.add(text)
-                print(f"added     {target.label}" + (f" ({UNMARKED})" if name in SECTIONS else ""))
+                print(f"added     {target.label}" + (f" ({UNMARKED})" if target.appended else ""))
             if kept:
                 sys.exit("No version recorded: bring what was kept level with the template, then rerun with --record.")
         else:
@@ -213,16 +218,20 @@ def main() -> None:
                 sys.exit("Commit the process files first, so the merge can be reviewed and undone.")
             base = files_of(kit, base_tree(kit, old_id, base_arg))
             for name, text in new.items():
-                bounds = bounds_of(name, text)
-                target = Target(repo, name, bounds)
-                if name not in base or bounds != bounds_of(name, base[name]):  # new, or a section with new markers
+                # the repository's section carries the marker lines of the template it took
+                target = Target(repo, name, bounds_of(name, base.get(name, text)))
+                new_section = False
+                if name in base and not target.exists and bounds_of(name, text) != bounds_of(name, base[name]):
+                    target = Target(repo, name, bounds_of(name, text))  # it never took the old marker lines
+                    new_section = not target.exists
+                if name not in base or new_section:
                     if not target.exists:
                         target.add(text)
-                        print(f"added     {target.label} (fill in this repository's values." + (f" {UNMARKED}" if name in SECTIONS else "") + ")")
+                        print(f"added     {target.label} (fill in this repository's values." + (f" {UNMARKED}" if target.appended else "") + ")")
                     else:
                         print(f"kept      {target.label} (new in the template, already here: rewrite it as the template with this repository's values, rules and added lines)")
                 elif not target.exists:
-                    print(f"skipped   {target.label} (the repository removed or renamed it)")
+                    print(f"skipped   {target.label} (the repository removed or renamed it" + (", or changed a marker line" if name in SECTIONS else "") + ")")
                 elif base[name] == text:
                     continue
                 elif target.merge(base[name], text, tmp):
@@ -230,7 +239,7 @@ def main() -> None:
                 else:
                     print(f"CONFLICT  {target.label} (take the template's new wording with this repository's values; where the two disagree on a rule, keep the repository's rule and name the place in the pull request)")
             for name in base.keys() - new.keys():
-                print(f"removed upstream: {label(name, bounds_of(name, base[name]))} (carry this repository's values to the file that replaced it, then delete it unless the repository still uses it)")
+                print(f"removed upstream: {label(name)} (carry this repository's values to the file that replaced it, then delete it unless the repository still uses it)")
             print(AFTER_UPDATE)
         write(record, new_id + "\n")
         if unresolved(repo, new):
