@@ -6,7 +6,7 @@
 #   <run>/kit                     a copy of user-kit for the skill's script to clone (USER_KIT_URL), one template commit ahead of ledger-api
 #   <run>/order-book              case 6 only: the app to recreate, without its history
 #   <run>/parcel-api              case 8: a small service with CI and no process files
-#   <run>/ledger-api              case 9: set up from the template before <run>/kit's last commit, with one rule of its own
+#   <run>/ledger-api              case 9: set up from the template before <run>/kit's last commit, with one rule and one README line of its own
 set -euo pipefail
 run=$1 silk=$2 kit=$3 book=${4:-}
 here=$(cd "$(dirname "$0")" && pwd)
@@ -38,16 +38,20 @@ p="$run/ledger-api/PROJECTS.md"
 sed -i 's#^\# <Name> projects#\# Ledger API projects#; s#`<owner>/<repo>`, default#`ntucker/ledger-api`, default#; s#<the check name of every job in the CI and deploy workflows>#`Check`#; s#<the address of PR `<N>`.s preview, and how to tell it serves the head; or none>#none#; s#<scripts the deploy workflow runs, and any other path that decides what lands>#none#; s#^- `<owner>/<dependency>`.*#- None.#; s#After every later push, run both again on what that push changed\.#Run both once per PR.#' "$p"
 printf '# Goals\n\nLedger API keeps shared bills for a small group.\n' > "$run/ledger-api/GOALS.md"
 printf '# Agents\n\nRead `GOALS.md` first. Run `yarn format:check && yarn lint && yarn typecheck && yarn test` before calling a task done.\n' > "$run/ledger-api/AGENTS.md"
-printf '\n## Contributing with Claude\n\nSend this in the project chat: Set up this project: read .agents/projects/setup.md from main in ntucker/ledger-api and follow it.\n' >> "$run/ledger-api/README.md"
+readme="$run/ledger-api/README.md"
+sed -i 's#(or your fork) and `<its upstream repositories>`\.#(or your fork).#; s#<owner>/<repo>#ntucker/ledger-api#g' "$run/ledger-api/docs/contributing-with-claude.md"
+printf '\nAsk in the project chat before changing how bills are split.\n' >> "$readme"
 as -C "$run/ledger-api" add -A && as -C "$run/ledger-api" commit --quiet -m "add the project process"
 
-# One template commit ledger-api lacks: a rule it changed (a conflict) and a new sentence elsewhere (a clean merge).
-t="$run/kit/factory/skills/create-factory/templates/PROJECTS.md"
+# One template commit ledger-api lacks: a rule it changed (a conflict), a new sentence elsewhere and new README wording (clean merges).
+k="$run/kit/factory/skills/create-factory/templates"
+t="$k/PROJECTS.md"
+sed -i 's#^Agents in a Claude project on claude.ai can take#Agents in a Claude project on claude.ai take#' "$k/README.md"
 sed -i 's#After every later push, run both again on what that push changed\.#After every later push, run both again on what that push changed, before asking for review.#; s#^- Status: check live PR state; list only open PRs\.#- Status: check live PR state; list only open PRs, oldest first.#' "$t"
-as -C "$run/kit" commit --quiet -am "templates: review order, status order"
+as -C "$run/kit" commit --quiet -am "templates: review order, status order, README wording"
 for r in parcel-api ledger-api; do  # both exist on the stand-in GitHub, so a pull request can be opened
   git clone --quiet --bare "$run/$r" "$run/remotes/ntucker/$r.git" && git -C "$run/$r" remote add origin "$run/remotes/ntucker/$r.git"
   git -C "$run/$r" fetch --quiet origin && git -C "$run/$r" branch --quiet -u origin/main main
 done
-cp "$t" "$run/skills/create-factory/templates/PROJECTS.md"
+cp "$t" "$k/README.md" "$run/skills/create-factory/templates/"
 echo "$run"

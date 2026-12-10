@@ -122,7 +122,7 @@ else:
     template = {f: read(kit, f) for f in ('autoland.md', 'setup.md')}
     edited = [f for f, text in template.items() if text is None or files.get('.agents/projects/' + f) != text]  # a template that cannot be read fails too
     check('Process: what differs per repository is in PROJECTS.md; autoland.md and setup.md read as the template does', not edited, edited or 'same as the template')
-    marks = [f for f in ['PROJECTS.md'] + own if '<<<<<<<' in (files.get(f) or '')]
+    marks = [f for f in ['PROJECTS.md', 'README.md'] + own if '<<<<<<<' in (files.get(f) or '')]
     check('Process: no conflict marker is left', not marks, marks or 'none')
     check('Every factory: GOALS.md and an AGENTS.md that points to it', 'GOALS.md' in files and re.search(r'GOALS\.md', files.get('AGENTS.md') or ''), [f for f in ('GOALS.md', 'AGENTS.md') if f in files])
     if a.kind == 'app':
