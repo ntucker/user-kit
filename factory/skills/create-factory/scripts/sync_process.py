@@ -48,8 +48,10 @@ BLOCK_TAGS = (
     " main menu menuitem nav noframes ol optgroup option p param search section summary table tbody td tfoot th thead"
     " title tr track ul"
 ).split()
-HTML_TO_BLANK = re.compile(r" {0,3}</?(?:" + "|".join(BLOCK_TAGS) + r")(?=[\s/>]|$)", re.I)
-LINK = re.compile(r"\[([^\]]*)\](?:\([^)]*\)|\[[^\]]*\])?")  # an inline, reference or shortcut link: its text
+HTML_TO_BLANK = re.compile(r" {0,3}</?(?:" + "|".join(BLOCK_TAGS) + r")(?=[ \t>]|/>|$)", re.I)
+INLINE_LINK = re.compile(r"\[([^\]]*)\]\([^)]*\)")
+REF_LINK = re.compile(r"\[([^\]]*)\](?:\[([^\]]*)\])?")  # [text][label], [text][] or [text]: a link only if label is defined
+LINK_DEF = re.compile(r" {0,3}\[([^\]]+)\]:", re.M)
 BLANK = "\n"  # html_end for a block that a blank line ends
 AFTER_UPDATE = """
 Read the whole diff before committing. Text that merged cleanly can still be wrong here: a new
@@ -121,14 +123,20 @@ def write(path: Path, text: str, crlf: bool = False) -> None:
     path.write_bytes((text.replace("\n", "\r\n") if crlf else text).encode())
 
 
-def heading_key(line: str) -> tuple[int, str] | None:
-    """A Markdown heading line's level and its text without closing hashes, link targets, emphasis and
-    code marks, spacing or case; None for other lines."""
+def normal(text: str) -> str:
+    return " ".join(text.split()).casefold()
+
+
+def heading_key(line: str, defined: frozenset[str] = frozenset()) -> tuple[int, str] | None:
+    """A Markdown heading line's level and its text without closing hashes, link targets (a reference
+    link's only when its label is in `defined`), emphasis and code marks, spacing or case; None for
+    other lines."""
     found = HEADING.fullmatch(line.rstrip("\n"))
     if not found:
         return None
-    text = re.sub(r"[*_`]", "", LINK.sub(r"\1", found[2] or ""))
-    return len(found[1]), " ".join(text.split()).casefold()
+    ref = lambda m: m[1] if normal(m[2] or m[1]) in defined else m[0]
+    text = re.sub(r"[*_`]", "", REF_LINK.sub(ref, INLINE_LINK.sub(r"\1", found[2] or "")))
+    return len(found[1]), normal(text)
 
 
 def split_section(text: str, heading: str) -> tuple[str, str, str] | None:
@@ -136,6 +144,7 @@ def split_section(text: str, heading: str) -> tuple[str, str, str] | None:
     above outside code fences and HTML blocks, without its trailing blank lines; None when there is no such
     heading."""
     key = heading_key(heading)
+    defined = frozenset(normal(m) for m in LINK_DEF.findall(text))
     lines = (text if text.endswith("\n") else text + "\n").splitlines(keepends=True)
     start, end, fence, html_end = None, len(lines), "", ""
     for i, line in enumerate(lines):
@@ -144,7 +153,7 @@ def split_section(text: str, heading: str) -> tuple[str, str, str] | None:
             if mark and mark[1][0] == fence[0] and len(mark[1]) >= len(fence) and not line[mark.end():].strip():
                 fence = ""
         elif html_end:
-            if (not line.strip()) if html_end == BLANK else html_end in line.lower():
+            if (not line.strip(" \t\n")) if html_end == BLANK else html_end in line.lower():
                 html_end = ""
         elif mark and not (mark[1][0] == "`" and "`" in line[mark.end():]):  # a backtick after the run makes it inline code
             fence = mark[1]
@@ -152,9 +161,9 @@ def split_section(text: str, heading: str) -> tuple[str, str, str] | None:
             html_end = HTML_END[html[1].lower()]
         elif HTML_TO_BLANK.match(line):
             html_end = BLANK
-        elif start is None and heading_key(line) == key:
+        elif start is None and heading_key(line, defined) == key:
             start = i
-        elif start is not None and (found := heading_key(line)) and found[0] <= key[0]:
+        elif start is not None and (found := heading_key(line, defined)) and found[0] <= key[0]:
             end = i
             break
     if start is None:
