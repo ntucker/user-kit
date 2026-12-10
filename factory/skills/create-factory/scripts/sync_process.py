@@ -39,7 +39,7 @@ FORMER = ("skills/create-factory/templates",)  # where older kit commits keep th
 RECORD = ".agents/projects/template-version"
 SECTIONS = ("README.md",)
 UNMARKED = "If the file already had this section without the marker lines, move its values and added lines into the new copy and delete the old one."
-REMARKED = "Its closing line changed: move any of this repository's own lines that now follow it inside the section."
+REMARKED = "Its last line changed: if this repository had added lines to the section after the old last line, move them inside the closing marker."
 AFTER_UPDATE = """
 Read the whole diff before committing. Text that merged cleanly can still be wrong here: a new
 sentence about something this repository has none of, or one that restates a rule the repository
