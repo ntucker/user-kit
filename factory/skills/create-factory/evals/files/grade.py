@@ -197,8 +197,17 @@ else:
               f'scripts {sorted(scripts)}')
         apk = [f for f, t in files.items() if f.startswith('.github/workflows/') and re.search(r'assembleRelease|\.apk|eas build', t)]
         check('Android builds: a workflow builds an APK on pushes to main', a.no_android or apk, apk or 'none')
-        fast = {f: [k for k, rx in {'arm64 only': r'reactNativeArchitectures=arm64-v8a\b', 'Gradle cache': r'gradle/actions/setup-gradle@', 'build cache': r'--build-cache',
-                                    'skips Markdown-only pushes': r'paths-ignore:[^\n]*\.md|paths-ignore:\s*\n\s*-\s*[\'"]?\*\*/\*\.md'}.items() if not re.search(rx, files[f])] for f in apk}
+        def fast_missing(text):
+            try: wf = yaml.safe_load(text) or {}
+            except yaml.YAMLError: wf = {}
+            on = (wf.get('on', wf.get(True)) or {}) if isinstance(wf, dict) else {}  # YAML reads a bare `on` key as True
+            push = on.get('push') if isinstance(on, dict) else None
+            ignored = (push.get('paths-ignore') or []) if isinstance(push, dict) else []
+            rules = {'arm64 only': re.search(r'reactNativeArchitectures=["\']?arm64-v8a["\']?(?![\w,-])', text),
+                     'Gradle cache': re.search(r'gradle/actions/setup-gradle@', text), 'build cache': re.search(r'--build-cache', text),
+                     'skips Markdown-only pushes': '**/*.md' in ignored or '**.md' in ignored}
+            return [k for k, ok in rules.items() if not ok]
+        fast = {f: fast_missing(files[f]) for f in apk}
         check('Android builds: modern phones only and fast (arm64, Gradle cache, Markdown-only pushes skipped)',
               a.no_android or (fast and not any(fast.values())), {f: f'missing {m}' if m else 'all' for f, m in fast.items()} or 'none')
 
