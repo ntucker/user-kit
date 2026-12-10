@@ -49,9 +49,7 @@ BLOCK_TAGS = (
     " title tr track ul"
 ).split()
 HTML_TO_BLANK = re.compile(r" {0,3}</?(?:" + "|".join(BLOCK_TAGS) + r")(?=[ \t>]|/>|$)", re.I)
-INLINE_LINK = re.compile(r"\[([^\]]*)\]\([^)]*\)")
-REF_LINK = re.compile(r"\[([^\]]*)\](?:\[([^\]]*)\])?")  # [text][label], [text][] or [text]: a link only if label is defined
-LINK_DEF = re.compile(r" {0,3}\[([^\]]+)\]:")  # matched at a line start
+INLINE_LINK = re.compile(r"\[([^\]]*)\]\([^)]*\)")  # an inline link: its text (a reference link stays as written)
 BLANK = "\n"  # html_end for a block that a blank line ends
 AFTER_UPDATE = """
 Read the whole diff before committing. Text that merged cleanly can still be wrong here: a new
@@ -127,15 +125,13 @@ def normal(text: str) -> str:
     return " ".join(text.split()).casefold()
 
 
-def heading_key(line: str, defined: frozenset[str] = frozenset()) -> tuple[int, str] | None:
-    """A Markdown heading line's level and its text without closing hashes, link targets (a reference
-    link's only when its label is in `defined`), emphasis and code marks, spacing or case; None for
-    other lines."""
+def heading_key(line: str) -> tuple[int, str] | None:
+    """A Markdown heading line's level and its text without closing hashes, inline link targets,
+    emphasis and code marks, spacing or case; None for other lines."""
     found = HEADING.fullmatch(line.rstrip("\n"))
     if not found:
         return None
-    ref = lambda m: m[1] if normal(m[2] or m[1]) in defined else m[0]
-    text = re.sub(r"[*_`]", "", REF_LINK.sub(ref, INLINE_LINK.sub(r"\1", found[2] or "")))
+    text = re.sub(r"[*_`]", "", INLINE_LINK.sub(r"\1", found[2] or ""))
     return len(found[1]), normal(text)
 
 
@@ -166,12 +162,11 @@ def split_section(text: str, heading: str) -> tuple[str, str, str] | None:
     heading."""
     key = heading_key(heading)
     lines = (text if text.endswith("\n") else text + "\n").splitlines(keepends=True)
-    defined = frozenset(normal(m[1]) for _, line in markdown_lines(lines) if (m := LINK_DEF.match(line)))
     start, end = None, len(lines)
     for i, line in markdown_lines(lines):
-        if start is None and heading_key(line, defined) == key:
+        if start is None and heading_key(line) == key:
             start = i
-        elif start is not None and (found := heading_key(line, defined)) and found[0] <= key[0]:
+        elif start is not None and (found := heading_key(line)) and found[0] <= key[0]:
             end = i
             break
     if start is None:
