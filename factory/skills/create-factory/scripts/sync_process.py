@@ -41,7 +41,16 @@ FENCE = re.compile(r"[ \t]*(`{3,}|~{3,})")  # any indent: a fence in a list item
 HTML_END = {"<!--": "-->", "<pre": "</pre>", "<script": "</script>", "<style": "</style>", "<textarea": "</textarea>"}
 # Markdown inside these HTML blocks is text (indented 4 or more, the line is code); a tag name ends at a space or ">".
 HTML_BLOCK = re.compile(r" {0,3}(<!--|(?:" + "|".join(t for t in HTML_END if t != "<!--") + r")(?=[\s>]))", re.I)
-INLINE = re.compile(r"\[([^\]]*)\]\([^)]*\)|[*_`]")  # a link (kept: its text) or emphasis and code marks
+# CommonMark's other HTML blocks: a line that opens or closes one of these tags starts a block that runs to a blank line.
+BLOCK_TAGS = (
+    "address article aside base basefont blockquote body caption center col colgroup dd details dialog dir div dl dt"
+    " fieldset figcaption figure footer form frame frameset h1 h2 h3 h4 h5 h6 head header hr html iframe legend li link"
+    " main menu menuitem nav noframes ol optgroup option p param search section summary table tbody td tfoot th thead"
+    " title tr track ul"
+).split()
+HTML_TO_BLANK = re.compile(r" {0,3}</?(?:" + "|".join(BLOCK_TAGS) + r")(?=[\s/>]|$)", re.I)
+LINK = re.compile(r"\[([^\]]*)\](?:\([^)]*\)|\[[^\]]*\])?")  # an inline, reference or shortcut link: its text
+BLANK = "\n"  # html_end for a block that a blank line ends
 AFTER_UPDATE = """
 Read the whole diff before committing. Text that merged cleanly can still be wrong here: a new
 sentence about something this repository has none of, or one that restates a rule the repository
@@ -116,7 +125,10 @@ def heading_key(line: str) -> tuple[int, str] | None:
     """A Markdown heading line's level and its text without closing hashes, link targets, emphasis and
     code marks, spacing or case; None for other lines."""
     found = HEADING.fullmatch(line.rstrip("\n"))
-    return (len(found[1]), " ".join(INLINE.sub(r"\1", found[2] or "").split()).casefold()) if found else None
+    if not found:
+        return None
+    text = re.sub(r"[*_`]", "", LINK.sub(r"\1", found[2] or ""))
+    return len(found[1]), " ".join(text.split()).casefold()
 
 
 def split_section(text: str, heading: str) -> tuple[str, str, str] | None:
@@ -132,12 +144,14 @@ def split_section(text: str, heading: str) -> tuple[str, str, str] | None:
             if mark and mark[1][0] == fence[0] and len(mark[1]) >= len(fence) and not line[mark.end():].strip():
                 fence = ""
         elif html_end:
-            if html_end in line.lower():
+            if (not line.strip()) if html_end == BLANK else html_end in line.lower():
                 html_end = ""
         elif mark and not (mark[1][0] == "`" and "`" in line[mark.end():]):  # a backtick after the run makes it inline code
             fence = mark[1]
         elif (html := HTML_BLOCK.match(line)) and HTML_END[html[1].lower()] not in line[html.end():].lower():
             html_end = HTML_END[html[1].lower()]
+        elif HTML_TO_BLANK.match(line):
+            html_end = BLANK
         elif start is None and heading_key(line) == key:
             start = i
         elif start is not None and (found := heading_key(line)) and found[0] <= key[0]:
