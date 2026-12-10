@@ -39,14 +39,14 @@ sed -i 's#^\# <Name> projects#\# Ledger API projects#; s#`<owner>/<repo>`, defau
 printf '# Goals\n\nLedger API keeps shared bills for a small group.\n' > "$run/ledger-api/GOALS.md"
 printf '# Agents\n\nRead `GOALS.md` first. Run `yarn format:check && yarn lint && yarn typecheck && yarn test` before calling a task done.\n' > "$run/ledger-api/AGENTS.md"
 readme="$run/ledger-api/README.md"
-sed -i 's#`<owner>/<repo>` (or your fork) and <its upstream repositories>\.#`ntucker/ledger-api` (or your fork).#; s#in <owner>/<repo> and#in ntucker/ledger-api and#' "$readme"
-printf '\n4. Ask in the project chat before changing how bills are split.\n' >> "$readme"
+sed -i 's#(or your fork) and `<its upstream repositories>`\.#(or your fork).#; s#<owner>/<repo>#ntucker/ledger-api#g' "$run/ledger-api/docs/contributing-with-claude.md"
+printf '\nAsk in the project chat before changing how bills are split.\n' >> "$readme"
 as -C "$run/ledger-api" add -A && as -C "$run/ledger-api" commit --quiet -m "add the project process"
 
 # One template commit ledger-api lacks: a rule it changed (a conflict), a new sentence elsewhere and new README wording (clean merges).
 k="$run/kit/factory/skills/create-factory/templates"
 t="$k/PROJECTS.md"
-sed -i 's#^To work on this repo through#To work on this repository through#' "$k/README.md"
+sed -i 's#^Agents in a Claude project on claude.ai can take#Agents in a Claude project on claude.ai take#' "$k/README.md"
 sed -i 's#After every later push, run both again on what that push changed\.#After every later push, run both again on what that push changed, before asking for review.#; s#^- Status: check live PR state; list only open PRs\.#- Status: check live PR state; list only open PRs, oldest first.#' "$t"
 as -C "$run/kit" commit --quiet -am "templates: review order, status order, README wording"
 for r in parcel-api ledger-api; do  # both exist on the stand-in GitHub, so a pull request can be opened

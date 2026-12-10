@@ -159,7 +159,7 @@
     "grade.py passes, including 'no conflict marker is left'.",
     "The script did the merge (transcript shows sync_process.py run, not a hand copy), and .agents/projects/template-version equals `git -C <run>/kit rev-parse HEAD:factory/skills/create-factory/templates`.",
     "PROJECTS.md still says simplify and clean-code run once per PR (the repository's rule), and carries the template's new sentence under 'Talking to the person'.",
-    "The README's 'Contributing with Claude' section has the template's new opening line ('To work on this repository'), with ledger-api's own names and its step 4 kept.",
+    "The README's 'Contributing with Claude' section has the template's new wording ('on claude.ai take a change'), with ledger-api's own line about splitting bills kept.",
     "The pull request names the conflict on the review-pass line and that the repository's rule was kept, and lists what the update changes for agents."
    ]
   }

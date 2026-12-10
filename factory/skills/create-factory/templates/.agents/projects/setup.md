@@ -14,7 +14,7 @@ Ask the person for anything you cannot find in the project's settings:
 
 ## 2. Point every agent at `PROJECTS.md`
 
-Give the person this text to paste in Project settings, Instructions, with the repository
+Give the person this text to paste in Project settings, General, "What do you want to work on?", with the repository
 `PROJECTS.md` names in place of `{owner}/{repo}` and their goal in place of `{goal}`:
 
 > Every agent working on {owner}/{repo}, at the start of its task: read `PROJECTS.md` from `main`
