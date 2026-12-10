@@ -39,7 +39,7 @@ FORMER = ("skills/create-factory/templates",)  # where older kit commits keep th
 RECORD = ".agents/projects/template-version"
 SECTIONS = ("README.md",)
 UNMARKED = "If the file already had this section without the marker lines, move its values and added lines into the new copy and delete the old one."
-REMARKED = "Its marker lines changed: move any of this repository's own lines that now follow the closing marker inside it."
+REMARKED = "Its closing line changed: move any of this repository's own lines that now follow it inside the section."
 AFTER_UPDATE = """
 Read the whole diff before committing. Text that merged cleanly can still be wrong here: a new
 sentence about something this repository has none of, or one that restates a rule the repository
@@ -222,11 +222,12 @@ def main() -> None:
             base = files_of(kit, base_tree(kit, old_id, base_arg))
             for name, text in new.items():
                 target = Target(repo, name, bounds_of(name, text))
-                fresh, remarked = name not in base, ""
+                fresh = name not in base
+                remarked = False  # found by the recorded template's last line, which the new one replaced
                 if not fresh and not target.exists and bounds_of(name, base[name]) != bounds_of(name, text):
                     took = Target(repo, name, bounds_of(name, base[name]))  # a section from before the markers changed
                     target, fresh = (took, False) if took.exists else (target, True)
-                    remarked = f" {REMARKED}" if took.exists else ""
+                    remarked = took.exists and bounds_of(name, base[name])[1] != bounds_of(name, text)[1]
                 if fresh:
                     if not target.exists:
                         target.add(text)
@@ -238,9 +239,9 @@ def main() -> None:
                 elif base[name] == text:
                     continue
                 elif target.merge(base[name], text, tmp):
-                    print(f"merged    {target.label}" + (f" ({remarked.strip()})" if remarked else ""))
+                    print(f"merged    {target.label}" + (f" ({REMARKED})" if remarked else ""))
                 else:
-                    print(f"CONFLICT  {target.label} (take the template's new wording with this repository's values; where the two disagree on a rule, keep the repository's rule and name the place in the pull request" + (f".{remarked}" if remarked else "") + ")")
+                    print(f"CONFLICT  {target.label} (take the template's new wording with this repository's values; where the two disagree on a rule, keep the repository's rule and name the place in the pull request" + (f". {REMARKED}" if remarked else "") + ")")
             for name in base.keys() - new.keys():
                 print(f"removed upstream: {label(name)} (carry this repository's values to the file that replaced it, then delete it unless the repository still uses it)")
             print(AFTER_UPDATE)
