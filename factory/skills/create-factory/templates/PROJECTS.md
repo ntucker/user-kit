@@ -21,9 +21,9 @@ project on this repo. Plain agent sessions follow `AGENTS.md` alone.
 
 - PR preview: <the address of PR `<N>`'s preview, and how to tell it serves the head; or none>.
 
-- Device checks: <which changes need a check on a phone because no other check can show them working there; or none>.
-
 - Waits for the person, besides the paths [Autoland](.agents/projects/autoland.md) lists: <scripts the deploy workflow runs, and any other path that decides what lands>.
+
+- Device checks: <which changes need a check on a phone because no other check can show them working there; or none>.
 
 ## Roles and models
 

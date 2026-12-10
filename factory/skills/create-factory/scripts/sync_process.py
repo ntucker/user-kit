@@ -56,7 +56,8 @@ MARKS = re.compile(r"[*_`]")  # emphasis and code marks
 AFTER_UPDATE = """
 Read the whole diff before committing. Text that merged cleanly can still be wrong here: a new
 sentence about something this repository has none of, or one that restates a rule the repository
-changed. Fix it to fit the repository and name it in the pull request.
+changed. Fix it to fit the repository and name it in the pull request. Fill each new angle-bracket
+value in PROJECTS.md; where another file of the repository already states it, move it from there.
 In the pull request, list what the update changes in how agents work, one line each. A changed step
 in .agents/projects/setup.md is one the project's coordinator has yet to run: name it and tell the
 coordinator."""
