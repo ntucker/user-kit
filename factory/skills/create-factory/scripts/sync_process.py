@@ -41,8 +41,8 @@ RECORD = ".agents/projects/template-version"
 SECTIONS = ("README.md",)
 UNMARKED = "If the file already had this section without the marker lines, move its values and added lines into the new copy and delete the old one."
 REMARKED = "Its last line changed: if this repository had added lines to the section after the old last line, move them inside the closing marker."
-# a value the repository fills in: a list item whose value is an angle-bracket span, which may hold spans of its own
-VALUE = re.compile(r"^- [^:\n]+: `?(<(?:[^<>\n]|<[^<>\n]*>)*>)", re.M)
+# a value the repository fills in: a list item whose value, to the end of its line, starts with an angle-bracket span
+VALUE = re.compile(r"^- [^:\n]+: (`?<.*)$", re.M)
 AFTER_UPDATE = """
 Read the whole diff before committing. Text that merged cleanly can still be wrong here: a new
 sentence about something this repository has none of, or one that restates a rule the repository
