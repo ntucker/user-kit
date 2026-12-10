@@ -40,7 +40,7 @@ printf '# Goals\n\nLedger API keeps shared bills for a small group.\n' > "$run/l
 printf '# Agents\n\nRead `GOALS.md` first. Run `yarn format:check && yarn lint && yarn typecheck && yarn test` before calling a task done.\n' > "$run/ledger-api/AGENTS.md"
 readme="$run/ledger-api/README.md"
 sed -i 's#(or your fork) and `<its upstream repositories>`\.#(or your fork).#; s#<owner>/<repo>#ntucker/ledger-api#g' "$run/ledger-api/docs/contributing-with-claude.md"
-printf '\nAsk in the project chat before changing how bills are split.\n' >> "$readme"
+sed -i '$s#^#\nAsk in the project chat before changing how bills are split.\n#' "$readme"  # inside the section's closing marker
 as -C "$run/ledger-api" add -A && as -C "$run/ledger-api" commit --quiet -m "add the project process"
 
 # One template commit ledger-api lacks: a rule it changed (a conflict), a new sentence elsewhere and new README wording (clean merges).
