@@ -208,9 +208,9 @@ else:
                      'Gradle cache': re.search(r'gradle/actions/setup-gradle@', text), 'build cache': re.search(r'--build-cache', text),
                      'skips Markdown-only pushes': '**/*.md' in ignored or '**.md' in ignored}
             return [k for k, ok in rules.items() if not ok]
-        fast = {f: fast_missing(files[f]) for f in apk}
+        fast = {f: fast_missing(files[f]) for f in apk}  # one APK workflow must pass; others (an iOS build, a publish step) may match apk too
         check('Android builds: modern phones only and fast (arm64, Gradle cache, Markdown-only pushes skipped)',
-              a.no_android or (fast and not any(fast.values())), {f: f'missing {m}' if m else 'all' for f, m in fast.items()} or 'none')
+              a.no_android or any(not m for m in fast.values()), {f: f'missing {m}' if m else 'all' for f, m in fast.items()} or 'none')
 
         # --- docs --------------------------------------------------------------------------------------
         agents = read(app, 'AGENTS.md') or ''
