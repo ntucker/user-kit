@@ -8,8 +8,11 @@ The repository records the template version it last took in `.agents/projects/te
 lacks is copied in. With one, each file gets a three-way merge: the repository's file, the
 template at the recorded version, and the template now. What the repository changed stays; a
 part both changed is left with conflict markers and reported, and the script exits non-zero
-while any marker remains. A template in SECTIONS is one section of the repository's file, the part
-under the template's first line (a heading): it is merged there, or added at the end of the file.
+while any marker remains. A template in SECTIONS is one section of the repository's file, from a
+line equal to the template's first line through one equal to its last (marker lines). An update
+finds it by the current template's marker lines, else by those of the recorded one, and merges it
+there; a section found by neither is added at the end of the file, unless its marker lines are
+unchanged (then the repository removed it).
 
 --record        write the current template version and change nothing else: for a repository whose
                 own process files were brought level with the template by hand.
@@ -23,7 +26,6 @@ from __future__ import annotations
 
 import argparse
 import os
-import re
 import subprocess
 import sys
 import tempfile
@@ -36,23 +38,8 @@ TEMPLATES = "factory/skills/create-factory/templates"
 FORMER = ("skills/create-factory/templates",)  # where older kit commits keep them
 RECORD = ".agents/projects/template-version"
 SECTIONS = ("README.md",)
-HEADING = re.compile(r" {0,3}(#{1,6})(?:[ \t]+(.*?))?(?:[ \t]+#+)?[ \t]*")
-FENCE = re.compile(r"[ \t]*(`{3,}|~{3,})")  # any indent: a fence in a list item is indented
-# Markdown inside an HTML block is text. CommonMark's blocks, as (start, end): each starts on a line that
-# matches start (indented 4 or more, the line is code) and runs through the line that matches end.
-BLOCK_TAGS = (
-    "address article aside base basefont blockquote body caption center col colgroup dd details dialog dir div dl dt"
-    " fieldset figcaption figure footer form frame frameset h1 h2 h3 h4 h5 h6 head header hr html iframe legend li link"
-    " main menu menuitem nav noframes ol optgroup option p param search section summary table tbody td tfoot th thead"
-    " title tr track ul"
-).split()
-HTML_BLOCKS = [
-    (re.compile(r" {0,3}<(pre|script|style|textarea)(?=[\s>])", re.I), re.compile(r"</(pre|script|style|textarea)>", re.I)),
-    (re.compile(r" {0,3}<!--"), re.compile(r"-->")),
-    (re.compile(r" {0,3}</?(?:" + "|".join(BLOCK_TAGS) + r")(?=[ \t>]|/>|$)", re.I), re.compile(r"^[ \t]*$")),  # to a blank line
-]
-INLINE_LINK = re.compile(r"\[([^\]]*)\]\([^)]*\)")  # an inline link: its text (a reference link stays as written)
-MARKS = re.compile(r"[*_`]")  # emphasis and code marks
+UNMARKED = "If the file already had this section without the marker lines, move its values and added lines into the new copy and delete the old one."
+REMARKED = "Its last line changed: if this repository had added lines to the section after the old last line, move them inside the closing marker."
 AFTER_UPDATE = """
 Read the whole diff before committing. Text that merged cleanly can still be wrong here: a new
 sentence about something this repository has none of, or one that restates a rule the repository
@@ -124,83 +111,57 @@ def write(path: Path, text: str, crlf: bool = False) -> None:
     path.write_bytes((text.replace("\n", "\r\n") if crlf else text).encode())
 
 
-def heading_key(line: str) -> tuple[int, str] | None:
-    """A Markdown heading line's level and its text without closing hashes, inline link targets,
-    emphasis and code marks, spacing or case; None for other lines."""
-    found = HEADING.fullmatch(line.rstrip("\n"))
-    if not found:
-        return None
-    text = MARKS.sub("", INLINE_LINK.sub(r"\1", found[2] or ""))
-    return len(found[1]), " ".join(text.split()).casefold()
-
-
-def markdown_lines(lines: list[str]):
-    """The index and text of each line outside code fences and HTML blocks."""
-    fence, html_end = "", None  # html_end: the end pattern of the HTML block the walk is in
-    for i, line in enumerate(lines):
-        mark = FENCE.match(line)
-        if fence:
-            if mark and mark[1][0] == fence[0] and len(mark[1]) >= len(fence) and not line[mark.end():].strip():
-                fence = ""
-        elif html_end:
-            if html_end.search(line.rstrip("\n")):
-                html_end = None
-        elif mark and not (mark[1][0] == "`" and "`" in line[mark.end():]):  # a backtick after the run makes it inline code
-            fence = mark[1]
-        elif block := next((end for start, end in HTML_BLOCKS if start.match(line)), None):
-            if not block.search(line.rstrip("\n")):  # a block that ends on its first line hides nothing
-                html_end = block
-        else:
-            yield i, line
-
-
-def split_section(text: str, heading: str) -> tuple[str, str, str] | None:
-    """`text` split around the section under `heading`, which runs to the next heading of its level or
-    above outside code fences and HTML blocks, without its trailing blank lines; None when there is no such
-    heading."""
-    key = heading_key(heading)
+def split_section(text: str, bounds: tuple[str, str]) -> tuple[str, str, str] | None:
+    """`text` split around its lines from one equal to `bounds[0]` through the next equal to `bounds[1]`,
+    surrounding spaces aside; None without them."""
     lines = (text if text.endswith("\n") else text + "\n").splitlines(keepends=True)
-    start, end = None, len(lines)
-    for i, line in markdown_lines(lines):
-        if start is None and heading_key(line) == key:
-            start = i
-        elif start is not None and (found := heading_key(line)) and found[0] <= key[0]:
-            end = i
-            break
-    if start is None:
+    stripped = [line.strip() for line in lines]
+    first, last = bounds
+    try:
+        start = stripped.index(first)
+        end = stripped.index(last, start + 1) + 1
+    except ValueError:
         return None
-    while not lines[end - 1].strip():
-        end -= 1
     return "".join(lines[:start]), "".join(lines[start:end]), "".join(lines[end:])
 
 
-def heading_of(name: str, template: str) -> str | None:
-    """The heading that finds a SECTIONS template's section: its first line."""
-    return template.split("\n", 1)[0] if name in SECTIONS else None
+def bounds_of(name: str, template: str) -> tuple[str, str] | None:
+    """The marker lines that find a SECTIONS template's section: its first and last lines."""
+    if name not in SECTIONS:
+        return None
+    lines = template.strip().split("\n")
+    return lines[0].strip(), lines[-1].strip()
 
 
-def label(name: str, heading: str | None) -> str:
-    return f"{name} section {heading.lstrip('# ')!r}" if heading else name
+def label(name: str) -> str:
+    return f"{name} section" if name in SECTIONS else name
 
 
 class Target:
     """What a template is merged into: its file in the repository, or for a template in SECTIONS its
-    section of that file."""
+    section of that file, found by the first of `bounds` (marker lines) that matches."""
 
-    def __init__(self, repo: Path, name: str, heading: str | None):
+    def __init__(self, repo: Path, name: str, *bounds: tuple[str, str] | None):
         self.path = repo / name
-        self.label = label(name, heading)
+        self.label = label(name)
         self.file, self.crlf = read(self.path) if self.path.exists() else (None, False)
-        if self.file is None:
-            self.parts = None
-        elif heading is None:
-            self.parts = ("", self.file, "")
-        else:
-            self.parts = split_section(self.file, heading)
+        self.parts, self.found_by = None, None
+        for each in bounds if self.file is not None else ():
+            self.parts = ("", self.file, "") if each is None else split_section(self.file, each)
+            if self.parts:
+                self.found_by = each
+                break
+        # found by older marker lines whose last line the template replaced: lines after it are now outside
+        self.last_moved = self.found_by is not None and self.found_by[1] != bounds[0][1]
 
     @property
     def exists(self) -> bool:
         return self.parts is not None
+
+    @property
+    def appended(self) -> bool:
+        """Whether the file was there without the section, so `add` appends to it."""
+        return self.file is not None and not self.exists
 
     def add(self, text: str) -> None:
         """Write the template where the repository has none: the file, or the section at its end."""
@@ -247,13 +208,14 @@ def main() -> None:
         elif not record.exists():
             kept = False
             for name, text in new.items():
-                target = Target(repo, name, heading_of(name, text))
+                target = Target(repo, name, bounds_of(name, text))
                 if target.exists:
                     kept = True
                     print(f"kept      {target.label} (already in the repository, not from the template)")
                     continue
+                unmarked = f" ({UNMARKED})" if target.appended else ""
                 target.add(text)
-                print(f"added     {target.label}")
+                print(f"added     {target.label}{unmarked}")
             if kept:
                 sys.exit("No version recorded: bring what was kept level with the template, then rerun with --record.")
         else:
@@ -265,24 +227,26 @@ def main() -> None:
                 sys.exit("Commit the process files first, so the merge can be reviewed and undone.")
             base = files_of(kit, base_tree(kit, old_id, base_arg))
             for name, text in new.items():
-                # the repository's section still carries the heading of the template it took
-                target = Target(repo, name, heading_of(name, base.get(name, text)))
-                if name not in base:
+                now = bounds_of(name, text)
+                took = bounds_of(name, base[name]) if name in base else now  # the markers the repository took
+                target = Target(repo, name, now, took)
+                if name not in base or (not target.exists and took != now):  # new, or never marked by the old lines
                     if not target.exists:
+                        unmarked = f" {UNMARKED}" if target.appended else ""
                         target.add(text)
-                        print(f"added     {target.label} (fill in this repository's values)")
+                        print(f"added     {target.label} (fill in this repository's values.{unmarked})")
                     else:
                         print(f"kept      {target.label} (new in the template, already here: rewrite it as the template with this repository's values, rules and added lines)")
                 elif not target.exists:
-                    print(f"skipped   {target.label} (the repository removed or renamed it)")
+                    print(f"skipped   {target.label} (the repository removed or renamed it" + (", or changed a marker line" if name in SECTIONS else "") + ")")
                 elif base[name] == text:
                     continue
                 elif target.merge(base[name], text, tmp):
-                    print(f"merged    {target.label}")
+                    print(f"merged    {target.label}" + (f" ({REMARKED})" if target.last_moved else ""))
                 else:
-                    print(f"CONFLICT  {target.label} (take the template's new wording with this repository's values; where the two disagree on a rule, keep the repository's rule and name the place in the pull request)")
+                    print(f"CONFLICT  {target.label} (take the template's new wording with this repository's values; where the two disagree on a rule, keep the repository's rule and name the place in the pull request" + (f". {REMARKED}" if target.last_moved else "") + ")")
             for name in base.keys() - new.keys():
-                print(f"removed upstream: {label(name, heading_of(name, base[name]))} (carry this repository's values to the file that replaced it, then delete it unless the repository still uses it)")
+                print(f"removed upstream: {label(name)} (carry this repository's values to the file that replaced it, then delete it unless the repository still uses it)")
             print(AFTER_UPDATE)
         write(record, new_id + "\n")
         if unresolved(repo, new):
