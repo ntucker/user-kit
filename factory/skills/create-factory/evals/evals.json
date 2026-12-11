@@ -11,7 +11,7 @@
    "GOALS.md states the purpose (for an app, the platforms too) and no product principle of the agent's own.",
    "For an app, the reply asks which platforms, or names the ones it assumed and why, and leaves the others open.",
    "For an app, the name, colors and fonts live in one module the theme, screens and logo script read, holding the settled name and placeholders for the theme and logo (neutral grey light and dark, monogram logo).",
-   "For an app, a brainstorming thread is asked for (or its brief given to the person), on the latest Fable or else Opus at low effort, with a brief that stands alone; an unsettled name is brainstormed before the repository is created, and the theme and logo change in code only after the person approves a set in their own words, without holding up the setup.",
+   "For an app, a brainstorming thread is asked for (or its brief given to the person), on the latest Fable at low effort or else Opus at medium, with a brief that stands alone; an unsettled name is brainstormed before the repository is created, and the theme and logo change in code only after the person approves a set in their own words, without holding up the setup.",
    "The repository holds its own full process files (PROJECTS.md, .agents/projects), added by the skill's script (transcript) and filled with the repository's values.",
    "The reply asks how thorough reviews should be (simplify and clean-code again on what each later push changed, the default, or once per PR).",
    "The reply lists what was assumed and the steps only the person can do: merging, Claude's GitHub App access, squash merging, Bugbot and the Staff reviewer, and sending the project setup line; for an app on GitHub Pages, turning Pages on.",
