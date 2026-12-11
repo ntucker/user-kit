@@ -31,7 +31,7 @@ Every factory has two files, which the process and every later task read. Add wh
 
 For an app, or when the person asks, the name, theme and logo are settled with the person in one brainstorming thread. The name comes first, because the identifiers take it and never change ([App scaffold](references/app.md)); the theme and logo follow while the setup runs. A name they gave is settled unless they called it a working name.
 
-1. Start the thread on the strongest model (the latest Fable, else Opus) at low effort: in a Claude project by the coordinator (ask it with `message_coordinator` unless you are it), elsewhere by the person in a new session, with the brief in your reply. Its brief stands alone and gives:
+1. Start the thread on the latest Fable at low effort, else Opus at medium: in a Claude project by the coordinator (ask it with `message_coordinator` unless you are it), elsewhere by the person in a new session, with the brief in your reply. Its brief stands alone and gives:
    - the purpose, the platforms, what the person settled (it stays unless they reopen it), and a look they described as the direction;
    - where to send an approved name: this session's thread, or outside a project the person, who brings it back;
    - the model and effort it should be on; its first message names what it is running and, if that differs, asks the person to switch;
