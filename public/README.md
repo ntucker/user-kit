@@ -1,6 +1,6 @@
 # user-kit
 
-Skills and subagents for Claude Code and Cursor that help a coding agent design, review, and write. For example, before the agent changes a public API, the advisor workflow has it consult a design advisor subagent and get a decision with the test cases that prove it. After the change, a quality reviewer checks the diff.
+Skills for Claude Code, Cursor, and Codex that help a coding agent design, review, and write. Claude Code and Cursor also get subagents. For example, before the agent changes a public API, the advisor workflow has it consult a design advisor subagent and get a decision with the test cases that prove it. After the change, a quality reviewer checks the diff.
 
 ## What's included
 
@@ -31,7 +31,7 @@ Skills and subagents for Claude Code and Cursor that help a coding agent design,
 
 The advisors read files but do not edit them, except `frontend-design-advisor`. Each subagent runs on the model in the table, so a consult costs that model's usage.
 
-### Hooks
+### Hooks (Claude Code and Cursor)
 
 The plugin adds two hooks:
 
@@ -57,6 +57,17 @@ Skills appear as `/user-kit:<skill>` and subagents as `user-kit:<subagent>`.
 ### Cursor
 
 Install **user-kit** from the Cursor Marketplace.
+
+### Codex
+
+```sh
+codex plugin marketplace add ntucker/user-kit --ref release
+codex plugin add user-kit@user-kit-codex
+```
+
+Codex gets the shared skills only. It does not install hooks, agents,
+`factory`, or `pr-steward`. Some skills refer to capabilities specific to
+Claude Code or Cursor that this install does not add to Codex.
 
 ## Examples
 

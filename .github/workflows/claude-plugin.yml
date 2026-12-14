@@ -14,6 +14,8 @@ on:
       - mods/**
       - public/**
       - .claude-plugin/**
+      - .agents/plugins/marketplace.json
+      - plugin.json
       - .cursor-plugin/**
       - scripts/build_claude_plugin.py
       - scripts/build_release.py

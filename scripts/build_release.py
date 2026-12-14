@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Build the public release tree that the Claude and Cursor marketplaces list.
+"""Build the public release tree for the Claude, Cursor, and Codex marketplaces.
 
 The marketplaces read the `release` branch, not `main`, so that a listing moves only
 when a release is cut, and so that `main` keeps the shape GOALS.md requires. The tree
-holds the user-kit plugin (for Cursor at its root, for Claude Code in `claude/`) and the
+holds user-kit (at the root for Cursor and Codex, in `claude/` for Claude Code) and the
 Claude plugins in LISTED with their dependencies, laid out as on `main`, minus what users do
 not need: the skills' eval fixtures, test folders, and maintainer notes. Only user-kit is
 listed for Cursor until the Cursor version of factory exists. `public/` supplies user-kit's
@@ -26,6 +26,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 PUBLIC = ROOT / "public"
 CURSOR_ROOT = ("skills", "agents", "rules", "hooks")  # the Cursor user-kit plugin, at the repository root
+CODEX_MANIFEST = "plugin.json"
+CODEX_MARKETPLACE = ".agents/plugins/marketplace.json"
 LISTED = ("user-kit", "factory")  # the Claude plugins to publish; their dependencies ship with them
 MAINTAINER_NOTES = ("hooks/cursor-desktop-check.md",)
 # Text in shipped files that points at main, and what the release says instead, so that what
@@ -33,7 +35,7 @@ MAINTAINER_NOTES = ("hooks/cursor-desktop-check.md",)
 # names the one place a rewrite must match, exactly once, or the release would compare template
 # versions with main's.
 TO_RELEASE = (
-    (re.compile(r"marketplace add ntucker/user-kit(?![#\w/.-])"), "marketplace add ntucker/user-kit#release", None),
+    (re.compile(r"claude plugin marketplace add ntucker/user-kit(?![#\w/.-])"), "claude plugin marketplace add ntucker/user-kit#release", None),
     (re.compile(r"ntucker/user-kit/(tree|blob)/main/"), r"ntucker/user-kit/\1/release/", None),
     (re.compile(r"--branch main (https://github\.com/ntucker/user-kit)(?![\w.-])"), r"--branch release \1", "setup.md's weekly version check"),
     (re.compile(r'^BRANCH = "main"', re.M), 'BRANCH = "release"', "sync_process.py's clone"),
@@ -150,6 +152,8 @@ def write_manifests(out: Path, plugins: dict[str, str], folders: list[str], vers
         for kind in (".claude-plugin", ".cursor-plugin")
         if (ROOT / (path := str(Path(folder, kind, "plugin.json")))).exists()
     }
+    # The Codex description is skills-only; the public Cursor/Claude copy mentions subagents.
+    manifests[CODEX_MANIFEST] = {**read_json(ROOT / CODEX_MANIFEST), "version": version}
     cursor = manifests[".cursor-plugin/plugin.json"]
     if (icon := PUBLIC / "icon.png").exists():
         for target in (out / "assets/logo.png", out / plugins["user-kit"] / ".claude-plugin/icon.png"):
@@ -163,7 +167,7 @@ def write_manifests(out: Path, plugins: dict[str, str], folders: list[str], vers
 
 
 def write_marketplaces(out: Path, plugins: dict[str, str]) -> None:
-    """The Claude marketplace lists every shipped plugin; the Cursor one lists only user-kit."""
+    """The Claude marketplace lists every shipped plugin; Cursor and Codex each list user-kit."""
     market = read_json(ROOT / ".claude-plugin/marketplace.json")
     market["plugins"] = [
         {"name": name, "source": f"./{folder}", "description": read_json(out / folder / ".claude-plugin/plugin.json")["description"]}
@@ -175,6 +179,7 @@ def write_marketplaces(out: Path, plugins: dict[str, str]) -> None:
     market["plugins"] = [{**market["plugins"][0], "description": description}]
     market["metadata"] = {"description": description}
     write_json(out / ".cursor-plugin/marketplace.json", market)
+    write_json(out / CODEX_MARKETPLACE, read_json(ROOT / CODEX_MARKETPLACE))
 
 
 def main() -> int:

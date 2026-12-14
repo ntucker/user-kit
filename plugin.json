@@ -1,7 +1,6 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "user-kit",
-  "version": "0.1.0",
   "description": "Personal skills for code review, planning, React, API design, and writing agent instructions.",
   "repository": "https://github.com/ntucker/user-kit",
   "license": "MIT",
