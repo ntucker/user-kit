@@ -1,6 +1,6 @@
 # user-kit
 
-Personal skills and subagents for Cursor and Claude Code. This repository is the **origin source of truth**. Desktop authoring is the clone at `~/.cursor/plugins/local/user-kit`. `cursor-skills-sync` commits and pushes that checkout here.
+Personal skills for Cursor, Claude Code, and Codex, plus subagents for Cursor and Claude Code. This repository is the **origin source of truth**. Desktop authoring is the clone at `~/.cursor/plugins/local/user-kit`. `cursor-skills-sync` commits and pushes that checkout here.
 
 This repository is public. Do not put secrets in it.
 
@@ -14,8 +14,28 @@ The sync engine's hooks and `/cut-cloud` stay in the separate `cursor-skills-syn
 | Cursor cloud (Cloud Agents, Projects, Grok Bot) | [Import the newest dated snapshot](#cursor-cloud) |
 | Claude Code (terminal, desktop app, or the extension in Cursor or VS Code) | [Add the marketplace and install the plugin](#install-in-claude-code) |
 | Claude Code cloud sessions | [Run the same commands in the environment setup script](#claude-code-cloud-sessions) |
+| Codex CLI or desktop | [Add the Codex marketplace and install the skills](#install-in-codex) |
 
 To start a new project with it, see [Set up a factory](#set-up-a-factory).
+
+## Install in Codex
+
+Run these commands in Codex's CLI:
+
+```sh
+codex plugin marketplace add ntucker/user-kit
+codex plugin add user-kit@user-kit-codex
+```
+
+In the desktop app, add `ntucker/user-kit` as a plugin marketplace, then install
+`user-kit` from **User Kit for Codex** in the Plugins Directory. In a new session,
+open the skill picker and look for `user-kit:clean-code`.
+
+This installs the shared `skills/` as-is. It does not enable hooks or install
+agents, rules, workflows, `factory`, or `pr-steward`. Some skills describe
+host-specific steps; installing the skill does not add those capabilities to Codex.
+
+These instructions are for Codex, not Cursor. Keep using the local clone in Cursor.
 
 ## Install in Cursor
 

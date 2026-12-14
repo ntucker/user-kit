@@ -28,4 +28,8 @@ These constraints are the contract for anyone editing this tree. A change that v
 11. **The public listings read the `release` branch.** `scripts/build_release.py` generates it from `main` and `public/`, and the **Release to marketplaces** workflow commits it. Never edit that branch by hand. The listed plugin is named `user-kit` too, so never install it from either marketplace on this desktop (rule 3).
 12. **The factory process is its own plugin in `factory/`.** It holds skill `create-factory`, the `post-push-review` workflow and the work queue mod, which only the factory process uses, and depends on `user-kit`; `user-kit` must keep working without it. Claude Code loads `factory/` in place, so nothing there is generated. Its `.cursor-plugin/plugin.json` keeps it shaped as a Cursor plugin, but the process needs claude.ai projects, so a Cursor version is a follow-up (issue #44) and no Cursor marketplace lists `factory` until it exists. Rule 5 still holds: `.cursor-plugin/marketplace.json` on `main` lists only `user-kit`.
 
+## Codex
+
+13. **The Codex marketplace on `main` exposes only the shared skills.** `.agents/plugins/marketplace.json` points at the root so Codex reads the same `skills/` directory without a generated copy. The portable `plugin.json` explicitly supplies an empty Codex hook configuration so Codex does not pick up the Cursor and Claude Code hooks in `hooks/hooks.json`. Do not list `factory` or `pr-steward` in the Codex marketplace.
+
 Adding files for another tool is fine when it does not rename, move, or replace the Cursor manifest, `skills/`, or `agents/`.
