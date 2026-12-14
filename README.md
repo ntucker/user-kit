@@ -20,7 +20,7 @@ To start a new project with it, see [Set up a factory](#set-up-a-factory).
 
 ## Install in Codex
 
-Run these commands in Codex's CLI:
+Once the first Codex-enabled release has been published, run these commands in Codex's CLI:
 
 ```sh
 codex plugin marketplace add ntucker/user-kit --ref release
