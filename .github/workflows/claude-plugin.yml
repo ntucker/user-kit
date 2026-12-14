@@ -19,6 +19,7 @@ on:
       - .cursor-plugin/**
       - scripts/build_claude_plugin.py
       - scripts/build_release.py
+      - scripts/requirements.txt
       - .github/workflows/claude-plugin.yml
   pull_request:
     paths: *paths
@@ -32,6 +33,11 @@ jobs:
       contents: write
     steps:
       - uses: actions/checkout@v4
+      - name: Install build dependencies
+        run: |
+          python3 -m venv "$RUNNER_TEMP/user-kit-venv"
+          "$RUNNER_TEMP/user-kit-venv/bin/python" -m pip install -r scripts/requirements.txt
+          echo "$RUNNER_TEMP/user-kit-venv/bin" >> "$GITHUB_PATH"
       - if: github.event_name == 'pull_request'
         name: Check that claude/ is current and the release tree builds
         run: python3 scripts/build_release.py --out "$RUNNER_TEMP/release" --version 0.0.0

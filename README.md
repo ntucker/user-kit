@@ -207,7 +207,7 @@ To bring a factory up to the latest process later, send `/factory:create-factory
 
 ### Editing skills, subagents, and workflows
 
-Edit `skills/`, `agents/`, `workflows/`, `hooks/`, or `rules/`, then run:
+Edit `skills/`, `agents/`, `workflows/`, `hooks/`, or `rules/`. Install the build dependencies once in your Python environment (`python3 -m pip install -r scripts/requirements.txt`), then run:
 
 ```sh
 python3 scripts/build_claude_plugin.py

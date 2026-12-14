@@ -41,6 +41,11 @@ import subprocess
 import sys
 from pathlib import Path
 
+try:
+    import yaml
+except ModuleNotFoundError:
+    sys.exit("Install the build dependencies: python3 -m pip install -r scripts/requirements.txt")
+
 ROOT = Path(__file__).resolve().parent.parent
 sys.dont_write_bytecode = True  # keep __pycache__ out of the skill folder
 sys.path.insert(0, str(ROOT / "skills/skills-best-practices/scripts"))
@@ -80,14 +85,22 @@ def check_codex_invocation(skill: Path, fields: dict) -> None:
     metadata = skill.parent / "agents/openai.yaml"
     codex_explicit_only = False
     if metadata.is_file():
-        # Reuse the skill validator's YAML subset for the top-level policy mapping.
-        text = metadata.read_text(encoding="utf-8")
-        yaml_text = text.removeprefix("---\n")
-        settings = check_frontmatter(metadata, "---\n" + yaml_text + "\n---\n")
+        path = metadata.relative_to(ROOT)
+        try:
+            settings = yaml.safe_load(metadata.read_text(encoding="utf-8"))
+        except yaml.YAMLError as error:
+            sys.exit(f"{path}: invalid YAML: {error}")
+        if settings is None:
+            settings = {}
+        if not isinstance(settings, dict):
+            sys.exit(f"{path}: skill metadata must be a mapping")
         policy = settings.get("policy", {})
         if not isinstance(policy, dict):
-            sys.exit(f"{metadata.relative_to(ROOT)}: policy must be a mapping")
-        codex_explicit_only = str(policy.get("allow_implicit_invocation", True)).lower() == "false"
+            sys.exit(f"{path}: policy must be a mapping")
+        implicit = policy.get("allow_implicit_invocation", True)
+        if not isinstance(implicit, bool):
+            sys.exit(f"{path}: policy.allow_implicit_invocation must be a boolean")
+        codex_explicit_only = not implicit
     if explicit_only != codex_explicit_only:
         sys.exit(
             f"{skill.relative_to(ROOT)} and {metadata.relative_to(ROOT)}: invocation policies disagree. "
