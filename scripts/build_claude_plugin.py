@@ -66,10 +66,33 @@ OTHER_PROVIDER_MODEL = re.compile(r"(gemini|gpt|grok|composer)(-[\w.-]+)?")
 EFFORTS = {"low", "medium", "high", "xhigh", "max"}
 
 
-def check_frontmatter(path: Path, text: str) -> None:
+def check_frontmatter(path: Path, text: str) -> dict:
     """Fail on frontmatter that strict YAML parsers (and GitHub's rendering) reject."""
-    if (error := parse_frontmatter(text)[2]) is not None:
+    fields, _, error = parse_frontmatter(text)
+    if error is not None:
         sys.exit(f"{path.relative_to(ROOT)}: frontmatter: {error}")
+    return fields
+
+
+def check_codex_invocation(skill: Path, fields: dict) -> None:
+    """A shared skill must have the same invocation policy in Codex and Cursor/Claude."""
+    explicit_only = str(fields.get("disable-model-invocation", False)).lower() == "true"
+    metadata = skill.parent / "agents/openai.yaml"
+    codex_explicit_only = False
+    if metadata.is_file():
+        # Reuse the skill validator's YAML subset for the top-level policy mapping.
+        text = metadata.read_text(encoding="utf-8")
+        yaml_text = text.removeprefix("---\n")
+        settings = check_frontmatter(metadata, "---\n" + yaml_text + "\n---\n")
+        policy = settings.get("policy", {})
+        if not isinstance(policy, dict):
+            sys.exit(f"{metadata.relative_to(ROOT)}: policy must be a mapping")
+        codex_explicit_only = str(policy.get("allow_implicit_invocation", True)).lower() == "false"
+    if explicit_only != codex_explicit_only:
+        sys.exit(
+            f"{skill.relative_to(ROOT)} and {metadata.relative_to(ROOT)}: invocation policies disagree. "
+            "Use disable-model-invocation: true and policy.allow_implicit_invocation: false together."
+        )
 
 
 def to_claude(name: str, frontmatter: str) -> str | None:
@@ -106,9 +129,12 @@ def expected() -> dict[Path, tuple[bytes, bool]]:
     files: dict[Path, tuple[bytes, bool]] = {}
     for source in mirrored_sources():
         data = source.read_bytes()
+        relative = source.relative_to(ROOT)
         if source.name == "SKILL.md":
-            check_frontmatter(source, data.decode())
-        files[PLUGIN / source.relative_to(ROOT)] = (data, is_executable(source))
+            fields = check_frontmatter(source, data.decode())
+            if relative.parts[0] == "skills" and len(relative.parts) == 3:
+                check_codex_invocation(source, fields)
+        files[PLUGIN / relative] = (data, is_executable(source))
     for source in sorted(SOURCE.glob("*.md")):
         text = source.read_text()
         check_frontmatter(source, text)
