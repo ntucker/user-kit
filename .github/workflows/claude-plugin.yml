@@ -20,7 +20,6 @@ on:
       - scripts/build_claude_plugin.py
       - scripts/test_build_claude_plugin.py
       - scripts/build_release.py
-      - scripts/requirements.txt
       - .github/workflows/claude-plugin.yml
   pull_request:
     paths: *paths
@@ -34,11 +33,6 @@ jobs:
       contents: write
     steps:
       - uses: actions/checkout@v4
-      - name: Install build dependencies
-        run: |
-          python3 -m venv "$RUNNER_TEMP/user-kit-venv"
-          "$RUNNER_TEMP/user-kit-venv/bin/python" -m pip install -r scripts/requirements.txt
-          echo "$RUNNER_TEMP/user-kit-venv/bin" >> "$GITHUB_PATH"
       - if: github.event_name == 'pull_request'
         name: Test Codex invocation policy validation
         run: python3 scripts/test_build_claude_plugin.py
@@ -48,9 +42,9 @@ jobs:
       - if: github.event_name == 'push'
         run: |
           python3 scripts/build_claude_plugin.py
-          git add claude
+          git add -A -- skills claude
           git diff --cached --quiet && exit 0
           git config user.name "github-actions[bot]"
           git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
-          git commit -m "Regenerate the Claude Code plugin in claude/"
+          git commit -m "Regenerate the plugin mirrors and Codex skill policies"
           git push

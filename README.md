@@ -207,13 +207,13 @@ To bring a factory up to the latest process later, send `/factory:create-factory
 
 ### Editing skills, subagents, and workflows
 
-Edit `skills/`, `agents/`, `workflows/`, `hooks/`, or `rules/`. Install the build dependencies once in your Python environment (`python3 -m pip install -r scripts/requirements.txt`), then run:
+Edit `skills/`, `agents/`, `workflows/`, `hooks/`, or `rules/`, then run:
 
 ```sh
 python3 scripts/build_claude_plugin.py
 ```
 
-It rebuilds the Claude Code plugin in `claude/`. Edits in `factory/` need no build step, since Claude Code loads that plugin in place. The script's docstring explains why the plugin lives there. On pull requests CI fails when they are stale. On `main`, where `cursor-skills-sync` pushes without running the script, CI regenerates and commits them.
+It rebuilds the Claude Code plugin in `claude/` and generates Codex invocation metadata from the shared skill flags. Edits in `factory/` need no build step, since Claude Code loads that plugin in place. The script's docstring explains why the plugin lives there. On pull requests CI fails when they are stale. On `main`, where `cursor-skills-sync` pushes without running the script, CI regenerates and commits them.
 
 ## Release to the marketplaces
 
