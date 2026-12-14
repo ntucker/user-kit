@@ -42,7 +42,7 @@ import sys
 from pathlib import Path
 
 try:
-    import yaml
+    from ruamel.yaml import YAML, YAMLError
 except ModuleNotFoundError:
     sys.exit("Install the build dependencies: python3 -m pip install -r scripts/requirements.txt")
 
@@ -87,8 +87,9 @@ def check_codex_invocation(skill: Path, fields: dict) -> None:
     if metadata.is_file():
         path = metadata.relative_to(ROOT)
         try:
-            settings = yaml.safe_load(metadata.read_text(encoding="utf-8"))
-        except yaml.YAMLError as error:
+            # Codex expects YAML 1.2 booleans; legacy aliases such as "off" are strings.
+            settings = YAML(typ="safe", pure=True).load(metadata.read_text(encoding="utf-8"))
+        except YAMLError as error:
             sys.exit(f"{path}: invalid YAML: {error}")
         if settings is None:
             settings = {}
