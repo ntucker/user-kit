@@ -1,6 +1,6 @@
 name: Release to marketplaces
 
-# Cuts the public tree that the Claude plugin directory and the Cursor Marketplace list.
+# Cuts the public tree that the Claude, Cursor, and Codex marketplaces use.
 # Run it by hand from the Actions tab: the listings then move only when you release.
 on:
   workflow_dispatch:

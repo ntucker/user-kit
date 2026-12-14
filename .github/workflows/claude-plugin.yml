@@ -14,8 +14,11 @@ on:
       - mods/**
       - public/**
       - .claude-plugin/**
+      - .agents/plugins/marketplace.json
+      - plugin.json
       - .cursor-plugin/**
       - scripts/build_claude_plugin.py
+      - scripts/test_build_claude_plugin.py
       - scripts/build_release.py
       - .github/workflows/claude-plugin.yml
   pull_request:
@@ -31,14 +34,17 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - if: github.event_name == 'pull_request'
+        name: Test Codex invocation policy validation
+        run: python3 scripts/test_build_claude_plugin.py
+      - if: github.event_name == 'pull_request'
         name: Check that claude/ is current and the release tree builds
         run: python3 scripts/build_release.py --out "$RUNNER_TEMP/release" --version 0.0.0
       - if: github.event_name == 'push'
         run: |
           python3 scripts/build_claude_plugin.py
-          git add claude
+          git add -A -- skills claude
           git diff --cached --quiet && exit 0
           git config user.name "github-actions[bot]"
           git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
-          git commit -m "Regenerate the Claude Code plugin in claude/"
+          git commit -m "Regenerate the plugin mirrors and Codex skill policies"
           git push

@@ -1,6 +1,6 @@
 # user-kit
 
-Personal skills and subagents for Cursor and Claude Code. This repository is the **origin source of truth**. Desktop authoring is the clone at `~/.cursor/plugins/local/user-kit`. `cursor-skills-sync` commits and pushes that checkout here.
+Personal skills for Cursor, Claude Code, and Codex, plus subagents for Cursor and Claude Code. This repository is the **origin source of truth**. Desktop authoring is the clone at `~/.cursor/plugins/local/user-kit`. `cursor-skills-sync` commits and pushes that checkout here.
 
 This repository is public. Do not put secrets in it.
 
@@ -14,8 +14,30 @@ The sync engine's hooks and `/cut-cloud` stay in the separate `cursor-skills-syn
 | Cursor cloud (Cloud Agents, Projects, Grok Bot) | [Import the newest dated snapshot](#cursor-cloud) |
 | Claude Code (terminal, desktop app, or the extension in Cursor or VS Code) | [Add the marketplace and install the plugin](#install-in-claude-code) |
 | Claude Code cloud sessions | [Run the same commands in the environment setup script](#claude-code-cloud-sessions) |
+| Codex CLI or desktop | [Add the Codex marketplace and install the skills](#install-in-codex) |
 
 To start a new project with it, see [Set up a factory](#set-up-a-factory).
+
+## Install in Codex
+
+Once the first Codex-enabled release has been published, run these commands in Codex's CLI:
+
+```sh
+codex plugin marketplace add ntucker/user-kit --ref release
+codex plugin add user-kit@user-kit-codex
+```
+
+In the desktop app, add `ntucker/user-kit` at ref `release` as a plugin marketplace, then install
+`user-kit` from **User Kit for Codex** in the Plugins Directory. In a new session,
+open the skill picker and look for `user-kit:clean-code`.
+To test changes from a source checkout instead, add that checkout’s directory
+as a local marketplace in a separate Codex profile.
+
+This installs the shared `skills/` as-is. It does not enable hooks or install
+agents, rules, workflows, `factory`, or `pr-steward`. Some skills describe
+host-specific steps; installing the skill does not add those capabilities to Codex.
+
+These instructions are for Codex, not Cursor. Keep using the local clone in Cursor.
 
 ## Install in Cursor
 
@@ -191,11 +213,11 @@ Edit `skills/`, `agents/`, `workflows/`, `hooks/`, or `rules/`, then run:
 python3 scripts/build_claude_plugin.py
 ```
 
-It rebuilds the Claude Code plugin in `claude/`. Edits in `factory/` need no build step, since Claude Code loads that plugin in place. The script's docstring explains why the plugin lives there. On pull requests CI fails when they are stale. On `main`, where `cursor-skills-sync` pushes without running the script, CI regenerates and commits them.
+It rebuilds the Claude Code plugin in `claude/` and generates Codex invocation metadata from the shared skill flags. Edits in `factory/` need no build step, since Claude Code loads that plugin in place. The script's docstring explains why the plugin lives there. On pull requests CI fails when they are stale. On `main`, where `cursor-skills-sync` pushes without running the script, CI regenerates and commits them.
 
 ## Release to the marketplaces
 
-The Claude plugin directory and the Cursor Marketplace list the `release` branch, not `main`. That branch holds a generated tree of the plugins named in `LISTED` in `scripts/build_release.py` (`user-kit` and `factory`) and the plugins they depend on, without the skills' eval fixtures, test folders and maintainer notes. `public/README.md` is the user-kit README; every other plugin ships its own. The build fails when a plugin's README leaves out a skill, subagent or workflow it ships. The build also points factory's template updates and install lines at the `release` branch (`TO_RELEASE` in the script), so a factory set up from a listing takes process changes only when you release; factories set up from `main` keep following `main`.
+The Claude plugin directory, Cursor Marketplace, and Codex marketplace use the `release` branch, not `main`. That branch holds a generated tree of the plugins named in `LISTED` in `scripts/build_release.py` (`user-kit` and `factory`) and the plugins they depend on, without the skills' eval fixtures, test folders and maintainer notes. `public/README.md` is the user-kit README; every other plugin ships its own. The build fails when a plugin's README leaves out a skill, subagent or workflow it ships. The build also points factory's template updates and install lines at the `release` branch (`TO_RELEASE` in the script), so a factory set up from a listing takes process changes only when you release; factories set up from `main` keep following `main`.
 
 To publish what is on `main`:
 
