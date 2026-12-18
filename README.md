@@ -186,7 +186,7 @@ To bring a factory up to the latest process later, send `/factory:create-factory
 - `skills/<name>/SKILL.md` — personal skills, shared by Cursor and Claude Code
 - `agents/<name>.md` — subagents, in Cursor frontmatter
 - `claude/` — the Claude Code plugin, generated except for its `.claude-plugin/plugin.json`:
-  - `claude/agents/<name>.md` — Claude Code copies of `agents/` (minus Cursor-only agents on non-Claude models)
+  - `claude/agents/<name>.md` — Claude Code copies of `agents/`. A non-Claude Cursor model is omitted unless the agent names a Claude fallback with `<!-- claude-model: ... -->`
   - `claude/skills/` — a mirror of `skills/`, plus skills generated from agents that opt in, for instructions Claude should follow in its own context (Cursor ignores them)
   - `claude/workflows/` — a mirror of `workflows/`
   - `claude/hooks/` — a mirror of `hooks/`

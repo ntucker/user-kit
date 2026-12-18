@@ -10,7 +10,9 @@ twice and could run the Cursor copy. So `claude/` holds:
   (`model: claude-opus-5-5[effort=high]`) is sent to the API verbatim and 404s,
   so `model` and `effort` are split and Cursor's `readonly: true` becomes
   `disallowedTools`. An agent on another provider's model (Gemini, GPT) is
-  Cursor-only and gets no copy.
+  Cursor-only and gets no copy, unless a `<!-- claude-model: ... -->` marker
+  names the Claude Code model and effort. That copy's description then says
+  the fallback, not the Cursor model.
 - `skills/`, `workflows/`, `hooks/`, and `rules/`: mirrors of the shared
   sources. Claude Code plugins have no rules; `claude/rules/` is there because the
   session-start hook reads its line from it. Shared skill invocation flags generate
@@ -29,6 +31,9 @@ Its body then carries markers, which Cursor reads as HTML comments:
     <!-- subagent-only -->                   text only the subagent gets
     ...
     <!-- /subagent-only -->
+    <!-- claude-model: claude-opus-5-5[effort=max] -->
+                                             Claude Code model when Cursor's
+                                             model is another provider
 
 The skill is written to `claude/skills/<name>/SKILL.md`, which Cursor does not load.
 
@@ -63,6 +68,10 @@ SKILL_DESCRIPTION = re.compile(r"^<!-- claude-skill-description: (.+?) -->\n", r
 SKILL_ONLY = re.compile(r"^<!-- claude-skill\n(.*?)^-->\n", re.M | re.S)
 SUBAGENT_ONLY = re.compile(r"^<!-- subagent-only -->\n(.*?)^<!-- /subagent-only -->\n", re.M | re.S)
 ANY_MARKER = re.compile(r"<!-- /?(subagent-only|claude-skill)")
+# Own line, same shape as the other markers. A mention that is not this line is malformed.
+CLAUDE_MODEL_MARKER = re.compile(r"^<!-- claude-model:\s*(\S+?)(?:\[effort=([\w-]+)\])?\s*-->\s*$", re.M)
+CLAUDE_MODEL_MENTION = re.compile(r"<!--\s*claude-model\b")
+CLAUDE_MODEL_LINE = re.compile(r"^<!-- claude-model:.*-->\n?", re.M)
 
 
 CLAUDE_MODEL = re.compile(r"claude-[\w.-]+|opus|sonnet|haiku|fable|inherit")
@@ -93,23 +102,75 @@ def existing_codex_metadata() -> set[Path]:
     return files
 
 
-def to_claude(name: str, frontmatter: str) -> str | None:
+def runs_on(model: str, effort: str | None) -> str:
+    """The description sentence that states which model and effort an agent runs on."""
+    if effort:
+        return f"Runs on {model} at {effort} effort."
+    return f"Runs on {model}."
+
+
+def claude_model_field(name: str, model: str, effort: str | None, label: str) -> str:
+    """Claude Code frontmatter for one model, or an error naming `label`."""
+    if not CLAUDE_MODEL.fullmatch(model):
+        sys.exit(f"agents/{name}: {label} {model!r} is not a Claude Code model")
+    if effort and effort not in EFFORTS:
+        sys.exit(f"agents/{name}: effort {effort!r} is not one of {sorted(EFFORTS)}")
+    return f"model: {model}" + (f"\neffort: {effort}" if effort else "")
+
+
+def claude_fallback(name: str, body: str) -> tuple[str, str | None] | None:
+    """The Claude Code model a non-Claude Cursor agent opts into, if it declares one.
+
+    Malformed markers and more than one marker fail. No marker returns None."""
+    parsed = CLAUDE_MODEL_MARKER.findall(body)
+    if len(CLAUDE_MODEL_MENTION.findall(body)) != len(parsed):
+        sys.exit(
+            f"agents/{name}: claude-model marker must be its own line, "
+            "'<!-- claude-model: <model>[effort=<level>] -->'"
+        )
+    if not parsed:
+        return None
+    if len(parsed) > 1:
+        sys.exit(f"agents/{name}: more than one claude-model marker")
+    model, effort = parsed[0]
+    claude_model_field(name, model, effort, "claude-model")  # reject a model or effort Claude Code would not accept
+    return model, effort
+
+
+def rewrite_runs_on(
+    name: str, frontmatter: str, cursor_model: str, cursor_effort: str | None, claude_model: str, claude_effort: str | None,
+) -> str:
+    """Point the description's model sentence at the Claude fallback.
+
+    The Cursor file states the Cursor model. The generated copy must not repeat it."""
+    source, target = runs_on(cursor_model, cursor_effort), runs_on(claude_model, claude_effort)
+    if frontmatter.count(source) != 1:
+        sys.exit(f"agents/{name}: description must contain {source!r} exactly once so the Claude copy can say {target!r}")
+    updated = frontmatter.replace(source, target, 1)
+    if cursor_model in MODEL_LINE.sub("", updated):
+        sys.exit(f"agents/{name}: description still names Cursor model {cursor_model!r}")
+    return updated
+
+
+def to_claude(name: str, frontmatter: str, body: str) -> str | None:
     """Rewrite Cursor frontmatter for Claude Code, failing on values Claude Code would reject.
 
-    Returns None for another provider's model: that agent is Cursor-only."""
+    Returns None for another provider's model with no claude-model marker: that agent is Cursor-only."""
+    fallback = claude_fallback(name, body)
     model = MODEL_LINE.search(frontmatter)
     if model and OTHER_PROVIDER_MODEL.fullmatch(model.group(1)):
-        return None
+        if fallback is None:
+            return None
+        frontmatter = rewrite_runs_on(name, frontmatter, model.group(1), model.group(2), *fallback)
+        frontmatter = MODEL_LINE.sub(claude_model_field(name, *fallback, "claude-model"), frontmatter, count=1)
+    else:
+        if fallback is not None:
+            sys.exit(f"agents/{name}: claude-model applies only when the Cursor model is not a Claude Code model")
 
-    def replace(match: re.Match) -> str:
-        model, effort = match.group(1), match.group(2)
-        if not CLAUDE_MODEL.fullmatch(model):
-            sys.exit(f"agents/{name}: model {model!r} is not a Claude Code model")
-        if effort and effort not in EFFORTS:
-            sys.exit(f"agents/{name}: effort {effort!r} is not one of {sorted(EFFORTS)}")
-        return f"model: {model}" + (f"\neffort: {effort}" if effort else "")
+        def replace(match: re.Match) -> str:
+            return claude_model_field(name, match.group(1), match.group(2), "model")
 
-    frontmatter = MODEL_LINE.sub(replace, frontmatter, count=1)
+        frontmatter = MODEL_LINE.sub(replace, frontmatter, count=1)
     return READONLY_LINE.sub("disallowedTools: Write, Edit, NotebookEdit", frontmatter, count=1)
 
 
@@ -117,7 +178,8 @@ def render(name: str, body: str, target: str) -> str:
     """Keep the marked blocks for `target` ("skill" or "agent") and drop the other's."""
     keep, drop = (SKILL_ONLY, SUBAGENT_ONLY) if target == "skill" else (SUBAGENT_ONLY, SKILL_ONLY)
     out = keep.sub(r"\1", drop.sub("", SKILL_DESCRIPTION.sub("", body)))
-    if ANY_MARKER.search(out):
+    out = CLAUDE_MODEL_LINE.sub("", out)
+    if ANY_MARKER.search(out) or CLAUDE_MODEL_MENTION.search(out):
         sys.exit(f"agents/{name}: unmatched marker left in the generated {target}")
     return out
 
@@ -161,7 +223,7 @@ def expected() -> dict[Path, tuple[bytes, bool]]:
             )
         elif ANY_MARKER.search(body):
             sys.exit(f"agents/{source.name}: has skill markers but no claude-skill-description line")
-        if (claude_frontmatter := to_claude(source.name, frontmatter)) is not None:
+        if (claude_frontmatter := to_claude(source.name, frontmatter, body)) is not None:
             files[TARGET / source.name] = ((claude_frontmatter + header + render(source.name, body, "agent")).encode(), False)
     return files
 
