@@ -92,15 +92,17 @@ class ClaudeModelFallbackTests(unittest.TestCase):
 
     def test_fallback_rewrites_model_effort_and_description(self):
         self.write_agent(
-            "gpt-6.3-astra[effort=max]",
-            "Visual work. Runs on gpt-6.3-astra at max effort.",
-            "<!-- claude-model: claude-opus-5-5[effort=max] -->\n\nBody.\n",
+            "gpt-6.3-astra[effort=xhigh]",
+            "Visual work. Runs on gpt-6.3-astra at xhigh effort.",
+            "<!-- claude-model: claude-opus-5-5[effort=high] -->\n\nBody.\n",
         )
         self.assertEqual(self.run_build(), 0)
         text = self.generated.read_text()
-        self.assertIn("description: Visual work. Runs on claude-opus-5-5 at max effort.\n", text)
+        self.assertIn("description: Visual work. Runs on claude-opus-5-5 at high effort.\n", text)
         self.assertIn("model: claude-opus-5-5\n", text)
-        self.assertIn("effort: max\n", text)
+        self.assertIn("effort: high\n", text)
+        self.assertNotIn("xhigh", text)
+        self.assertNotIn("Astra", text)
         self.assertIn("disallowedTools: Write, Edit, NotebookEdit\n", text)
         self.assertNotIn("gpt-6.3-astra", text)
         self.assertNotIn("claude-model", text)
@@ -110,9 +112,9 @@ class ClaudeModelFallbackTests(unittest.TestCase):
 
     def test_rejects_description_that_does_not_state_the_cursor_model(self):
         self.write_agent(
-            "gpt-6.3-astra[effort=max]",
+            "gpt-6.3-astra[effort=xhigh]",
             "Visual work. Runs on gpt-6.3-astra at high effort.",
-            "<!-- claude-model: claude-opus-5-5[effort=max] -->\n\nBody.\n",
+            "<!-- claude-model: claude-opus-5-5[effort=high] -->\n\nBody.\n",
         )
         with self.assertRaisesRegex(SystemExit, "description must contain"):
             self.run_build()
@@ -120,26 +122,26 @@ class ClaudeModelFallbackTests(unittest.TestCase):
 
     def test_rejects_description_that_still_names_the_cursor_model(self):
         self.write_agent(
-            "gpt-6.3-astra[effort=max]",
-            "Prefers gpt-6.3-astra. Runs on gpt-6.3-astra at max effort.",
-            "<!-- claude-model: claude-opus-5-5[effort=max] -->\n\nBody.\n",
+            "gpt-6.3-astra[effort=xhigh]",
+            "Prefers gpt-6.3-astra. Runs on gpt-6.3-astra at xhigh effort.",
+            "<!-- claude-model: claude-opus-5-5[effort=high] -->\n\nBody.\n",
         )
         with self.assertRaisesRegex(SystemExit, "still names Cursor model 'gpt-6.3-astra'"):
             self.run_build()
 
     def test_rejects_a_fallback_that_is_not_a_claude_model(self):
         self.write_agent(
-            "gpt-6.3-astra[effort=max]",
-            "Runs on gpt-6.3-astra at max effort.",
-            "<!-- claude-model: gpt-6.3-astra[effort=max] -->\n\nBody.\n",
+            "gpt-6.3-astra[effort=xhigh]",
+            "Runs on gpt-6.3-astra at xhigh effort.",
+            "<!-- claude-model: gpt-6.3-astra[effort=xhigh] -->\n\nBody.\n",
         )
         with self.assertRaisesRegex(SystemExit, "claude-model 'gpt-6.3-astra' is not a Claude Code model"):
             self.run_build()
 
     def test_rejects_a_fallback_effort_outside_the_set(self):
         self.write_agent(
-            "gpt-6.3-astra[effort=max]",
-            "Runs on gpt-6.3-astra at max effort.",
+            "gpt-6.3-astra[effort=xhigh]",
+            "Runs on gpt-6.3-astra at xhigh effort.",
             "<!-- claude-model: claude-opus-5-5[effort=ludicrous] -->\n\nBody.\n",
         )
         with self.assertRaisesRegex(SystemExit, "effort 'ludicrous' is not one of"):
@@ -147,15 +149,15 @@ class ClaudeModelFallbackTests(unittest.TestCase):
 
     def test_rejects_a_malformed_fallback_marker(self):
         self.write_agent(
-            "gpt-6.3-astra[effort=max]",
-            "Runs on gpt-6.3-astra at max effort.",
-            "<!-- claude-model: claude-opus-5-5[effort=max] extra -->\n\nBody.\n",
+            "gpt-6.3-astra[effort=xhigh]",
+            "Runs on gpt-6.3-astra at xhigh effort.",
+            "<!-- claude-model: claude-opus-5-5[effort=high] extra -->\n\nBody.\n",
         )
         with self.assertRaisesRegex(SystemExit, "claude-model marker must be its own line"):
             self.run_build()
 
     def test_omits_a_non_claude_agent_without_a_fallback(self):
-        self.write_agent("gpt-6.3-astra[effort=max]", "Runs on gpt-6.3-astra at max effort.", "\nBody.\n")
+        self.write_agent("gpt-6.3-astra[effort=xhigh]", "Runs on gpt-6.3-astra at xhigh effort.", "\nBody.\n")
         self.generated.parent.mkdir(parents=True)
         self.generated.write_text("stale\n")
         self.assertEqual(self.run_build(), 0)

@@ -24,7 +24,7 @@ Skills for Claude Code, Cursor, and Codex that help a coding agent design, revie
 | Subagent | What it does | Model |
 | --- | --- | --- |
 | `design-advisor` | Decides API, schema, and data-flow questions | Claude Opus 5.5 |
-| `frontend-design-advisor` | Decides layout, styling, and motion, and can build the visual layer | `gpt-6.3-astra` (max) in Cursor; `claude-opus-5-5` (max) in Claude Code |
+| `frontend-design-advisor` | Decides layout, styling, and motion, and can build the visual layer | `gpt-6.3-astra` (xhigh) in Cursor; `claude-opus-5-5` (high) in Claude Code |
 | `principal-advisor` | Advises on the highest-stakes architecture and correctness decisions | Claude Fable 5.2 |
 | `quality-reviewer` | Reviews a finished diff for lifecycle gaps, duplication, and dead code | Claude Opus 5.5 |
 | `writer` | Writes prose a person reads | Claude Opus 5.5 |
