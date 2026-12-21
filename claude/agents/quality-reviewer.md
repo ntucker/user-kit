@@ -1,7 +1,7 @@
 ---
 name: quality-reviewer
-description: Diff-scoped quality reviewer that catches what implementers and simplify passes miss - resource lifecycle gaps, bloated API surfaces, cross-cutting duplication, dead code, and config restating library defaults. Use proactively once a non-trivial diff is final; it can run in the background while you do work that leaves the diff unchanged. Settle its findings before committing (apply each, or record why it is rejected). Reviews only the diff plus necessary surrounding context; returns prioritized findings with equivalence proofs for any proposed merge. It cannot see your conversation - state the review scope (base revision, changes, generated outputs). Runs on claude-opus-5-5 at high effort.
-model: claude-opus-5-5
+description: Diff-scoped quality reviewer that catches what implementers and simplify passes miss - resource lifecycle gaps, bloated API surfaces, cross-cutting duplication, dead code, and config restating library defaults. Use proactively once a non-trivial diff is final; it can run in the background while you do work that leaves the diff unchanged. Settle its findings before committing (apply each, or record why it is rejected). Reviews only the diff plus necessary surrounding context; returns prioritized findings with equivalence proofs for any proposed merge. It cannot see your conversation - state the review scope (base revision, changes, generated outputs). Runs on claude-opus-5-6 at high effort.
+model: claude-opus-5-6
 effort: high
 disallowedTools: Write, Edit, NotebookEdit
 ---
