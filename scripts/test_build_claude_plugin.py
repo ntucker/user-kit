@@ -94,12 +94,12 @@ class ClaudeModelFallbackTests(unittest.TestCase):
         self.write_agent(
             "gpt-6.3-astra[effort=xhigh]",
             "Visual work. Runs on gpt-6.3-astra at xhigh effort.",
-            "<!-- claude-model: claude-opus-5-5[effort=high] -->\n\nBody.\n",
+            "<!-- claude-model: claude-opus-5-6[effort=high] -->\n\nBody.\n",
         )
         self.assertEqual(self.run_build(), 0)
         text = self.generated.read_text()
-        self.assertIn("description: Visual work. Runs on claude-opus-5-5 at high effort.\n", text)
-        self.assertIn("model: claude-opus-5-5\n", text)
+        self.assertIn("description: Visual work. Runs on claude-opus-5-6 at high effort.\n", text)
+        self.assertIn("model: claude-opus-5-6\n", text)
         self.assertIn("effort: high\n", text)
         self.assertNotIn("xhigh", text)
         self.assertNotIn("Astra", text)
@@ -114,7 +114,7 @@ class ClaudeModelFallbackTests(unittest.TestCase):
         self.write_agent(
             "gpt-6.3-astra[effort=xhigh]",
             "Visual work. Runs on gpt-6.3-astra at high effort.",
-            "<!-- claude-model: claude-opus-5-5[effort=high] -->\n\nBody.\n",
+            "<!-- claude-model: claude-opus-5-6[effort=high] -->\n\nBody.\n",
         )
         with self.assertRaisesRegex(SystemExit, "description must contain"):
             self.run_build()
@@ -124,7 +124,7 @@ class ClaudeModelFallbackTests(unittest.TestCase):
         self.write_agent(
             "gpt-6.3-astra[effort=xhigh]",
             "Prefers gpt-6.3-astra. Runs on gpt-6.3-astra at xhigh effort.",
-            "<!-- claude-model: claude-opus-5-5[effort=high] -->\n\nBody.\n",
+            "<!-- claude-model: claude-opus-5-6[effort=high] -->\n\nBody.\n",
         )
         with self.assertRaisesRegex(SystemExit, "still names Cursor model 'gpt-6.3-astra'"):
             self.run_build()
@@ -142,7 +142,7 @@ class ClaudeModelFallbackTests(unittest.TestCase):
         self.write_agent(
             "gpt-6.3-astra[effort=xhigh]",
             "Runs on gpt-6.3-astra at xhigh effort.",
-            "<!-- claude-model: claude-opus-5-5[effort=ludicrous] -->\n\nBody.\n",
+            "<!-- claude-model: claude-opus-5-6[effort=ludicrous] -->\n\nBody.\n",
         )
         with self.assertRaisesRegex(SystemExit, "effort 'ludicrous' is not one of"):
             self.run_build()
@@ -151,7 +151,7 @@ class ClaudeModelFallbackTests(unittest.TestCase):
         self.write_agent(
             "gpt-6.3-astra[effort=xhigh]",
             "Runs on gpt-6.3-astra at xhigh effort.",
-            "<!-- claude-model: claude-opus-5-5[effort=high] extra -->\n\nBody.\n",
+            "<!-- claude-model: claude-opus-5-6[effort=high] extra -->\n\nBody.\n",
         )
         with self.assertRaisesRegex(SystemExit, "claude-model marker must be its own line"):
             self.run_build()
@@ -164,12 +164,12 @@ class ClaudeModelFallbackTests(unittest.TestCase):
         self.assertFalse(self.generated.exists())
 
     def test_claude_primary_model_is_unchanged_by_the_fallback_path(self):
-        self.write_agent("claude-opus-5-5[effort=high]", "Runs on claude-opus-5-5 at high effort.", "\nBody.\n")
+        self.write_agent("claude-opus-5-6[effort=high]", "Runs on claude-opus-5-6 at high effort.", "\nBody.\n")
         self.assertEqual(self.run_build(), 0)
         text = self.generated.read_text()
-        self.assertIn("model: claude-opus-5-5\n", text)
+        self.assertIn("model: claude-opus-5-6\n", text)
         self.assertIn("effort: high\n", text)
-        self.assertIn("Runs on claude-opus-5-5 at high effort.", text)
+        self.assertIn("Runs on claude-opus-5-6 at high effort.", text)
         self.assertNotIn("[effort=", text)
 
 

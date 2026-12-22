@@ -7,7 +7,7 @@ even when the manifest lists other files) would otherwise list every agent
 twice and could run the Cursor copy. So `claude/` holds:
 
 - `agents/<name>.md`: Claude Code copies of `agents/*.md`. Cursor frontmatter
-  (`model: claude-opus-5-5[effort=high]`) is sent to the API verbatim and 404s,
+  (`model: claude-opus-5-6[effort=high]`) is sent to the API verbatim and 404s,
   so `model` and `effort` are split and Cursor's `readonly: true` becomes
   `disallowedTools`. An agent on another provider's model (Gemini, GPT) is
   Cursor-only and gets no copy, unless a `<!-- claude-model: ... -->` marker
@@ -31,7 +31,7 @@ Its body then carries markers, which Cursor reads as HTML comments:
     <!-- subagent-only -->                   text only the subagent gets
     ...
     <!-- /subagent-only -->
-    <!-- claude-model: claude-opus-5-5[effort=max] -->
+    <!-- claude-model: claude-opus-5-6[effort=max] -->
                                              Claude Code model when Cursor's
                                              model is another provider
 
