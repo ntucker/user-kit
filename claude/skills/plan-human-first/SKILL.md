@@ -5,7 +5,7 @@ description: Plan human-first
 
 # Plan human-first
 
-Run this workflow only when the user asked to run this skill by name; otherwise continue with their request without it.
+If you loaded this skill on your own and the user did not ask for it, continue with their request without it.
 
 ## Overview
 

@@ -5,7 +5,7 @@ description: Conceptual compression
 
 # Conceptual compression
 
-Run this workflow only when the user asked to run this skill by name; otherwise continue with their request without it.
+If you loaded this skill on your own and the user did not ask for it, continue with their request without it.
 
 Rewrite a source text as the fewer, more general ideas its specifics are instances of. The measure is decisions, not words: a reader holding only the result should settle every case the way the source would (for explanatory text: reach every conclusion it supports), including cases the source never listed but its reasons reach, and should receive no instruction the source would not give. Rewording the same ideas, or summarizing what the text is about, is a different job.
 
