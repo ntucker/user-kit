@@ -225,9 +225,13 @@ def pack_plugin(name: str) -> str:
 
 def pack_files(packs: dict[str, dict], skills: dict[str, dict]) -> dict[Path, tuple[bytes, bool]]:
     """Each pack's manifest and README, and a check that the marketplace lists it."""
-    base = json.loads((PLUGIN / ".claude-plugin/plugin.json").read_text())
-    listed = {p["name"]: p.get("source") for p in json.loads((ROOT / ".claude-plugin/marketplace.json").read_text())["plugins"]}
+    market = ROOT / ".claude-plugin/marketplace.json"
+    listed = {p["name"]: p.get("source") for p in json.loads(market.read_text())["plugins"]} if market.exists() else {}
     files: dict[Path, tuple[bytes, bool]] = {}
+    stale = sorted(n for n, source in listed.items() if str(source).startswith("./packs/") and n not in map(pack_plugin, packs))
+    if stale:
+        sys.exit(f".claude-plugin/marketplace.json lists {stale}, which packs.json does not define")
+    base = json.loads((PLUGIN / ".claude-plugin/plugin.json").read_text()) if packs else {}
     for name, pack in packs.items():
         plugin, folder = pack_plugin(name), PACKS / name
         if listed.get(plugin) != f"./packs/{name}":
@@ -281,8 +285,7 @@ def expected() -> dict[Path, tuple[bytes, bool]]:
                     for target in (ROOT, plugin):
                         files[target / metadata] = (CODEX_EXPLICIT_ONLY, False)
         files[plugin / relative] = (data, is_executable(source))
-    if packs:
-        files.update(pack_files(packs, skill_fields))
+    files.update(pack_files(packs, skill_fields))
     for source in sorted(SOURCE.glob("*.md")):
         text = source.read_text()
         check_frontmatter(source, text)

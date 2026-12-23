@@ -219,6 +219,9 @@ class SkillPackTests(unittest.TestCase):
     def test_leaving_a_pack_moves_the_skill_back(self):
         self.run_build()
         self.write_packs({})
+        with self.assertRaisesRegex(SystemExit, "does not define"):
+            self.run_build()  # the marketplace still lists the removed pack
+        self.market()
         self.assertEqual(self.run_build(), 0)
         self.assertTrue((self.plugin / "skills/ui/SKILL.md").exists())
         self.assertFalse((self.packs / "web").exists())

@@ -54,7 +54,7 @@ To run a repository as a factory, where agents in a claude.ai project take each 
 /plugin install user-kit@claude-community
 ```
 
-Skills appear as `/user-kit:<skill>` and subagents as `user-kit:<subagent>`.
+Then install `user-kit-web` from the marketplace that lists user-kit, for the skills marked with that pack. Skills appear as `/user-kit:<skill>`, or `/user-kit-web:<skill>` for a pack skill, and subagents as `user-kit:<subagent>`.
 
 ### Cursor
 

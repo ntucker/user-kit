@@ -62,7 +62,7 @@ Cloud Agents, Projects, and Grok Bot cannot see `~/.cursor/plugins/local`. Insta
 
 ## Install in Claude Code
 
-The repo is a Claude Code plugin marketplace named `user-kit`. Its main plugin is also `user-kit`, and each mod is a separate plugin. Skills show up as `/user-kit:<skill>` and subagents as `user-kit:<agent>`.
+The repo is a Claude Code plugin marketplace named `user-kit`. Its main plugin is also `user-kit`, and each [skill pack](#skill-packs-choose-skills-per-project) and mod is a separate plugin. Skills show up as `/user-kit:<skill>`, or `/user-kit-web:<skill>` for a skill in the web pack, and subagents as `user-kit:<agent>`.
 
 Install it once per machine. The Claude Code extension in Cursor or VS Code uses the same installation as the `claude` CLI.
 
@@ -71,6 +71,7 @@ Install it once per machine. The Claude Code extension in Cursor or VS Code uses
 ```sh
 claude plugin marketplace add ntucker/user-kit
 claude plugin install user-kit@user-kit --scope user
+claude plugin install user-kit-web@user-kit --scope user
 ```
 
 `--scope user` makes it available in every repo. Use `--scope project` to record it in the current repo's `.claude/settings.json` instead.
@@ -82,10 +83,10 @@ The plugin has no `version`, so updates follow git commits. They are not automat
 ```sh
 claude plugin marketplace update user-kit
 claude plugin update user-kit@user-kit
-claude plugin install user-kit-web@user-kit --scope user   # each pack in packs.json; skips one already installed
+claude plugin update user-kit-web@user-kit   # each installed pack
 ```
 
-Updating `user-kit` doesn't install a pack, so a skill that moves into a new pack disappears until you install that pack. To pull updates automatically, turn on **Enable auto-update** for `user-kit` in `/plugin` → **Marketplaces**; it doesn't install new packs either.
+Updating `user-kit` doesn't install a pack, so a skill that moves into a new pack disappears until you install that pack with `claude plugin install user-kit-<pack>@user-kit --scope user`. To pull updates automatically, turn on **Enable auto-update** for `user-kit` in `/plugin` → **Marketplaces**; it doesn't install new packs either.
 
 ### Skill packs: choose skills per project
 
