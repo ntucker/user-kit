@@ -39,8 +39,8 @@ Workers rely on the factory plugin, the user-kit plugin it depends on ("Roles an
 user-kit's web pack. Confirm they load: the `factory:post-push-review` workflow here, and the `queue`
 tool and any `user-kit-web:` skill in a worker you start (neither loads in the project chat). Skip
 the web pack check when the repository's `.claude/settings.json` or `.claude/settings.local.json`
-sets `user-kit-web@user-kit` to false and `claude plugin list`, run in the repository, shows it
-disabled. If one that you check is missing, ask the person to add these lines to the
+sets the pack to false under the id `claude plugin list` shows for it (such as
+`user-kit-web@user-kit`), and that list, run in the repository, shows it disabled. If one that you check is missing, ask the person to add these lines to the
 cloud environment's setup script, replacing any line that adds the user-kit marketplace or installs
 `user-kit@user-kit` or `work-queue@user-kit` (installing factory installs user-kit too; the
 user-kit-web pack holds the React and Reactive Data Client skills):
