@@ -76,7 +76,7 @@ claude plugin install user-kit-web@user-kit --scope user
 
 `--scope user` makes it available in every repo. Use `--scope project` to record it in the current repo's `.claude/settings.json` instead.
 
-Inside Claude Code, `/plugin marketplace add ntucker/user-kit` and `/plugin install user-kit@user-kit` do the same.
+Inside Claude Code, `/plugin marketplace add ntucker/user-kit`, `/plugin install user-kit@user-kit` and `/plugin install user-kit-web@user-kit` do the same.
 
 The plugin has no `version`, so updates follow git commits. They are not automatic by default. Pull them with:
 
