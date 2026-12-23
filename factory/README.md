@@ -2,7 +2,7 @@
 
 Turn a GitHub repository into a factory: a repository where agents in a claude.ai project take each task from idea to merged pull request. For example, you ask the project for a feature. A worker thread opens a pull request, runs review passes after every push, answers the reviewers, and merges the pull request once every required check and the sign-off review pass.
 
-Installing factory also installs the [user-kit](https://github.com/ntucker/user-kit) skills and subagents, which the process uses.
+Installing factory also installs the [user-kit](https://github.com/ntucker/user-kit) skills and subagents, which the process uses. Install user-kit's web pack too, `user-kit-web`, for its React and Reactive Data Client skills, which a factory app uses.
 
 ## What's included
 
@@ -23,7 +23,9 @@ Installing factory also installs the [user-kit](https://github.com/ntucker/user-
 /plugin install factory@claude-community
 ```
 
-If you add plugins to your claude.ai account by hand instead, add user-kit as well: without it, Claude Code turns factory off without a message, and `claude plugin list` shows why.
+Then install `user-kit-web` from the marketplace that lists factory.
+
+If you add plugins to your claude.ai account by hand instead, add user-kit and user-kit-web as well. Without user-kit, Claude Code turns factory off without a message, and `claude plugin list` shows why.
 
 ## Examples
 

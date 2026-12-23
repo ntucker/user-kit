@@ -36,8 +36,8 @@ One file per subject, only what `PROJECTS.md` and the repo don't say:
 ## 4. Check the plugins
 
 Workers rely on the factory plugin, the user-kit plugin it depends on ("Roles and models"), and
-user-kit's web pack, unless the repository's `.claude/settings.json` turns `user-kit-web@user-kit`
-off. Confirm they load: the `factory:post-push-review` workflow here, and the `queue` tool and any
+user-kit's web pack, unless the repository's `.claude/settings.json` or `.claude/settings.local.json`
+turns `user-kit-web@user-kit` off. Confirm they load: the `factory:post-push-review` workflow here, and the `queue` tool and any
 `user-kit-web:` skill in a worker you start (neither loads in the project chat). If one is missing,
 ask the person to add these lines to the
 cloud environment's setup script, replacing any line that adds the user-kit marketplace or installs
