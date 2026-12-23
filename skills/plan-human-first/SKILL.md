@@ -1,7 +1,6 @@
 ---
 name: plan-human-first
-description: Plan a library or app change by first deciding what a person must always or never see, across every real-world condition that varies, with each claim backed by labeled evidence, so the critical decisions are made before any mechanism is picked. Produces a decision document, not code.
-disable-model-invocation: true
+description: Plan a change by first deciding what a person must always or never see. Use only when the user asks for this skill by name.
 ---
 
 # Plan human-first
