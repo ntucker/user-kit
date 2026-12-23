@@ -20,14 +20,14 @@ To start a new project with it, see [Set up a factory](#set-up-a-factory).
 
 ## Install in Codex
 
-Once the first Codex-enabled release has been published, run these commands in Codex's CLI:
+Run these commands in Codex's CLI. They install from `main`, so no release is needed:
 
 ```sh
-codex plugin marketplace add ntucker/user-kit --ref release
+codex plugin marketplace add ntucker/user-kit
 codex plugin add user-kit@user-kit-codex
 ```
 
-In the desktop app, add `ntucker/user-kit` at ref `release` as a plugin marketplace, then install
+In the desktop app, add `ntucker/user-kit` as a plugin marketplace, then install
 `user-kit` from **User Kit for Codex** in the Plugins Directory. In a new session,
 open the skill picker and look for `user-kit:clean-code`.
 To test changes from a source checkout instead, add that checkout’s directory
