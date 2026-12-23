@@ -1,7 +1,6 @@
 ---
 name: conceptual-compression
-description: Compress verbose prose (rules, guidelines, notes, explanations) into fewer, more general statements that still settle every case, checked by independent judge subagents; or simplify a design by proposing behavior changes that let it be stated more simply. Run on a file, a section, or pasted text.
-disable-model-invocation: true
+description: Conceptual compression
 ---
 
 # Conceptual compression
