@@ -28,7 +28,7 @@ PUBLIC = ROOT / "public"
 CURSOR_ROOT = ("skills", "agents", "rules", "hooks")  # the Cursor user-kit plugin, at the repository root
 CODEX_MANIFEST = "plugin.json"
 CODEX_MARKETPLACE = ".agents/plugins/marketplace.json"
-LISTED = ("user-kit", "factory")  # the Claude plugins to publish, with every pack in packs.json; their dependencies ship with them
+LISTED = ("user-kit", "factory")  # the Claude plugins to publish, with every pack (marketplace source under packs/); their dependencies ship with them
 MAINTAINER_NOTES = ("hooks/cursor-desktop-check.md",)
 # Text in shipped files that points at main, and what the release says instead, so that what
 # the release installs, links to and updates from is the release branch. The third field, when set,
@@ -51,8 +51,7 @@ def shipped() -> dict[str, str]:
     """Claude plugin name -> folder: LISTED and everything they depend on, from main's marketplace."""
     folders = {p["name"]: p["source"].removeprefix("./") for p in read_json(ROOT / ".claude-plugin/marketplace.json")["plugins"]}
     found: dict[str, str] = {}
-    packs = read_json(ROOT / "packs.json") if (ROOT / "packs.json").exists() else {}
-    todo = [*LISTED, *(f"user-kit-{name}" for name in packs)]
+    todo = [*LISTED, *(name for name, folder in folders.items() if folder.startswith("packs/"))]
     while todo:
         name = todo.pop(0).split("@")[0]
         if name not in found:

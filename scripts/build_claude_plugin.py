@@ -223,19 +223,42 @@ def pack_plugin(name: str) -> str:
     return f"user-kit-{name}"
 
 
-def pack_files(packs: dict[str, dict], skills: dict[str, dict]) -> dict[Path, tuple[bytes, bool]]:
-    """Each pack's manifest and README, and a check that the marketplace lists it."""
+def check_marketplace(packs: dict[str, dict]) -> None:
+    """The marketplace lists exactly the packs in `packs.json`, each from its own folder."""
     market = ROOT / ".claude-plugin/marketplace.json"
     listed = {p["name"]: p.get("source") for p in json.loads(market.read_text())["plugins"]} if market.exists() else {}
-    files: dict[Path, tuple[bytes, bool]] = {}
-    stale = sorted(n for n, source in listed.items() if str(source).startswith("./packs/") and n not in map(pack_plugin, packs))
+    defined = {pack_plugin(name): f"./packs/{name}" for name in packs}
+    stale = sorted(n for n, source in listed.items() if str(source).startswith("./packs/") and n not in defined)
     if stale:
         sys.exit(f".claude-plugin/marketplace.json lists {stale}, which packs.json does not define")
+    for plugin, source in defined.items():
+        if listed.get(plugin) != source:
+            sys.exit(f".claude-plugin/marketplace.json must list {plugin!r} with source {source!r}")
+
+
+def pack_readme(plugin: str, pack: dict, skills: dict[str, dict]) -> str:
+    rows = "".join(f"| `{skill}` | {table_cell(skills[skill].get('description', ''))} |\n" for skill in pack["skills"])
+    return (
+        f"<!-- Generated from packs.json by scripts/build_claude_plugin.py. Do not edit. -->\n"
+        f"# {plugin}\n\n{pack['description']}\n\n"
+        f"Part of [user-kit](https://github.com/ntucker/user-kit). Install it once per machine:\n\n"
+        f"```sh\nclaude plugin marketplace add ntucker/user-kit\nclaude plugin install {plugin}@user-kit --scope user\n```\n\n"
+        f"It is on wherever it is installed. A project that doesn't need it turns it off in its own settings.\n\n"
+        f"Claude Code, in the project's `.claude/settings.json`:\n\n"
+        f"```json\n{{\n  \"enabledPlugins\": {{ \"{plugin}@user-kit\": false }}\n}}\n```\n\n"
+        f"Grok Build terminal, in the project's `.grok/config.toml`:\n\n"
+        f"```toml\n[plugins]\ndisabled = [\"{plugin}\"]\n```\n\n"
+        f"| Skill | Description |\n| --- | --- |\n{rows}"
+    )
+
+
+def pack_files(packs: dict[str, dict], skills: dict[str, dict]) -> dict[Path, tuple[bytes, bool]]:
+    """Each pack's manifest and README; `skills` maps skill name -> SKILL.md frontmatter."""
+    check_marketplace(packs)
     base = json.loads((PLUGIN / ".claude-plugin/plugin.json").read_text()) if packs else {}
+    files: dict[Path, tuple[bytes, bool]] = {}
     for name, pack in packs.items():
         plugin, folder = pack_plugin(name), PACKS / name
-        if listed.get(plugin) != f"./packs/{name}":
-            sys.exit(f".claude-plugin/marketplace.json must list {plugin!r} with source './packs/{name}'")
         manifest = {
             "name": plugin,
             "description": pack["description"],
@@ -243,22 +266,7 @@ def pack_files(packs: dict[str, dict], skills: dict[str, dict]) -> dict[Path, tu
             "keywords": pack.get("keywords", [name]),
         }
         files[folder / ".claude-plugin/plugin.json"] = ((json.dumps(manifest, indent=2) + "\n").encode(), False)
-        rows = "".join(
-            f"| `{skill}` | {table_cell(skills[skill].get('description', ''))} |\n" for skill in pack["skills"]
-        )
-        readme = (
-            f"<!-- Generated from packs.json by scripts/build_claude_plugin.py. Do not edit. -->\n"
-            f"# {plugin}\n\n{pack['description']}\n\n"
-            f"Part of [user-kit](https://github.com/ntucker/user-kit). Install it once per machine:\n\n"
-            f"```sh\nclaude plugin marketplace add ntucker/user-kit\nclaude plugin install {plugin}@user-kit --scope user\n```\n\n"
-            f"It is on wherever it is installed. A project that doesn't need it turns it off in its own settings.\n\n"
-            f"Claude Code, in the project's `.claude/settings.json`:\n\n"
-            f"```json\n{{\n  \"enabledPlugins\": {{ \"{plugin}@user-kit\": false }}\n}}\n```\n\n"
-            f"Grok Build terminal, in the project's `.grok/config.toml`:\n\n"
-            f"```toml\n[plugins]\ndisabled = [\"{plugin}\"]\n```\n\n"
-            f"| Skill | Description |\n| --- | --- |\n{rows}"
-        )
-        files[folder / "README.md"] = (readme.encode(), False)
+        files[folder / "README.md"] = (pack_readme(plugin, pack, skills).encode(), False)
     return files
 
 
