@@ -82,9 +82,10 @@ The plugin has no `version`, so updates follow git commits. They are not automat
 ```sh
 claude plugin marketplace update user-kit
 claude plugin update user-kit@user-kit
+claude plugin install user-kit-web@user-kit --scope user   # each pack in packs.json; skips one already installed
 ```
 
-or turn on **Enable auto-update** for `user-kit` in `/plugin` → **Marketplaces**.
+Updating `user-kit` doesn't install a pack, so a skill that moves into a new pack disappears until you install that pack. To pull updates automatically, turn on **Enable auto-update** for `user-kit` in `/plugin` → **Marketplaces**; it doesn't install new packs either.
 
 ### Skill packs: choose skills per project
 
@@ -195,7 +196,7 @@ claude plugin marketplace add ~/.cursor/plugins/local/user-kit
 claude plugin install user-kit@user-kit --scope user
 ```
 
-Use this instead of the GitHub marketplace on the authoring machine, not alongside it, since both are named `user-kit`. For a one-off session, `claude --plugin-dir ~/.cursor/plugins/local/user-kit/claude` also works. Either way, run the build script below after editing, since Claude Code reads the copies in `claude/`.
+Use this instead of the GitHub marketplace on the authoring machine, not alongside it, since both are named `user-kit`. For a one-off session, `claude --plugin-dir ~/.cursor/plugins/local/user-kit/claude --plugin-dir ~/.cursor/plugins/local/user-kit/packs/web` also works, with one `--plugin-dir` for each pack. Either way, run the build script below after editing, since Claude Code reads the copies in `claude/`.
 
 ## Set up a factory
 
