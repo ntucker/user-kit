@@ -1,6 +1,6 @@
 {
   "name": "user-kit",
-  "description": "Personal skills and subagents (advisor workflow, human-first planning, agent instructions, clean code, conceptual compression, agent-friendly design systems, writing, React, REST API design, skill authoring).",
+  "description": "Personal skills and subagents (advisor workflow, human-first planning, agent instructions, clean code, conceptual compression, writing, skill authoring). Optional packs such as user-kit-web add skills for one kind of project.",
   "author": {
     "name": "Nathaniel Tucker",
     "email": "me@ntucker.me"

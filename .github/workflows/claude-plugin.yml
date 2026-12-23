@@ -10,6 +10,8 @@ on:
       - hooks/**
       - rules/**
       - claude/**
+      - packs/**
+      - packs.json
       - factory/**
       - mods/**
       - public/**
@@ -42,7 +44,7 @@ jobs:
       - if: github.event_name == 'push'
         run: |
           python3 scripts/build_claude_plugin.py
-          git add -A -- skills claude
+          git add -A -- skills claude packs
           git diff --cached --quiet && exit 0
           git config user.name "github-actions[bot]"
           git config user.email "41898283+github-actions[bot]@users.noreply.github.com"

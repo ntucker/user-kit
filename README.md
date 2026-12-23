@@ -86,6 +86,37 @@ claude plugin update user-kit@user-kit
 
 or turn on **Enable auto-update** for `user-kit` in `/plugin` → **Marketplaces**.
 
+### Skill packs: choose skills per project
+
+Skills that only some projects need ship as packs, each its own plugin named `user-kit-<pack>`. For example, `user-kit-web` holds the React, design-system and Reactive Data Client skills, which a game or CLI project doesn't need. `packs.json` lists the packs and their skills.
+
+Install every pack once per machine, beside `user-kit`:
+
+```sh
+claude plugin install user-kit-web@user-kit --scope user
+```
+
+A pack starts disabled, so its skill descriptions stay out of context. Turn it on in each project that needs it by committing this to the project's `.claude/settings.json`:
+
+```json
+{
+  "enabledPlugins": { "user-kit-web@user-kit": true }
+}
+```
+
+Project settings override your user settings, and cloud sessions read `enabledPlugins` from the repository too. To turn it on only for yourself, put the same lines in `.claude/settings.local.json` instead. `claude plugin list`, run in the project, shows whether each pack is enabled there.
+
+Grok Build's terminal reads Claude Code plugins directly. Turn a pack on for a project in its `.grok/config.toml`:
+
+```toml
+[plugins]
+enabled = ["user-kit-web"]
+```
+
+If Grok Build loads the pack everywhere, add `disabled = ["user-kit-web"]` under `[plugins]` in `~/.grok/config.toml`. Grok Build's docs don't say whether it honors a pack's `defaultEnabled: false`.
+
+Cursor, the Grok Build Agents Window and Codex still load every skill as one plugin.
+
 ### Factory
 
 The `factory` plugin holds the [factory](#set-up-a-factory) process: skill `create-factory`, the `post-push-review` workflow and the [work queue](factory/work-queue.md). It depends on `user-kit`, so installing it installs that too:
@@ -135,6 +166,7 @@ A cloud session starts from a fresh container and cannot see your local checkout
 ```sh
 claude plugin marketplace add ntucker/user-kit
 claude plugin install user-kit@user-kit --scope user
+claude plugin install user-kit-web@user-kit --scope user   # each pack; a repo turns it on
 ```
 
 For a factory project, install `factory@user-kit` instead, which brings `user-kit` with it.
@@ -191,6 +223,8 @@ To bring a factory up to the latest process later, send `/factory:create-factory
   - `claude/workflows/` — a mirror of `workflows/`
   - `claude/hooks/` — a mirror of `hooks/`
   - `claude/rules/` — a mirror of `rules/`
+- `packs.json` — the optional skill packs and the skills in each
+- `packs/<pack>/` — the generated Claude Code plugin `user-kit-<pack>`: its skills (moved out of `claude/skills/`), manifest and README
 - `hooks/` — plugin hooks in Claude Code's format, which Cursor's `agent` CLI also runs:
   - at session start, tell the model to load every skill a task needs, not only the first (Cursor's `agent` CLI drops the output; Cursor desktop should get the line from `rules/`, untested)
   - when an agent that changed a skill tries to finish without having loaded skill "agent-instructions", have it load that skill and audit the change
@@ -213,7 +247,7 @@ Edit `skills/`, `agents/`, `workflows/`, `hooks/`, or `rules/`, then run:
 python3 scripts/build_claude_plugin.py
 ```
 
-It rebuilds the Claude Code plugin in `claude/` and generates Codex invocation metadata from the shared skill flags. Edits in `factory/` need no build step, since Claude Code loads that plugin in place. The script's docstring explains why the plugin lives there. On pull requests CI fails when they are stale. On `main`, where `cursor-skills-sync` pushes without running the script, CI regenerates and commits them.
+It rebuilds the Claude Code plugin in `claude/` and the packs in `packs/`, and generates Codex invocation metadata from the shared skill flags. Edits in `factory/` need no build step, since Claude Code loads that plugin in place. The script's docstring explains why the plugin lives there. On pull requests CI fails when they are stale. On `main`, where `cursor-skills-sync` pushes without running the script, CI regenerates and commits them.
 
 ## Release to the marketplaces
 

@@ -15,9 +15,11 @@ Skills for Claude Code, Cursor, and Codex that help a coding agent design, revie
 | `skills-best-practices` | Write, audit, and evaluate Agent Skills |
 | `conceptual-compression` | Compress verbose rules or notes into fewer general statements. Run it by name only. |
 | `plan-human-first` | Plan a change by first deciding what a person must always or never see. Run it by name only. |
-| `agent-friendly-design-systems` | Design component library APIs that agents use correctly |
-| `react-19-2`, `react-19-3` | Use the React 19.2 and 19.3 APIs that replace older patterns |
-| `rest-api-design-dataclient` | Design REST responses that Reactive Data Client can cache and update without refetching |
+| `agent-friendly-design-systems` (pack `user-kit-web`) | Design component library APIs that agents use correctly |
+| `react-19-2`, `react-19-3` (pack `user-kit-web`) | Use the React 19.2 and 19.3 APIs that replace older patterns |
+| `rest-api-design-dataclient` (pack `user-kit-web`) | Design REST responses that Reactive Data Client can cache and update without refetching |
+
+In Claude Code, the skills marked with a pack ship in a separate plugin, such as `user-kit-web`. Install it beside `user-kit`. It starts disabled, so turn it on in each project that needs it by adding `"enabledPlugins": { "user-kit-web@user-kit": true }` to the project's `.claude/settings.json`. Cursor and Codex include every skill in `user-kit`.
 
 ### Subagents
 
