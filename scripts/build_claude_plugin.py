@@ -228,7 +228,7 @@ def check_marketplace(packs: dict[str, dict]) -> None:
     market = ROOT / ".claude-plugin/marketplace.json"
     listed = {p["name"]: p.get("source") for p in json.loads(market.read_text())["plugins"]} if market.exists() else {}
     defined = {pack_plugin(name): f"./packs/{name}" for name in packs}
-    stale = sorted(n for n, source in listed.items() if str(source).startswith("./packs/") and n not in defined)
+    stale = sorted(n for n, source in listed.items() if str(source).removeprefix("./").startswith("packs/") and n not in defined)
     if stale:
         sys.exit(f".claude-plugin/marketplace.json lists {stale}, which packs.json does not define")
     for plugin, source in defined.items():

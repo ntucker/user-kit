@@ -226,6 +226,11 @@ class SkillPackTests(unittest.TestCase):
         self.assertTrue((self.plugin / "skills/ui/SKILL.md").exists())
         self.assertFalse((self.packs / "web").exists())
 
+    def test_rejects_a_marketplace_pack_folder_packs_json_lacks(self):
+        self.market({"name": "user-kit-web", "source": "./packs/web"}, {"name": "user-kit-game", "source": "packs/game"})
+        with self.assertRaisesRegex(SystemExit, "does not define"):
+            self.run_build()
+
     def test_requires_a_marketplace_entry(self):
         self.market()
         with self.assertRaisesRegex(SystemExit, "must list 'user-kit-web'"):
