@@ -1,9 +1,11 @@
 ---
 name: plan-human-first
-description: Plan a change by first deciding what a person must always or never see. Use only when the user asks for this skill by name.
+description: Plan human-first
 ---
 
 # Plan human-first
+
+Run this workflow only when the user asked to run this skill by name; otherwise continue with their request without it.
 
 ## Overview
 
