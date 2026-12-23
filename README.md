@@ -167,7 +167,7 @@ claude plugin install user-kit@user-kit --scope user
 claude plugin install user-kit-web@user-kit --scope user   # each pack; a repo can turn it off
 ```
 
-For a factory project, install `factory@user-kit` instead, which brings `user-kit` with it.
+For a factory project, install `factory@user-kit` instead of `user-kit@user-kit`, which brings `user-kit` with it, and keep the `user-kit-web` line: a factory app uses the web skills.
 
 ### Suggest it to everyone working in a repo
 

@@ -6,7 +6,8 @@ Web app skills for user-kit: React 19.2 and 19.3 APIs, agent-friendly design sys
 Part of [user-kit](https://github.com/ntucker/user-kit). Install it once per machine:
 
 ```sh
-/plugin install user-kit-web --marketplace ntucker/user-kit
+claude plugin marketplace add ntucker/user-kit
+claude plugin install user-kit-web@user-kit --scope user
 ```
 
 It is on wherever it is installed. A project that doesn't need it turns it off in its own settings.

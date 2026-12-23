@@ -33,10 +33,12 @@ You do this once per project.
    ```sh
    claude plugin marketplace add ntucker/user-kit
    claude plugin install factory@user-kit --scope user
+   claude plugin install user-kit-web@user-kit --scope user
    ```
 
    They install the [factory plugin](https://github.com/ntucker/user-kit/tree/main/factory), which
-   the agents use, and the user-kit plugin it depends on. Every project that uses this cloud
+   the agents use, the user-kit plugin it depends on, and user-kit's web pack (React and Reactive
+   Data Client skills). Every project that uses this cloud
    environment gets them.
 4. Send this in the project chat:
 

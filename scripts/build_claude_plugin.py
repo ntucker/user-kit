@@ -246,7 +246,7 @@ def pack_files(packs: dict[str, dict], skills: dict[str, dict]) -> dict[Path, tu
             f"<!-- Generated from packs.json by scripts/build_claude_plugin.py. Do not edit. -->\n"
             f"# {plugin}\n\n{pack['description']}\n\n"
             f"Part of [user-kit](https://github.com/ntucker/user-kit). Install it once per machine:\n\n"
-            f"```sh\n/plugin install {plugin} --marketplace ntucker/user-kit\n```\n\n"
+            f"```sh\nclaude plugin marketplace add ntucker/user-kit\nclaude plugin install {plugin}@user-kit --scope user\n```\n\n"
             f"It is on wherever it is installed. A project that doesn't need it turns it off in its own settings.\n\n"
             f"Claude Code, in the project's `.claude/settings.json`:\n\n"
             f"```json\n{{\n  \"enabledPlugins\": {{ \"{plugin}@user-kit\": false }}\n}}\n```\n\n"
@@ -294,7 +294,7 @@ def expected() -> dict[Path, tuple[bytes, bool]]:
             sys.exit(f"agents/{source.name}: subagent-only markers do not pair up")
         if description := SKILL_DESCRIPTION.search(body):
             skill = SKILLS / source.stem / "SKILL.md"
-            if skill in files:
+            if skill in files or source.stem in pack_of:
                 sys.exit(f"agents/{source.name}: skills/{source.stem} already exists")
             files[skill] = (
                 (

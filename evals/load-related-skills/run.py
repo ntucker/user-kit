@@ -49,6 +49,7 @@ is 24 positive and 6 negative runs; on Opus a run that goes to the end costs abo
 and most stop earlier.
 """
 import argparse
+import glob
 import json
 import os
 import re
@@ -89,11 +90,15 @@ class Abort(Exception):
 
 
 def make_arms(tmp):
-    """Snapshot claude/ once per arm, so a rebuild mid-batch changes neither."""
+    """Snapshot claude/ once per arm, so a rebuild mid-batch changes neither. The packs'
+    skills join it, so cases can expect them while one plugin directory stays loaded."""
     arms = {}
+    packs = glob.glob(os.path.join(ROOT, "packs", "*", "skills"))
     for arm in ("on", "off"):
         arms[arm] = os.path.join(tmp, "plugin-" + arm)
         shutil.copytree(os.path.join(ROOT, "claude"), arms[arm])
+        for skills in packs:
+            shutil.copytree(skills, os.path.join(arms[arm], "skills"), dirs_exist_ok=True)
     path = os.path.join(arms["off"], "hooks", "hooks.json")
     with open(path) as f:
         cfg = json.load(f)
