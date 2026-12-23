@@ -22,11 +22,10 @@ twice and could run the Cursor copy. So `claude/` holds:
 
 Skills that only some kinds of project need are grouped into packs in `packs.json`.
 A pack is its own Claude Code plugin, `user-kit-<pack>` in `packs/<pack>/`, so a
-project can turn it on or off in its own settings while everything is installed.
-Its skills are mirrored there instead of into `claude/skills/`, and its manifest
-and README are generated from `packs.json`. Each pack starts disabled unless
-`packs.json` says `"defaultEnabled": true`, and `.claude-plugin/marketplace.json`
-must list it. Cursor and Codex still read every skill from `skills/`.
+project that doesn't need it can turn it off in its own settings while everything
+is installed. Its skills are mirrored there instead of into `claude/skills/`, and
+its manifest and README are generated from `packs.json`.
+`.claude-plugin/marketplace.json` must list it. Cursor and Codex still read every skill from `skills/`.
 
 An agent can also ship its instructions to Claude Code as a skill, for when a
 subagent on the session's own model would only lose the conversation's context.
@@ -233,30 +232,26 @@ def pack_files(packs: dict[str, dict], skills: dict[str, dict]) -> dict[Path, tu
         plugin, folder = pack_plugin(name), PACKS / name
         if listed.get(plugin) != f"./packs/{name}":
             sys.exit(f".claude-plugin/marketplace.json must list {plugin!r} with source './packs/{name}'")
-        default = bool(pack.get("defaultEnabled", False))
         manifest = {
             "name": plugin,
             "description": pack["description"],
             **{key: base[key] for key in ("author", "repository", "homepage", "license") if key in base},
             "keywords": pack.get("keywords", [name]),
-            "defaultEnabled": default,
         }
         files[folder / ".claude-plugin/plugin.json"] = ((json.dumps(manifest, indent=2) + "\n").encode(), False)
         rows = "".join(
             f"| `{skill}` | {table_cell(skills[skill].get('description', ''))} |\n" for skill in pack["skills"]
         )
-        switch = "off" if default else "on"
         readme = (
             f"<!-- Generated from packs.json by scripts/build_claude_plugin.py. Do not edit. -->\n"
             f"# {plugin}\n\n{pack['description']}\n\n"
             f"Part of [user-kit](https://github.com/ntucker/user-kit). Install it once per machine:\n\n"
             f"```sh\n/plugin install {plugin} --marketplace ntucker/user-kit\n```\n\n"
-            f"It starts "
-            f"{'enabled' if default else 'disabled'}, so a project turns it {switch} in its own settings.\n\n"
+            f"It is on wherever it is installed. A project that doesn't need it turns it off in its own settings.\n\n"
             f"Claude Code, in the project's `.claude/settings.json`:\n\n"
-            f"```json\n{{\n  \"enabledPlugins\": {{ \"{plugin}@user-kit\": {str(not default).lower()} }}\n}}\n```\n\n"
+            f"```json\n{{\n  \"enabledPlugins\": {{ \"{plugin}@user-kit\": false }}\n}}\n```\n\n"
             f"Grok Build terminal, in the project's `.grok/config.toml`:\n\n"
-            f"```toml\n[plugins]\n{'disabled' if default else 'enabled'} = [\"{plugin}\"]\n```\n\n"
+            f"```toml\n[plugins]\ndisabled = [\"{plugin}\"]\n```\n\n"
             f"| Skill | Description |\n| --- | --- |\n{rows}"
         )
         files[folder / "README.md"] = (readme.encode(), False)

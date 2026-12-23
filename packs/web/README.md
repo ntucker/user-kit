@@ -9,13 +9,13 @@ Part of [user-kit](https://github.com/ntucker/user-kit). Install it once per mac
 /plugin install user-kit-web --marketplace ntucker/user-kit
 ```
 
-It starts disabled, so a project turns it on in its own settings.
+It is on wherever it is installed. A project that doesn't need it turns it off in its own settings.
 
 Claude Code, in the project's `.claude/settings.json`:
 
 ```json
 {
-  "enabledPlugins": { "user-kit-web@user-kit": true }
+  "enabledPlugins": { "user-kit-web@user-kit": false }
 }
 ```
 
@@ -23,7 +23,7 @@ Grok Build terminal, in the project's `.grok/config.toml`:
 
 ```toml
 [plugins]
-enabled = ["user-kit-web"]
+disabled = ["user-kit-web"]
 ```
 
 | Skill | Description |

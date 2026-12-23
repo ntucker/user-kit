@@ -96,24 +96,22 @@ Install every pack once per machine, beside `user-kit`:
 claude plugin install user-kit-web@user-kit --scope user
 ```
 
-A pack starts disabled, so its skill descriptions stay out of context. Turn it on in each project that needs it by committing this to the project's `.claude/settings.json`:
+A pack is on wherever it is installed. In a project that doesn't need it, keep its skill descriptions out of context by committing this to the project's `.claude/settings.json`:
 
 ```json
 {
-  "enabledPlugins": { "user-kit-web@user-kit": true }
+  "enabledPlugins": { "user-kit-web@user-kit": false }
 }
 ```
 
-Project settings override your user settings, and cloud sessions read `enabledPlugins` from the repository too. To turn it on only for yourself, put the same lines in `.claude/settings.local.json` instead. `claude plugin list`, run in the project, shows whether each pack is enabled there.
+Project settings override your user settings, and cloud sessions read `enabledPlugins` from the repository too. To turn it off only for yourself, put the same lines in `.claude/settings.local.json` instead. `claude plugin list`, run in the project, shows whether each pack is enabled there.
 
-Grok Build's terminal reads Claude Code plugins directly. Turn a pack on for a project in its `.grok/config.toml`:
+Grok Build's terminal reads Claude Code plugins directly. Turn a pack off for a project in its `.grok/config.toml`:
 
 ```toml
 [plugins]
-enabled = ["user-kit-web"]
+disabled = ["user-kit-web"]
 ```
-
-If Grok Build loads the pack everywhere, add `disabled = ["user-kit-web"]` under `[plugins]` in `~/.grok/config.toml`. Grok Build's docs don't say whether it honors a pack's `defaultEnabled: false`.
 
 Cursor, the Grok Build Agents Window and Codex still load every skill as one plugin.
 
@@ -166,7 +164,7 @@ A cloud session starts from a fresh container and cannot see your local checkout
 ```sh
 claude plugin marketplace add ntucker/user-kit
 claude plugin install user-kit@user-kit --scope user
-claude plugin install user-kit-web@user-kit --scope user   # each pack; a repo turns it on
+claude plugin install user-kit-web@user-kit --scope user   # each pack; a repo can turn it off
 ```
 
 For a factory project, install `factory@user-kit` instead, which brings `user-kit` with it.

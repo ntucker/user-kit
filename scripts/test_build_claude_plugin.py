@@ -205,13 +205,14 @@ class SkillPackTests(unittest.TestCase):
         with patch.object(build.sys, "argv", ["build_claude_plugin.py"]):
             return build.main()
 
-    def test_pack_skills_move_to_a_disabled_pack_plugin(self):
+    def test_pack_skills_move_to_a_pack_plugin(self):
         self.assertEqual(self.run_build(), 0)
         self.assertTrue((self.plugin / "skills/core/SKILL.md").exists())
         self.assertFalse((self.plugin / "skills/ui").exists())
         self.assertTrue((self.packs / "web/skills/ui/SKILL.md").exists())
         manifest = json.loads((self.packs / "web/.claude-plugin/plugin.json").read_text())
-        self.assertEqual((manifest["name"], manifest["defaultEnabled"], manifest["license"]), ("user-kit-web", False, "MIT"))
+        self.assertEqual((manifest["name"], manifest["license"]), ("user-kit-web", "MIT"))
+        self.assertNotIn("defaultEnabled", manifest)  # on by default; a project turns it off
         readme = (self.packs / "web/README.md").read_text()
         self.assertIn("| `ui` | Use for &lt;ui&gt; work \\| always |", readme)
 
