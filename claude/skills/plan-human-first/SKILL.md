@@ -5,8 +5,6 @@ description: Plan human-first
 
 # Plan human-first
 
-If you loaded this skill on your own and the user did not ask for it, continue with their request without it.
-
 ## Overview
 
 Produce one document that lets a staff engineer of unknown specialty make the critical decisions **before** anyone picks a mechanism. The deliverable is the decision document, not code. Stop when it is written; implementation planning is a later step that takes the recorded decisions as input.
