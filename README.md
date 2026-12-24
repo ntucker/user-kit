@@ -98,24 +98,30 @@ Install every pack once per machine, beside `user-kit`:
 claude plugin install user-kit-web@user-kit --scope user
 ```
 
-A pack is on wherever it is installed. In a project that doesn't need it, keep its skill descriptions out of context (unless the pack is synced from claude.ai, below) by committing this to the project's `.claude/settings.json`:
+A pack is on wherever it is installed. In a project that doesn't need it, keep its skill descriptions out of context by committing this to the project's `.claude/settings.json`:
 
 ```json
 {
-  "enabledPlugins": { "user-kit-web@user-kit": false }
+  "enabledPlugins": {
+    "user-kit-web@user-kit": false,
+    "user-kit-web@synced": false
+  }
 }
 ```
 
-Project settings override your user settings, and cloud sessions read `enabledPlugins` from the repository too. To turn it off only for yourself, put the same lines in `.claude/settings.local.json` instead. Claude Code reads these files only from the folder a session starts in, so a session started in a subfolder still loads the pack. `claude plugin list`, run in the project, shows whether each pack is enabled there.
+The first id is a marketplace install and the second a copy synced from your claude.ai account; when both exist the marketplace copy loads, so list both.
 
-A pack synced from your claude.ai account shows as `user-kit-web@synced` in `claude plugin list`. Claude Code 2.1.357 ignores project and local settings for it and turns it off only from user settings, `~/.claude/settings.json`. In a cloud environment used for one project, set that from the environment's setup script:
+Project settings override your user settings. To turn it off only for yourself, put the same lines in `.claude/settings.local.json` instead. Claude Code reads these files only from the folder a session starts in, so a session started in a subfolder still loads the pack. `claude plugin list`, run in the project, shows whether each pack is enabled there.
+
+Claude Code applies project and local settings only in a folder it trusts. A cloud session can start with the repository untrusted (`claude workspace-trust --json` shows `"trusted": false`), and then skips these files for every plugin. In a cloud environment used for one project, turn the pack off in user settings from the environment's setup script instead:
 
 ```sh
 mkdir -p ~/.claude && python3 - <<'PY'
 import json, os
 p = os.path.expanduser('~/.claude/settings.json')
 s = json.load(open(p)) if os.path.exists(p) else {}
-s.setdefault('enabledPlugins', {})['user-kit-web@synced'] = False
+for key in ('user-kit-web@user-kit', 'user-kit-web@synced'):
+    s.setdefault('enabledPlugins', {})[key] = False
 json.dump(s, open(p, 'w'), indent=2)
 PY
 ```
@@ -178,7 +184,7 @@ A cloud session starts from a fresh container and cannot see your local checkout
 ```sh
 claude plugin marketplace add ntucker/user-kit
 claude plugin install user-kit@user-kit --scope user
-claude plugin install user-kit-web@user-kit --scope user   # each pack; a repo can turn it off
+claude plugin install user-kit-web@user-kit --scope user   # each pack; a trusted repo can turn it off
 ```
 
 For a factory project, install `factory@user-kit` instead of `user-kit@user-kit`, which brings `user-kit` with it, and keep the `user-kit-web` line: a factory app uses the web skills.
