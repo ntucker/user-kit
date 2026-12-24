@@ -1,7 +1,8 @@
-"""Regression tests for generated Codex skill policies."""
+"""Regression tests for generated Codex skill policies, agent model fallbacks, and skill packs."""
 
 import contextlib
 import io
+import json
 import tempfile
 import unittest
 from pathlib import Path
@@ -171,6 +172,77 @@ class ClaudeModelFallbackTests(unittest.TestCase):
         self.assertIn("effort: high\n", text)
         self.assertIn("Runs on claude-opus-5-6 at high effort.", text)
         self.assertNotIn("[effort=", text)
+
+
+class SkillPackTests(unittest.TestCase):
+    def setUp(self):
+        self.root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.plugin = self.root / "claude"
+        self.packs = self.root / "packs"
+        for name in ("core", "ui"):
+            skill = self.root / f"skills/{name}/SKILL.md"
+            skill.parent.mkdir(parents=True)
+            skill.write_text(f"---\nname: {name}\ndescription: Use for <{name}> work | always\n---\n")
+        (self.plugin / ".claude-plugin").mkdir(parents=True)
+        (self.plugin / ".claude-plugin/plugin.json").write_text('{"name": "user-kit", "license": "MIT"}')
+        (self.root / ".claude-plugin").mkdir()
+        self.market({"name": "user-kit-web", "source": "./packs/web"})
+        self.write_packs({"web": {"description": "Web skills.", "skills": ["ui"]}})
+        self.enterContext(patch.multiple(
+            build, ROOT=self.root, PLUGIN=self.plugin, SOURCE=self.root / "agents", PACKS=self.packs,
+            GENERATED=(self.plugin / "skills", self.packs),
+        ))
+        self.enterContext(patch.object(build, "check_session_line"))
+        self.enterContext(patch.object(build, "mirrored_sources", lambda: sorted((self.root / "skills").rglob("*.md"))))
+
+    def market(self, *plugins):
+        (self.root / ".claude-plugin/marketplace.json").write_text(json.dumps({"plugins": [{"name": "user-kit", "source": "./claude"}, *plugins]}))
+
+    def write_packs(self, packs):
+        (self.root / "packs.json").write_text(json.dumps(packs))
+
+    def run_build(self):
+        with patch.object(build.sys, "argv", ["build_claude_plugin.py"]):
+            return build.main()
+
+    def test_pack_skills_move_to_a_pack_plugin(self):
+        self.assertEqual(self.run_build(), 0)
+        self.assertTrue((self.plugin / "skills/core/SKILL.md").exists())
+        self.assertFalse((self.plugin / "skills/ui").exists())
+        self.assertTrue((self.packs / "web/skills/ui/SKILL.md").exists())
+        manifest = json.loads((self.packs / "web/.claude-plugin/plugin.json").read_text())
+        self.assertEqual((manifest["name"], manifest["license"]), ("user-kit-web", "MIT"))
+        self.assertNotIn("defaultEnabled", manifest)  # on by default; a project turns it off
+        readme = (self.packs / "web/README.md").read_text()
+        self.assertIn("| `ui` | Use for &lt;ui&gt; work \\| always |", readme)
+
+    def test_leaving_a_pack_moves_the_skill_back(self):
+        self.run_build()
+        self.write_packs({})
+        with self.assertRaisesRegex(SystemExit, "does not define"):
+            self.run_build()  # the marketplace still lists the removed pack
+        self.market()
+        self.assertEqual(self.run_build(), 0)
+        self.assertTrue((self.plugin / "skills/ui/SKILL.md").exists())
+        self.assertFalse((self.packs / "web").exists())
+
+    def test_rejects_a_marketplace_pack_folder_packs_json_lacks(self):
+        self.market({"name": "user-kit-web", "source": "./packs/web"}, {"name": "user-kit-game", "source": "packs/game"})
+        with self.assertRaisesRegex(SystemExit, "does not define"):
+            self.run_build()
+
+    def test_requires_a_marketplace_entry(self):
+        self.market()
+        with self.assertRaisesRegex(SystemExit, "must list 'user-kit-web'"):
+            self.run_build()
+
+    def test_rejects_unknown_and_duplicate_skills(self):
+        self.write_packs({"web": {"description": "d", "skills": ["nope"]}})
+        with self.assertRaisesRegex(SystemExit, "not in skills/"):
+            self.run_build()
+        self.write_packs({"web": {"description": "d", "skills": ["ui"]}, "game": {"description": "d", "skills": ["ui"]}})
+        with self.assertRaisesRegex(SystemExit, "in both"):
+            self.run_build()
 
 
 if __name__ == "__main__":

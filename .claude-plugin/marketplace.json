@@ -13,6 +13,10 @@
       "source": "./claude"
     },
     {
+      "name": "user-kit-web",
+      "source": "./packs/web"
+    },
+    {
       "name": "factory",
       "source": "./factory"
     },

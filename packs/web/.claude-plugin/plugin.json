@@ -1,0 +1,18 @@
+{
+  "name": "user-kit-web",
+  "description": "Web app skills for user-kit: React 19.2 and 19.3 APIs, agent-friendly design systems, and REST API design for Reactive Data Client.",
+  "author": {
+    "name": "Nathaniel Tucker",
+    "email": "me@ntucker.me"
+  },
+  "repository": "https://github.com/ntucker/user-kit",
+  "homepage": "https://github.com/ntucker/user-kit",
+  "license": "MIT",
+  "keywords": [
+    "react",
+    "frontend",
+    "design-systems",
+    "api-design",
+    "data-client"
+  ]
+}

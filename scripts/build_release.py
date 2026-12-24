@@ -3,8 +3,8 @@
 
 The marketplaces read the `release` branch, not `main`, so that a listing moves only
 when a release is cut, and so that `main` keeps the shape GOALS.md requires. The tree
-holds user-kit (at the root for Cursor and Codex, in `claude/` for Claude Code) and the
-Claude plugins in LISTED with their dependencies, laid out as on `main`, minus what users do
+holds user-kit (at the root for Cursor and Codex, in `claude/` for Claude Code), its packs
+(`packs/<pack>/`, Claude Code only), and the Claude plugins in LISTED with their dependencies, laid out as on `main`, minus what users do
 not need: the skills' eval fixtures, test folders, and maintainer notes. Only user-kit is
 listed for Cursor until the Cursor version of factory exists. `public/` supplies user-kit's
 README, its public manifest fields, and the icon (`public/icon.png`, a square PNG of 512 to
@@ -28,7 +28,7 @@ PUBLIC = ROOT / "public"
 CURSOR_ROOT = ("skills", "agents", "rules", "hooks")  # the Cursor user-kit plugin, at the repository root
 CODEX_MANIFEST = "plugin.json"
 CODEX_MARKETPLACE = ".agents/plugins/marketplace.json"
-LISTED = ("user-kit", "factory")  # the Claude plugins to publish; their dependencies ship with them
+LISTED = ("user-kit", "factory")  # the Claude plugins to publish, with every pack (marketplace source under packs/); their dependencies ship with them
 MAINTAINER_NOTES = ("hooks/cursor-desktop-check.md",)
 # Text in shipped files that points at main, and what the release says instead, so that what
 # the release installs, links to and updates from is the release branch. The third field, when set,
@@ -51,7 +51,7 @@ def shipped() -> dict[str, str]:
     """Claude plugin name -> folder: LISTED and everything they depend on, from main's marketplace."""
     folders = {p["name"]: p["source"].removeprefix("./") for p in read_json(ROOT / ".claude-plugin/marketplace.json")["plugins"]}
     found: dict[str, str] = {}
-    todo = list(LISTED)
+    todo = [*LISTED, *(name for name, folder in folders.items() if folder.startswith("packs/"))]
     while todo:
         name = todo.pop(0).split("@")[0]
         if name not in found:
