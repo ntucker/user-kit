@@ -111,9 +111,9 @@ A pack is on wherever it is installed. In a project that doesn't need it, keep i
 
 The first id is a marketplace install and the second a copy synced from your claude.ai account; when both exist the marketplace copy loads, so list both.
 
-Project settings override your user settings. To turn it off only for yourself, put the same lines in `.claude/settings.local.json` instead. Claude Code reads these files only from the folder a session starts in, so a session started in a subfolder still loads the pack. `claude plugin list`, run in the project, shows whether each pack is enabled there.
+Project settings override your user settings. To turn it off only for yourself, put the same lines in `.claude/settings.local.json` instead. Claude Code reads these files only from the folder a session starts in, so a session started in a subfolder still loads the pack. Outside cloud sessions, `claude plugin list`, run in the project, shows whether each pack is enabled there.
 
-Cloud sessions run Claude Code with `CLAUDE_CODE_IGNORE_PERSISTED_TRUST=1`, and with it Claude Code 2.1.357 loads every installed plugin regardless of project and local settings, while `claude plugin list` still reports the pack disabled. In a cloud environment used for one project, turn the pack off in user settings from the environment's setup script instead:
+Cloud sessions run Claude Code with `CLAUDE_CODE_IGNORE_PERSISTED_TRUST=1`, and with it Claude Code 2.1.357 loads every installed plugin regardless of project and local settings. `claude plugin list` can then disagree with what loaded, so check whether the session lists any `user-kit-web:` skill. In a cloud environment used for one project, turn the pack off in user settings from the environment's setup script instead:
 
 ```sh
 mkdir -p ~/.claude && python3 - <<'PY'
