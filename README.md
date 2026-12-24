@@ -113,7 +113,7 @@ The first id is a marketplace install and the second a copy synced from your cla
 
 Project settings override your user settings. To turn it off only for yourself, put the same lines in `.claude/settings.local.json` instead. Claude Code reads these files only from the folder a session starts in, so a session started in a subfolder still loads the pack. `claude plugin list`, run in the project, shows whether each pack is enabled there.
 
-Claude Code applies project and local settings only in a folder it trusts. A cloud session can start with the repository untrusted (`claude workspace-trust --json` shows `"trusted": false`), and then skips these files for every plugin. In a cloud environment used for one project, turn the pack off in user settings from the environment's setup script instead:
+Cloud sessions run Claude Code with `CLAUDE_CODE_IGNORE_PERSISTED_TRUST=1`, and with it Claude Code 2.1.357 loads every installed plugin regardless of project and local settings, while `claude plugin list` still reports the pack disabled. In a cloud environment used for one project, turn the pack off in user settings from the environment's setup script instead:
 
 ```sh
 mkdir -p ~/.claude && python3 - <<'PY'
@@ -184,7 +184,7 @@ A cloud session starts from a fresh container and cannot see your local checkout
 ```sh
 claude plugin marketplace add ntucker/user-kit
 claude plugin install user-kit@user-kit --scope user
-claude plugin install user-kit-web@user-kit --scope user   # each pack; a trusted repo can turn it off
+claude plugin install user-kit-web@user-kit --scope user   # each pack
 ```
 
 For a factory project, install `factory@user-kit` instead of `user-kit@user-kit`, which brings `user-kit` with it, and keep the `user-kit-web` line: a factory app uses the web skills.
