@@ -108,6 +108,18 @@ A pack is on wherever it is installed. In a project that doesn't need it, keep i
 
 Project settings override your user settings, and cloud sessions read `enabledPlugins` from the repository too. To turn it off only for yourself, put the same lines in `.claude/settings.local.json` instead. `claude plugin list`, run in the project, shows whether each pack is enabled there.
 
+A pack synced from your claude.ai account (it shows as `user-kit-web@synced` in `claude plugin list`) ignores the project's settings: Claude Code 2.1.357 turns a synced plugin off only from user settings, `~/.claude/settings.json`. In a cloud environment used for one project, turn it off there from the environment's setup script:
+
+```sh
+mkdir -p ~/.claude && python3 - <<'PY'
+import json, os
+p = os.path.expanduser('~/.claude/settings.json')
+s = json.load(open(p)) if os.path.exists(p) else {}
+s.setdefault('enabledPlugins', {})['user-kit-web@synced'] = False
+json.dump(s, open(p, 'w'), indent=2)
+PY
+```
+
 Grok Build's terminal reads Claude Code plugins directly. Turn a pack off for a project in its `.grok/config.toml`:
 
 ```toml
