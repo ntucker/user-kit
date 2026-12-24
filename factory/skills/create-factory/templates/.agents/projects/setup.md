@@ -38,10 +38,12 @@ One file per subject, only what `PROJECTS.md` and the repo don't say:
 Workers rely on the factory plugin, the user-kit plugin it depends on ("Roles and models"), and
 user-kit's web pack. Confirm they load: the `factory:post-push-review` workflow here, and the `queue`
 tool and the `user-kit-web:` skills in a worker you start (neither loads in the project chat). Skip
-the web pack when settings turn it off: the repository's `.claude/settings.local.json` if it sets
-the pack, otherwise its `.claude/settings.json`, or user settings. If one that you check is missing, ask the person to add these lines to the cloud environment's setup script, replacing any line that adds
-the user-kit marketplace or installs `user-kit@user-kit` or `work-queue@user-kit` (installing factory
-installs user-kit too):
+the web pack when `enabledPlugins` in the worker's `~/.claude/settings.json` turns it off; cloud
+workers ignore the repository's `enabledPlugins`. If one that you check is missing, ask the person to
+add these lines to the cloud environment's setup script, without the `user-kit-web` line when the pack
+is turned off, since installing turns it back on. They replace any line that adds the user-kit
+marketplace or installs `user-kit@user-kit` or `work-queue@user-kit` (installing factory installs
+user-kit too):
 
 ```sh
 claude plugin marketplace add ntucker/user-kit
