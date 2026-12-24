@@ -115,7 +115,9 @@ Project settings override your user settings. To turn it off only for yourself, 
 
 #### Turn a pack off in a Claude project's cloud threads
 
-Threads in a Claude project ignore the repository's `enabledPlugins` (seen with Claude Code 2.1.357, where they start with `CLAUDE_CODE_IGNORE_PERSISTED_TRUST=1`), so the settings above don't turn a pack off there. Turn it off in user settings instead, by adding this to the cloud environment's setup script. It applies to every session in that environment, so don't add it to one shared with projects that need the pack:
+Threads in a Claude project ignore the repository's `enabledPlugins` (seen with Claude Code 2.1.357, where they start with `CLAUDE_CODE_IGNORE_PERSISTED_TRUST=1`), so the settings above don't turn a pack off there. What a thread loads is set by the cloud environment its project uses, so keep one environment per kind of project. For example, a "No web skills" environment turns `user-kit-web` off for game and CLI projects, while web projects stay on an environment that leaves it on.
+
+Create the environment with the same network access and setup script as the one the project uses now, then add this to its setup script:
 
 ```sh
 mkdir -p ~/.claude && python3 - <<'PY'
@@ -128,7 +130,7 @@ json.dump(s, open(p, 'w'), indent=2)
 PY
 ```
 
-Put it after any `claude plugin install` lines, which turn the pack back on. To check, start a new thread and ask which `user-kit-web:` skills it has; there should be none.
+Put it after any `claude plugin install` lines, which turn the pack back on. Then select the environment in each project's settings. It applies to new threads only. To check, start one and ask which `user-kit-web:` skills it has; there should be none.
 
 #### Turn a pack off in Grok Build
 
