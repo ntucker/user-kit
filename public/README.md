@@ -19,7 +19,7 @@ Skills for Claude Code, Cursor, and Codex that help a coding agent design, revie
 | `react-19-2`, `react-19-3` (pack `user-kit-web`) | Use the React 19.2 and 19.3 APIs that replace older patterns |
 | `rest-api-design-dataclient` (pack `user-kit-web`) | Design REST responses that Reactive Data Client can cache and update without refetching |
 
-In Claude Code, the skills marked with a pack ship in a separate plugin, such as `user-kit-web`. Install it beside `user-kit`. To keep it out of a project that doesn't need it, add `"enabledPlugins": { "user-kit-web@<marketplace>": false }` to that project's `.claude/settings.json`, where `<marketplace>` is the marketplace you installed from, such as `claude-community`. Add `"user-kit-web@synced": false` too if the pack is also synced from your claude.ai account. Cloud sessions skip project settings, so turn it off in user settings there. Cursor and Codex include every skill in `user-kit`.
+In Claude Code, the skills marked with a pack ship in a separate plugin, such as `user-kit-web`. Install it beside `user-kit`. To keep it out of a project that doesn't need it, add `"enabledPlugins": { "user-kit-web@<marketplace>": false }` to that project's `.claude/settings.json`, where `<marketplace>` is the marketplace you installed from, such as `claude-community`. Add `"user-kit-web@synced": false` too if the pack is also synced from your claude.ai account. Cloud threads in a Claude project ignore these settings; [turn it off in the environment's setup script](https://github.com/ntucker/user-kit#turn-a-pack-off-in-a-claude-projects-cloud-threads) instead. Cursor and Codex include every skill in `user-kit`.
 
 ### Subagents
 

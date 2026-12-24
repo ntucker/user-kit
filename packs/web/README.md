@@ -20,7 +20,7 @@ Claude Code, in the project's `.claude/settings.json`:
 }
 ```
 
-Add `"user-kit-web@synced": false` too if the pack is also synced from your claude.ai account. Cloud sessions skip project settings; [user-kit's README](https://github.com/ntucker/user-kit#skill-packs-choose-skills-per-project) shows how to turn the pack off there.
+Add `"user-kit-web@synced": false` too if the pack is also synced from your claude.ai account. Cloud threads in a Claude project ignore these settings; [turn it off in the environment's setup script](https://github.com/ntucker/user-kit#turn-a-pack-off-in-a-claude-projects-cloud-threads) instead.
 
 Grok Build terminal, in the project's `.grok/config.toml`:
 

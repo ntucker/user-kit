@@ -111,9 +111,11 @@ A pack is on wherever it is installed. In a project that doesn't need it, keep i
 
 The first id is a marketplace install and the second a copy synced from your claude.ai account; when both exist the marketplace copy loads, so list both.
 
-Project settings override your user settings. To turn it off only for yourself, put the same lines in `.claude/settings.local.json` instead. Claude Code reads these files only from the folder a session starts in, so a session started in a subfolder still loads the pack. Outside cloud sessions, `claude plugin list`, run in the project, shows whether each pack is enabled there.
+Project settings override your user settings. To turn it off only for yourself, put the same lines in `.claude/settings.local.json` instead. Claude Code reads these files only from the folder a session starts in, so a session started in a subfolder still loads the pack. `claude plugin list`, run in the project, shows whether each pack is enabled there, except in a Claude project's cloud threads.
 
-Cloud sessions run Claude Code with `CLAUDE_CODE_IGNORE_PERSISTED_TRUST=1`, and with it Claude Code 2.1.357 loads every installed plugin regardless of project and local settings. `claude plugin list` can then disagree with what loaded, so check whether the session lists any `user-kit-web:` skill. In a cloud environment used for one project, turn the pack off in user settings from the environment's setup script instead:
+#### Turn a pack off in a Claude project's cloud threads
+
+Threads in a Claude project ignore the repository's `enabledPlugins` (seen with Claude Code 2.1.357, where they start with `CLAUDE_CODE_IGNORE_PERSISTED_TRUST=1`), so the settings above don't turn a pack off there. Turn it off in user settings instead, by adding this to the cloud environment's setup script. It applies to every session in that environment, so don't add it to one shared with projects that need the pack:
 
 ```sh
 mkdir -p ~/.claude && python3 - <<'PY'
@@ -125,6 +127,10 @@ for key in ('user-kit-web@user-kit', 'user-kit-web@synced'):
 json.dump(s, open(p, 'w'), indent=2)
 PY
 ```
+
+Put it after any `claude plugin install` lines, which turn the pack back on. To check, start a new thread and ask which `user-kit-web:` skills it has; there should be none.
+
+#### Turn a pack off in Grok Build
 
 Grok Build's terminal reads Claude Code plugins directly. Turn a pack off for a project in its `.grok/config.toml`:
 
@@ -184,7 +190,7 @@ A cloud session starts from a fresh container and cannot see your local checkout
 ```sh
 claude plugin marketplace add ntucker/user-kit
 claude plugin install user-kit@user-kit --scope user
-claude plugin install user-kit-web@user-kit --scope user   # each pack
+claude plugin install user-kit-web@user-kit --scope user   # each pack; to turn one off, see "Skill packs" above
 ```
 
 For a factory project, install `factory@user-kit` instead of `user-kit@user-kit`, which brings `user-kit` with it, and keep the `user-kit-web` line: a factory app uses the web skills.
