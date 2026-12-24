@@ -38,8 +38,9 @@ You do this once per project.
 
    They install the [factory plugin](https://github.com/ntucker/user-kit/tree/main/factory), which
    the agents use, the user-kit plugin it depends on, and user-kit's web pack (React and Reactive
-   Data Client skills). Every project that uses this cloud
-   environment gets them.
+   Data Client skills). If this project doesn't use the web pack, leave out its line and
+   [turn the pack off](https://github.com/ntucker/user-kit#turn-a-pack-off-in-a-claude-projects-cloud-threads)
+   in the same script. Every project that uses this cloud environment gets the same plugins.
 4. Send this in the project chat:
 
    ```text

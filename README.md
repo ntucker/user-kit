@@ -198,7 +198,7 @@ claude plugin install user-kit@user-kit --scope user
 claude plugin install user-kit-web@user-kit --scope user   # each pack; to turn one off, see "Skill packs" above
 ```
 
-For a factory project, install `factory@user-kit` instead of `user-kit@user-kit`, which brings `user-kit` with it, and keep the `user-kit-web` line if it builds a web or Expo app, which uses the web skills.
+For a factory project, install `factory@user-kit` instead of `user-kit@user-kit`, which brings `user-kit` with it, and keep the `user-kit-web` line if it builds a web or Expo app, which uses the web skills. Otherwise [turn the pack off](#turn-a-pack-off-in-a-claude-projects-cloud-threads); if you only leave out the line, the factory's agents report the pack as missing.
 
 ### Suggest it to everyone working in a repo
 
