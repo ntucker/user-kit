@@ -20,6 +20,8 @@ Claude Code, in the project's `.claude/settings.json`:
 }
 ```
 
+A copy synced from your claude.ai account (`user-kit-web@synced`) ignores project settings: turn it off in user settings instead, as [user-kit's README](https://github.com/ntucker/user-kit#skill-packs-choose-skills-per-project) shows.
+
 Grok Build terminal, in the project's `.grok/config.toml`:
 
 ```toml

@@ -98,7 +98,7 @@ Install every pack once per machine, beside `user-kit`:
 claude plugin install user-kit-web@user-kit --scope user
 ```
 
-A pack is on wherever it is installed. In a project that doesn't need it, keep its skill descriptions out of context by committing this to the project's `.claude/settings.json`:
+A pack is on wherever it is installed. In a project that doesn't need it, keep its skill descriptions out of context (unless the pack is synced from claude.ai, below) by committing this to the project's `.claude/settings.json`:
 
 ```json
 {
@@ -108,7 +108,7 @@ A pack is on wherever it is installed. In a project that doesn't need it, keep i
 
 Project settings override your user settings, and cloud sessions read `enabledPlugins` from the repository too. To turn it off only for yourself, put the same lines in `.claude/settings.local.json` instead. Claude Code reads these files only from the folder a session starts in, so a session started in a subfolder still loads the pack. `claude plugin list`, run in the project, shows whether each pack is enabled there.
 
-A pack synced from your claude.ai account (it shows as `user-kit-web@synced` in `claude plugin list`) ignores the project's settings: Claude Code 2.1.357 turns a synced plugin off only from user settings, `~/.claude/settings.json`. In a cloud environment used for one project, turn it off there from the environment's setup script:
+A pack synced from your claude.ai account shows as `user-kit-web@synced` in `claude plugin list`. Claude Code 2.1.357 ignores project and local settings for it and turns it off only from user settings, `~/.claude/settings.json`. In a cloud environment used for one project, set that from the environment's setup script:
 
 ```sh
 mkdir -p ~/.claude && python3 - <<'PY'
