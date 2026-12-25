@@ -37,7 +37,7 @@ if ($newest -ne $commit) {
         if (!(Test-Path $fresh)) { git -C $project worktree add --detach $fresh $newest }
         git -C $fresh checkout --quiet --detach --force $newest
         if ($LASTEXITCODE) { throw "Could not check out $newest in $fresh" }
-        git -C $fresh clean -ffdx --quiet -e Intermediate -e Binaries -e DerivedDataCache # the last package's leftovers
+        python (Join-Path $fresh 'Tools\checks\unreal.py') clean --project $fresh # the last package's leftovers
         if ($LASTEXITCODE) { throw "Could not clean $fresh" }
         python (Join-Path $fresh 'Tools\checks\night.py') --package-only --project $fresh --builds (Split-Path $builds) --out (Join-Path $builds 'log')
         if ($LASTEXITCODE) { throw "The package failed: see $builds\log\package.log" }

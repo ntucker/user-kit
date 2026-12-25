@@ -34,7 +34,7 @@ class PlanTest(unittest.TestCase):
         self.write("Scenarios/start.json", "{}")
         self.commit()
         git(self.repo, "update-ref", "refs/remotes/origin/main", "HEAD")
-        self.body, self.captures = "Scenarios: flight", {}
+        self.body, self.captures, self.head = "Scenarios: flight", {}, None  # no head: the one checked out
         patch = mock.patch.object(plan, "api", self.api)
         patch.start()
         self.addCleanup(patch.stop)
@@ -43,7 +43,7 @@ class PlanTest(unittest.TestCase):
         """What GitHub would answer, for the calls the script makes."""
         path = path.partition("?")[0].removeprefix("repos/o/g/") + ("?" + path.partition("?")[2])
         if path.startswith("pulls/9"):
-            return {"base": {"ref": "main"}, "body": self.body}
+            return {"base": {"ref": "main"}, "head": {"sha": self.head or git(self.repo, "rev-parse", "HEAD")}, "body": self.body}
         if path.startswith("actions/workflows/game.yml/runs?"):
             self.assertIn("event=pull_request_target", path)  # a run whose workflow the pull request could write proves nothing
             commit = path.partition("head_sha=")[2].partition("&")[0]
@@ -119,6 +119,25 @@ class PlanTest(unittest.TestCase):
         self.assertEqual((found["scenarios"], found["reused"]), (["flight"], {"start": first}))
         self.assertTrue(found["engine"] and found["game_target"])
 
+    def test_a_run_stops_once_the_pull_request_has_a_newer_commit(self):
+        checked_out = self.commit("Content/a.uasset")
+        self.assertEqual(self.plan()["scenarios"], ["flight"])
+        self.body = "Scenarios: start"
+        self.assertEqual(self.plan()["scenarios"], ["start"], "a new description for the same commit counts")
+        self.head = self.commit("Content/b.uasset")
+        git(self.repo, "checkout", "-q", checked_out)
+        self.refused(f"now at {self.head[:9]}")
+        git(self.repo, "reset", "-q", "--hard", "origin/main")
+        self.commit("README.md")
+        self.refused(f"now at {self.head[:9]}")  # also when nothing in it needs the workstation
+
+    def test_the_diff_leaves_out_what_the_base_branch_gained(self):
+        mine = self.commit("README.md")
+        git(self.repo, "checkout", "-q", "origin/main")
+        git(self.repo, "update-ref", "refs/remotes/origin/main", self.commit("Source/Game/Ship.cpp"))
+        git(self.repo, "checkout", "-q", mine)
+        self.assertFalse(self.plan()["engine"])
+
     def test_the_same_game_is_not_built_twice(self):
         self.body = "Scenarios: none (only a log line changed)"
         first = self.commit("Source/Game/Ship.cpp")
@@ -138,18 +157,79 @@ class UnrealTest(unittest.TestCase):
         self.addCleanup(folder.cleanup)
         self.folder = Path(folder.name)
 
-    def test_a_run_without_tests_is_not_a_pass(self):
-        report = self.folder / "index.json"
-        for found, words in (
-            ({"succeeded": 0, "failed": 0, "tests": []}, "no tests"),
-            ({"succeeded": 3, "failed": 1, "tests": [{"state": "Fail", "fullTestPath": "Game.Flight"}]}, "Game.Flight"),
-            ({"succeeded": 3, "failed": 0, "tests": [{"state": "NotRun", "fullTestPath": "Game.Dock"}]}, "Game.Dock"),
+    def report(self, states, **counts):
+        """An index.json as Unreal 5.9 writes it, from test path to state."""
+        path = self.folder / "index.json"
+        path.write_text(json.dumps({"succeeded": 0, "succeededWithWarnings": 0, "failed": 0, "notRun": 0, "inProcess": 0, **counts, "tests": [{"fullTestPath": name, "state": state} for name, state in states.items()]}), encoding="utf-8-sig")
+        return path
+
+    def test_only_a_run_in_which_every_test_passed_is_a_pass(self):
+        fine = {"Game.Flight": "Success", "Game.Play.Dock": "Success"}
+        self.assertEqual(unreal.judge_tests(self.report(fine), ["Game.Flight", "game.play"]), 2)
+        for states, counts, names, words in (
+            ({}, {}, ["Game"], "Game never ran"),
+            *(({**fine, "Game.Hull": state}, {}, ["Game"], f"Game.Hull ended as {state}") for state in ("Skipped", "Fail", "NotRun", "InProcess")),
+            (fine, {}, ["Game", "Game.Play.Race"], "Game.Play.Race never ran"),
+            (fine, {}, ["Game.Fli"], "Game.Fli never ran"),
+            (fine, {"notRun": 1}, ["Game"], "1 tests counted as notRun"),
         ):
-            report.write_text(json.dumps(found), encoding="utf-8-sig")
-            with self.assertRaisesRegex(unreal.Failed, words):
-                unreal.judge_tests(report)
-        report.write_text(json.dumps({"succeeded": 2, "succeededWithWarnings": 1, "failed": 0, "tests": [{"state": "SuccessWithWarnings"}]}))
-        self.assertEqual(unreal.judge_tests(report), "3 tests passed")
+            with self.subTest(words), self.assertRaisesRegex(unreal.Failed, words):
+                unreal.judge_tests(self.report(states, **counts), names)
+
+    def about(self, **said):
+        path = self.folder / "game.json"
+        path.write_text(json.dumps({"tests": [], "restore": [], **said}))
+        patch = mock.patch.object(unreal, "GAME", path)
+        patch.start()
+        self.addCleanup(patch.stop)
+
+    def test_every_launch_runs_its_tests_in_its_own_way(self):
+        self.about(tests=[{"in": "editor", "draws": False}, {"in": "game", "draws": True, "names": ["Game.Play", "Game.Sky"], "args": ["/Game/Sea?Calm", "-Fast"]}])
+        states, started = {}, []
+
+        def run(kind, command, cwd, log, minutes):
+            command = [str(part) for part in command]
+            self.assertEqual("/Game/Sea?Calm" in command, command[2] == "/Game/Sea?Calm", "Unreal opens a map only right after the project")
+            started.append((kind, [part for part in ("-game", "-NullRHI", "-RenderOffscreen", "-Fast") if part in command]))
+            report = Path(next(part for part in command if part.startswith("-ReportExportPath=")).partition("=")[2])
+            report.mkdir(parents=True)
+            asked = next(part for part in command if part.startswith("-ExecCmds=")).split("RunTests ")[1].split(";")[0].split("+")
+            self.report({f"{name}.One": states.get(name, "Success") for name in asked}).rename(report / "index.json")
+            return 0
+
+        look = lambda: unreal.test(self.folder / "Game.uproject", self.folder, self.folder / "out")
+        with mock.patch.object(unreal, "run", run):
+            self.assertEqual(look(), "3 tests passed")
+            self.assertEqual(started, [("headless", ["-NullRHI"]), ("picture", ["-game", "-RenderOffscreen", "-Fast"])])
+            states.update({"Game": "Fail", "Game.Sky": "Skipped"})
+            with self.assertRaisesRegex(unreal.Failed, r"(?s)launch 1: .*Game.One ended as Fail.*launch 2: .*Game.Sky.One ended as Skipped"):
+                look()
+            self.about()
+            with self.assertRaisesRegex(unreal.Failed, "names no tests"):
+                look()
+
+    def test_a_clean_restores_what_git_leaves_out(self):
+        project = self.folder / "p"
+        (project / "Source").mkdir(parents=True)
+        git(project, "init", "-q", "-b", "main")
+        (project / ".gitignore").write_text("/Plugins/Vendor/\n")
+        # like an installer that never writes over a file
+        (project / "install.py").write_text("import pathlib\nd=pathlib.Path('Plugins/Vendor/Binaries')\nd.mkdir(parents=True)\n(d/'x.dll').open('x').write('new')\n")
+        git(project, "add", "-A")
+        git(project, "commit", "-qm", "x")
+        left = {name: project / name for name in ("Plugins/Vendor/Binaries/x.dll", "Plugins/Vendor/Source/x.cpp", "Binaries/Game.dll", "Saved/log.txt")}
+        for path in left.values():
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text("an earlier pull request's")
+        self.about(restore=[{"folder": "Plugins/Vendor", "run": [sys.executable, "install.py"]}])
+        for _ in range(2):
+            unreal.clean(project)
+            self.assertEqual({name for name, path in left.items() if path.exists()}, {"Plugins/Vendor/Binaries/x.dll", "Binaries/Game.dll"})
+            self.assertEqual(left["Plugins/Vendor/Binaries/x.dll"].read_text(), "new")
+        for script in ("raise SystemExit(3)", "pass"):  # it fails, or makes nothing
+            self.about(restore=[{"folder": "Plugins/Vendor", "run": [sys.executable, "-c", script]}])
+            with self.assertRaisesRegex(unreal.Failed, "Plugins/Vendor was not restored"):
+                unreal.clean(project)
 
     def test_a_capture_needs_a_picture_and_the_games_own_ok(self):
         judge = lambda: unreal.judge_capture(self.folder, "flight")
