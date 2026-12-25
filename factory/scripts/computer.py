@@ -479,23 +479,22 @@ def must_wait(mine: dict, now: dict, conf: dict, here: bool) -> str:
     return "; ".join(why)
 
 
-def adopt_jobs(item: str, session: dict, now: dict) -> None:
-    """What the item left open belongs to this session now."""
-    for job in now["jobs"] + now["queue"]:
-        if job["item"] == item:
-            job["session"] = session
-            job.pop("sessionGoneSince", None)
-            job.pop("ending", None)
+def take_over(item: str, session: dict, now: dict) -> dict | None:
+    """What the item left open belongs to this session now. Returns the places among it."""
+    held = next((p for p in now["places"] if p["item"] == item), None)
+    for each in [*now["jobs"], *now["queue"], *([held] if held else [])]:
+        if each["item"] == item:
+            each["session"] = session
+            each.pop("sessionGoneSince", None)
+            each.pop("ending", None)
+    return held
 
 
 def take_turn(item: str, names: list[str], session: dict) -> dict | None:
     """The item's entry in the line for its places; None when it holds them already."""
     with state() as now:
-        adopt_jobs(item, session, now)
-        held = next((p for p in now["places"] if p["item"] == item), None)
+        held = take_over(item, session, now)
         if held and set(names) <= set(held["needs"]):
-            held["session"] = session  # the session came back, or a new one took the item over
-            held.pop("sessionGoneSince", None)
             return None
         # needing more, it gives everything back first, so two items can never each hold what the other needs
         now["places"] = [p for p in now["places"] if p["item"] != item]
@@ -515,7 +514,8 @@ def gate(item: str, needs: list[str], session: dict | None) -> None:
     if not names:
         if session and alive(session):
             with state() as now:
-                adopt_jobs(item, session, now)
+                take_over(item, session, now)
+                now["waiting"] = [t for t in now["waiting"] if t["item"] != item]  # an earlier request, now replaced
         print(f"{item} needs no place: go ahead")
         return
     if session is None:
@@ -558,6 +558,8 @@ def release(item: str) -> None:
         now["waiting"] = [t for t in now["waiting"] if t["item"] != item]
         now["queue"] = [t for t in now["queue"] if t["item"] != item or not t["reclaim"]]
         jobs = [j for j in now["jobs"] if j["item"] == item and j["reclaim"]]
+        for job in jobs:
+            job["ending"] = time.time()
     end_jobs(jobs, "released")
     print(f"{item} {'gave its places back' if held or jobs else 'held nothing'}")
 
@@ -668,8 +670,12 @@ def blocked_by(job: dict, now: dict, conf: dict, mem: tuple[int, int], gpu: tupl
         return {"whole?": "a job has the whole computer"}
     if job["whole"] and beside:
         why["whole"] = "other jobs run: " + ", ".join(j["kind"] for j in beside)
-    elif job["whole"] and not around and conf["watchGpu"] and ((busy := gpu and gpu[2]) is None or busy > GPU_BUSY):
-        why["whole?"] = "how busy the GPU is could not be read" if busy is None else f"another program uses {busy}% of the GPU"
+    if job["whole"] and not around and conf["watchGpu"]:
+        busy = gpu and gpu[2]
+        if busy is None:
+            why["whole?"] = "how busy the GPU is could not be read"
+        elif busy > GPU_BUSY and not beside:  # else it may be those jobs
+            why["whole?"] = f"another program uses {busy}% of the GPU"
     for name in job["takes"]:
         if any(name in j["takes"] for j in beside):
             why[name] = f"another job has the {name}"
@@ -756,7 +762,7 @@ def to_ask(job: dict, now: dict, why: dict[str, str]) -> list[dict]:
     due = sorted((j for j in can if clock - j.get("asked", 0) > ASK_AGAIN and not closing(j)), key=lambda j: j.get("asked", 0))
     if "whole" not in why:
         holders = [j for key in ("memoryMiB", "gpuMiB") if key in why or f"spare {key}" in why for j in sharers(job, key, now)]
-        if any(closing(j) for j in can if j in holders):
+        if any("ending" in j or closing(j) for j in holders):
             return []  # its room may be enough
         due = [j for j in due if j in holders][:1]
     for asked in due:

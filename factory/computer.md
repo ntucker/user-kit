@@ -40,7 +40,7 @@ computer run --kind compile --item acme/game/41 -- Build.bat MyGameEditor Win64 
 
 `--item` is optional. With it, `release` also ends the item's open editor, and cancels one that still waits.
 
-It starts when enough memory and GPU memory are free and no other job holds what it takes. It passes the command's output and exit code through. If the command fails or is killed, everything it started ends with it. What a command that succeeded left running stays, such as a server that others share.
+It starts when enough memory and GPU memory are free and no other job holds what it takes. It passes the command's output and exit code through. If the command fails or is killed, everything it started ends with it. What a command that succeeded left running stays, such as a server that others share. On Windows, a job around it that fails still ends it.
 
 | Kind | What it waits for |
 | --- | --- |

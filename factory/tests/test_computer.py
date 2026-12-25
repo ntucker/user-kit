@@ -284,6 +284,27 @@ class ComputerTest(unittest.TestCase):
         self.gate("g/1", "phone", session).communicate(timeout=10)
         self.assertEqual(old.wait(timeout=10), 2)
 
+    def test_a_request_without_a_place_replaces_the_one_before(self):
+        self.gate("g/0", "gpu", self.session()).communicate(timeout=10)
+        old = self.gate("g/1", "gpu", self.session())
+        self.until(lambda: self.waiting() == ["g/1"])
+        self.gate("g/1", "computer,file:Map", self.session()).communicate(timeout=10)
+        self.call("release", "g/0")
+        self.assertEqual(old.wait(timeout=10), 2)
+
+    def test_an_editor_that_ends_anyway_spares_the_others(self):
+        self.configure(graceMinutes=0)
+        asked, session = Path(self.home) / "asked", self.session()
+        editor = ("editor", "import time; time.sleep(60)", "--memory-mib", 1, "--gpu-mib", 6000)
+        self.job(*editor, "--session-pid", session.pid, "--reclaim", json.dumps([PY, "-c", "import time; time.sleep(1)"]))
+        self.until(lambda: len(self.state()["jobs"]) == 1)
+        self.job(*editor, "--reclaim", json.dumps([PY, "-c", f"open({str(asked)!r}, 'w')"]))
+        self.until(lambda: len(self.state()["jobs"]) == 2)
+        session.kill(), session.wait()
+        picture = self.job("picture", "pass", "--memory-mib", 1, "--gpu-mib", 17000)
+        self.assertEqual(picture.wait(timeout=20), 0)
+        self.assertFalse(asked.exists())
+
     def test_malformed_calls_are_refused(self):
         for options in (("--reclaim", "[1]"), ("--reclaim", "{"), ("--memory-mib", "-5")):
             self.assertIn("computer:", self.call("run", "--kind", "other", *options, "--", PY, "-c", "pass", code=2))
@@ -469,6 +490,12 @@ class ComputerTest(unittest.TestCase):
         self.env["COMPUTER_FAKE_GPU"] = "unreadable"
         measure = self.job("measure", "pass", "--wait-minutes", 0.02)
         self.assertIn("could not be read", measure.communicate(timeout=10)[1])
+        editor = self.job("editor", "import time; time.sleep(30)", "--memory-mib", 1, "--gpu-mib", 0, "--reclaim", json.dumps([PY, "-c", "raise SystemExit(0)"]))
+        self.until(lambda: len(self.state()["jobs"]) == 1)
+        measure = self.job("measure", "pass", "--wait-minutes", 0.02)
+        self.assertIn("could not be read", measure.communicate(timeout=10)[1])
+        self.assertNotIn("asked", self.state()["jobs"][0])
+        editor.terminate(), editor.wait()
         self.env["COMPUTER_FAKE_GPU"] = "32000,30000,2"
         self.assertEqual(self.job("measure", "pass").wait(timeout=10), 0)
 
