@@ -533,7 +533,7 @@ def start_alone(place: Place, args: argparse.Namespace) -> str:
         raise Failed(f"{BUSY}; see {place.folder / 'watcher.log'}")
     if alive(state.get("pid"), state.get("started")):  # nobody watches it any more: it may hold someone's work
         try:
-            quit_editor(place, state)
+            quit_editor(place, whatever_runs=False)
         except NoAnswer:
             raise Failed("the last editor is still open and doesn't answer. `stop --lose-unsaved` ends it") from None
     args.view = args.view or VIEW
@@ -674,7 +674,8 @@ def quit_editor(place: Place, whatever_runs: bool) -> str:
     with closing(place):
         if not wait_while(lambda: command_at_work(place), MINUTE) and not whatever_runs:
             raise Failed("a command is at work, so it stays open. Try again after it, or use `stop --lose-unsaved`")
-        return save_and_quit(place, place.running())
+        state = place.state()  # also of one that never got ready
+        return save_and_quit(place, state if alive(state.get("pid"), state.get("started")) else place.running())
 
 
 def save_and_quit(place: Place, state: dict) -> str:
@@ -883,6 +884,7 @@ def main() -> int:
                 end_tree(state["pid"])
                 said = "Ended without saving."
             else:
+                place.running()
                 said = quit_editor(place, whatever_runs=False)
         else:
             said = reclaim(place)

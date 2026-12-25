@@ -280,6 +280,7 @@ class LiveEditor(unittest.TestCase):
         self.python("import unreal\nunreal.did.stubborn = True")
         self.assertIn("M_Rock", self.run_it("start", "--editor", str(self.editor), fails=True))
         self.python("import unreal\nunreal.did.stubborn = False")
+        (folder / "state.json").write_text(json.dumps({**state, "ready": False}))  # its watcher may have ended before
         self.start()
         self.assertNotEqual(json.loads((folder / "state.json").read_text())["pid"], state["pid"])
 
