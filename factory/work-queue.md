@@ -48,6 +48,14 @@ A work queue shared by every session that can reach one JSON file: what is waiti
 | `{ "kind": "item", "item": 9 }` | item 9 is done, dropped or archived |
 | `{ "kind": "event", "what": "…", "after": "2026-11-08" }` | that date, or removed when it has none |
 
+Three optional fields serve projects that share something scarce, such as one computer's GPU. An item without them needs nothing limited.
+
+| Field | Example | What |
+| --- | --- | --- |
+| `needs` | `["gpu", "file:Content/Main.umap"]` | What the work holds: `computer` (it runs on the project's resource computer), a type that computer lists, or `file:<path>` for a file that can't be merged. Two open items that could change the same file at once are refused: one has to wait on the other. `list` with `needs` shows only the items that need all of it |
+| `gate` | `waiting` or `passed` | Whether a running item has its place on that computer yet |
+| `approval` | `needed`, or a link | Set only on work the person didn't ask for; the link is their message approving it |
+
 Items also carry `repo`, `source`, `thread` (`{ title, url }`), `prs`, dated `notes`, `started`, `ended` and `outcome`. `order` lists items to start first; the rest follow by priority, then number.
 
 ## Settings
