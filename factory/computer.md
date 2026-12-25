@@ -22,8 +22,8 @@ A **place** belongs to a work item for as long as its work lasts, often hours. `
 
 | Command | What it does |
 | --- | --- |
-| `computer gate game/41 --needs gpu` | Waits until every place the item needs is free, then takes them all at once |
-| `computer release game/41` | Gives the places back and closes the editor the item left open |
+| `computer gate acme/game/41 --needs gpu` | Waits until every place the item needs is free, then takes them all at once |
+| `computer release acme/game/41` | Gives the places back and closes the editor the item left open |
 | `computer status` | Shows places and holders, waiting items, running and waiting jobs, and free memory |
 
 - An item is named `<project>/<number>`, so items of two projects never mix.
@@ -35,7 +35,7 @@ A **place** belongs to a work item for as long as its work lasts, often hours. `
 A **job** is one command that runs for minutes:
 
 ```sh
-computer run --kind compile --item game/41 -- Build.bat MyGameEditor Win64 Development ...
+computer run --kind compile --item acme/game/41 -- Build.bat MyGameEditor Win64 Development ...
 ```
 
 `--item` is optional. With it, `release` also ends the item's open editor, and cancels one that still waits.

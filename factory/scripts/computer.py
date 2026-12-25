@@ -47,7 +47,7 @@ GAVE_UP, NOT_ALONE, TOO_LONG = 75, 76, 124
 GPU_BUSY = 10
 # how long others wait for the answer of a job that was asked to close, before they ask another one
 ANSWER_WAIT = 30
-ITEM = re.compile(r"^[\w.-]+/[\w.-]+$")
+ITEM = re.compile(r"^(?:[\w.-]+/){1,2}[\w.-]+$")
 
 DEFAULTS = {
     "version": VERSION,
@@ -642,12 +642,13 @@ def blocked_by(job: dict, now: dict, conf: dict, mem: tuple[int, int], gpu: tupl
         elif job[key] > (left := room(key, now, measured, conf["marginMiB"])):
             why[key] = f"needs {job[key]} MiB of {label} and {max(left, 0)} is left"
         elif job[key] > left - (kept := spare(job, key, now, conf, measured[0] - conf["marginMiB"])):
-            why["spare"] = f"needs {job[key]} MiB of {label}, and of the {left} left {kept} is kept for shorter jobs"
+            why[f"spare {key}"] = f"needs {job[key]} MiB of {label}, and of the {left} left {kept} is kept for shorter jobs"
     return why
 
 
 def uses(job: dict) -> set[str]:
-    return {"whole", *job["takes"], *(["spare"] if job["reclaim"] else []), *(k for k in ("memoryMiB", "gpuMiB") if job[k])}
+    sizes = [k for k in ("memoryMiB", "gpuMiB") if job[k]]
+    return {"whole", *job["takes"], *sizes, *(f"spare {k}" for k in sizes if job["reclaim"])}
 
 
 def refused(job: dict) -> bool:
@@ -698,7 +699,7 @@ def to_ask(now: dict, why: dict[str, str]) -> list[dict]:
             answer = job.get("answer")
             if answer["agreed"] and clock - answer["at"] < CLOSE_WAIT if answer else clock - job.get("asked", 0) < ANSWER_WAIT:
                 return []  # it may be closing: its room may be enough
-        due = [j for j in due if any(j[k] for k in ("memoryMiB", "gpuMiB") if k in why or "spare" in why)][:1]
+        due = [j for j in due if any(j[k] for k in ("memoryMiB", "gpuMiB") if k in why or f"spare {k}" in why)][:1]
     for job in due:
         job["asked"] = clock
         job.pop("answer", None)
@@ -883,7 +884,7 @@ def status(as_json: bool) -> None:
             sweep(now, conf)
     mem, gpu = memory(), gpu_state()
     if as_json:
-        print(json.dumps({**now, "personIsHere": here, "memoryMiB": mem, "gpuMiB": gpu, "types": conf["types"]}, indent=1))
+        print(json.dumps({**now, "personIsHere": here, "memoryMiB": mem, "gpuMiB": gpu and gpu[:2], "gpuBusyPercent": gpu and gpu[2], "types": conf["types"]}, indent=1))
         return
     idle = idle_minutes()
     print(f"In use by the person: {'yes' if here else 'no'}" + (f" (last input {idle:.0f} min ago)" if idle is not None else " (idle time unknown)"))

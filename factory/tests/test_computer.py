@@ -340,7 +340,8 @@ class ComputerTest(unittest.TestCase):
     def test_what_a_measurement_runs_still_has_to_fit_in_memory(self):
         picture = [PY, str(self.home / "computer.py"), "run", "--kind", "picture", "--memory-mib", "1", "--gpu-mib", "20000", "--", PY, "-c", "import time; time.sleep(5)"]
         self.job("measure", f"import subprocess; ps=[subprocess.Popen({picture!r}) for _ in range(2)]; [p.wait() for p in ps]")
-        self.until(lambda: len(self.state()["jobs"]) == 2)
+        self.until(lambda: len(self.state()["queue"]) == 1 and len(self.state()["jobs"]) == 2)
+        time.sleep(0.5)
         self.assertEqual([j["kind"] for j in self.state()["queue"]], ["picture"])
 
     def test_a_killed_job_ends_the_jobs_inside_it(self):
