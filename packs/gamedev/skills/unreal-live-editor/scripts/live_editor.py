@@ -877,7 +877,10 @@ def status(place: Place) -> str:
 
 
 def keep(place: Place, for_minutes: float) -> None:
+    """For at least that long: `address` or an earlier call may hold it longer. 0 lets go."""
     place.running()
+    if for_minutes and kept(place, for_minutes):
+        return
     with in_use(place):
         write_whole(place.keep_file, str(time.time() + for_minutes * MINUTE))
 
@@ -936,14 +939,12 @@ def main() -> int:
         elif args.do == "compile":
             said = compile_live(place)
         elif args.do == "keep":
-            if not args.minutes or not kept(place, args.minutes):  # `address` or an earlier `keep` may hold it longer
-                keep(place, args.minutes)
+            keep(place, args.minutes)
             said = f"It counts as in use for at least {args.minutes:g} minutes."
         elif args.do == "address":
             state = place.running()
             # calls that don't come through this script can't be seen, so it must not close for being unused
-            if not kept(place, ADDRESS_KEEP):
-                keep(place, ADDRESS_KEEP)
+            keep(place, ADDRESS_KEEP)
             said = f"{state['url']}\nIt counts as in use for at least {ADDRESS_KEEP} minutes; for longer, use `keep` in time. `stop` it when you are done."
         elif args.do == "opening":
             said = opening(place)

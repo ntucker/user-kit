@@ -403,8 +403,9 @@ def load_script():
 
 class LastWork(unittest.TestCase):
     def last(self, *lines: str) -> tuple[float, str]:
-        script, log = load_script(), Path(tempfile.mkstemp()[1])
-        self.addCleanup(log.unlink)
+        script, folder = load_script(), tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        log = Path(folder.name) / "editor.log"
         minute = lambda n: f"[2026.01.02-10.{n:02d}.00:000][ 12]"  # noqa: E731
         log.write_text("\n".join(minute(int(line.split()[0])) + line.split(" ", 1)[1] for line in lines))
         with mock.patch.object(script, "MINUTE", 60):
