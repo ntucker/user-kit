@@ -460,7 +460,7 @@ def patiently(place: Place, state: dict, work):
     if not failed.is_silent:
         raise Failed(str(failed))
     raise Failed(
-        f"no answer for {SILENT} minutes, but the editor still works or writes to its log ({place.log}). Look at what it does, "
+        f"no answer in time, but the editor still works or writes to its log ({place.log}). Look at what it does, "
         "then wait and use `status`, or `stop --lose-unsaved`. If this same command stalls it twice, the command is the cause"
     )
 
