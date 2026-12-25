@@ -48,7 +48,7 @@ It starts when enough memory and GPU memory are free and no other job holds what
 | `package` | No other compile or package runs |
 | `headless` | Memory for an engine that draws nothing |
 | `picture` | Memory and GPU memory for one full render |
-| `editor` | Memory for an open editor. A second one also leaves room for one full render, so open editors never keep all renders waiting |
+| `editor` | Memory for an open editor. A second one also leaves room for one full render, so open editors never keep all renders waiting. It needs `--reclaim` |
 | `measure` | The whole computer: other jobs end first, new ones wait, and no other program may be busy on the GPU |
 | `other` | Nothing |
 
@@ -73,6 +73,6 @@ A job that can close early, such as an open editor, starts with `--reclaim '["co
 | `types` | `gpu`, if the computer has an NVIDIA GPU | Places by type: `inUse` while you use the computer, `away` otherwise |
 | `inUseMinutes` | 10 | You use the computer if there was a key or mouse input in the last minutes. An agent's input counts as yours. Where the idle time can't be read (macOS, Linux), you always count as there |
 | `graceMinutes` | 30 | How long the place of a dead session is kept |
-| `marginMiB` | 2048 | Memory that is always left free |
+| `marginMiB` | 2048 | Memory kept free when a job starts. Other programs can still take it later |
 | `watchGpu` | Set by `setup` | Whether GPU memory can be read here. If it can, a render waits while a reading fails |
 | `kinds` | The table above | What a job of each kind takes. A setting you give changes only that setting of the kind |

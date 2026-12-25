@@ -60,13 +60,14 @@ DEFAULTS = {
     # whether setup could read the GPU's memory: then a job that needs some waits when it can't be read
     "watchGpu": False,
     # what one job of each kind takes at its peak. `takes` names things only one job has at a time.
-    # A job that needs the whole computer holds every later one back, so its wait has an end.
+    # A job that needs the whole computer holds every later one back, so its wait has an end. One that
+    # `staysOpen` until its owner is done must say how it closes early, for the jobs that wait for its memory.
     "kinds": {
         "compile": {"takes": ["compiler"]},
         "package": {"takes": ["compiler", "packager"]},
         "headless": {"memoryMiB": 4608},
         "picture": {"memoryMiB": 12288, "gpuMiB": 10240},
-        "editor": {"memoryMiB": 16384, "gpuMiB": 6144},
+        "editor": {"memoryMiB": 16384, "gpuMiB": 6144, "staysOpen": True},
         "measure": {"whole": True, "waitMinutes": 60},
         "other": {},
     },
@@ -483,6 +484,7 @@ def take_turn(item: str, names: list[str], session: dict) -> dict | None:
             if job["item"] == item:
                 job["session"] = session
                 job.pop("sessionGoneSince", None)
+                job.pop("ending", None)
         held = next((p for p in now["places"] if p["item"] == item), None)
         if held and set(names) <= set(held["needs"]):
             held["session"] = session  # the session came back, or a new one took the item over
@@ -583,12 +585,18 @@ def together(work, jobs: list[dict]) -> None:
 def end_jobs(jobs: list[dict], reason: str = "session-gone") -> None:
     """End jobs nobody owns any more: ask first, so they can save, then end what is left."""
 
+    def unowned(job: dict) -> bool:
+        with state() as now:  # a session may have come back to the item, or taken it over
+            return any(j["ticket"] == job["ticket"] and j["session"] == job["session"] for j in now["jobs"])
+
     def end(job: dict) -> None:
+        if not unowned(job):
+            return
         ask_to_close(job, reason)
         until = time.time() + CLOSE_WAIT
         while alive(job["runner"]) and time.time() < until:
             time.sleep(min(1, CLOSE_WAIT))
-        if alive(job["runner"]):
+        if alive(job["runner"]) and unowned(job):
             say(f"{job['kind']} of {job['item'] or 'no item'} did not close when asked, so it was ended")
             with contextlib.suppress(ProcessLookupError):  # it ended just now
                 os.kill(job["runner"]["pid"], signal.SIGTERM)
@@ -641,7 +649,7 @@ def blocked_by(job: dict, now: dict, conf: dict, mem: tuple[int, int], gpu: tupl
     around = ancestors(job, now)
     beside = [j for j in now["jobs"] if j not in around]
     if any(j["whole"] for j in beside):  # nothing else matters until it ends, and `run` measures nothing then
-        return {"whole": "a job has the whole computer"}
+        return {"whole?": "a job has the whole computer"}
     if job["whole"] and beside:
         why["whole"] = "other jobs run: " + ", ".join(j["kind"] for j in beside)
     elif job["whole"] and not around and conf["watchGpu"] and (gpu is None or gpu[2] > GPU_BUSY):
@@ -743,6 +751,8 @@ def make_job(args: argparse.Namespace, conf: dict) -> dict:
             reclaim = json.loads(args.reclaim)
         if not (isinstance(reclaim, list) and reclaim and all(isinstance(part, str) for part in reclaim)):
             raise Refused("--reclaim takes a command as a JSON list of strings")
+    elif kind.get("staysOpen"):
+        raise Refused(f"a job of kind {args.kind} needs --reclaim: the command that closes it early, for a job that needs its memory")
     return {
         "kind": args.kind,
         "item": args.item,

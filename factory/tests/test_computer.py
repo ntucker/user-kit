@@ -299,6 +299,33 @@ class ComputerTest(unittest.TestCase):
         self.until(lambda: not self.state()["jobs"], 20)
         process.wait(timeout=10)
 
+    def test_an_editor_must_say_how_it_closes_early(self):
+        self.call("run", "--kind", "editor", "--", PY, "-c", "pass", code=2)
+
+    def test_a_job_outside_a_measurement_asks_nothing_inside_it_to_close(self):
+        mark = Path(self.home) / "asked"
+        reclaim = json.dumps([PY, "-c", f"open({str(mark)!r}, 'w')"])
+        measure = self.job("measure", self.nested("editor", "import time; time.sleep(1.5)", "--memory-mib", "1", "--gpu-mib", "1", "--reclaim", reclaim))
+        self.until(lambda: len(self.state()["jobs"]) == 2)
+        self.assertEqual(self.job("compile", "pass").wait(timeout=20), 0)
+        self.assertEqual(measure.wait(timeout=10), 0)
+        self.assertFalse(mark.exists())
+
+    def test_a_session_that_takes_an_item_over_keeps_the_editor_about_to_be_ended(self):
+        old, new = self.session(), self.session()
+        mark = Path(self.home) / "asked"
+        reclaim = json.dumps([PY, "-c", f"import time; open({str(mark)!r}, 'w'); time.sleep(1.5); raise SystemExit(1)"])
+        editor = self.job("editor", "import time; time.sleep(60)", "--memory-mib", 1, "--gpu-mib", 1, "--item", "g/1", "--session-pid", old.pid, "--reclaim", reclaim)
+        self.until(lambda: len(self.state()["jobs"]) == 1)
+        old.kill(), old.wait()
+        self.state()
+        time.sleep(1.5)  # past the grace time
+        ending = self.start("status")
+        self.until(mark.exists)
+        self.gate("g/1", "gpu", new).communicate(timeout=10)
+        ending.communicate(timeout=20)
+        self.assertIsNone(editor.poll())
+
     def test_release_ends_the_items_editor(self):
         process = self.job("editor", "import time; time.sleep(60)", "--memory-mib", 1, "--gpu-mib", 1, "--item", "g/1", "--reclaim", json.dumps([PY, "-c", "raise SystemExit(1)"]))
         self.until(lambda: len(self.state()["jobs"]) == 1)
@@ -330,7 +357,7 @@ class ComputerTest(unittest.TestCase):
     def test_a_job_inside_one_that_holds_nothing_takes_turns_with_all_others(self):
         self.job("compile", "import time; time.sleep(1.5)")
         self.until(lambda: len(self.state()["jobs"]) == 1)
-        inside = self.job("editor", self.nested("compile", "pass"), "--memory-mib", 1, "--gpu-mib", 1)
+        inside = self.job("editor", self.nested("compile", "pass"), "--memory-mib", 1, "--gpu-mib", 1, "--reclaim", '["x"]')
         self.until(lambda: len(self.state()["queue"]) == 1)
         self.assertIn("compiler", self.state()["queue"][0]["takes"])
         self.assertEqual(inside.wait(timeout=10), 0)
