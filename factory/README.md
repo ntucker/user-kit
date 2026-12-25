@@ -10,6 +10,7 @@ Installing factory also installs the [user-kit](https://github.com/ntucker/user-
 | --- | --- |
 | `create-factory` skill | Sets a repository up as a factory in one pull request: `PROJECTS.md`, the autoland rules, the project setup steps, and for a new app an Expo, Reactive Data Client, and Silk UI scaffold. Later, it brings the repository's process up to the newest template. |
 | `queue` tool and `/queue` | The [work queue](work-queue.md) agents hand work on: one JSON file shared by every session, a pane grouped by what each item waits on, a status line count, and a tool Claude uses to add, start and finish items. |
+| `computer` command | [Shares one computer](computer.md) among many agent sessions: who has the GPU, which compile runs next, and whether an editor still fits in memory. Nothing runs until you set it up on that computer. |
 | `post-push-review` workflow | After each push, reviews the pushed diff with parallel Haiku subagents for goals, repository rules, engineering, adversarial cases, reuse, and React data flow. It reports problems, not fixes. |
 
 ## Requirements

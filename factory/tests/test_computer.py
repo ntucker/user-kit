@@ -1,0 +1,273 @@
+"""Runs the installed command as real processes, as sessions on one computer do."""
+
+import json
+import os
+import signal
+import subprocess
+import sys
+import tempfile
+import time
+import unittest
+from pathlib import Path
+
+SOURCE = Path(__file__).parents[1] / "scripts" / "computer.py"
+PY = sys.executable
+
+
+class ComputerTest(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.home = Path(folder.name) / "home"
+        self.env = {**os.environ, "COMPUTER_HOME": str(self.home), "COMPUTER_POLL_SECONDS": "0.1", "COMPUTER_FAKE_GPU": "32000,30000"}
+        self.env.pop("COMPUTER_JOB", None)
+        done = subprocess.run([PY, SOURCE, "setup", "--yes", "--type", "gpu=1/2", "--type", "phone=1/1"], env=self.env, capture_output=True, text=True)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.configure(graceMinutes=0.02)
+
+    def configure(self, **values):
+        path = self.home / "computer.json"
+        path.write_text(json.dumps({**json.loads(path.read_text()), **values}))
+
+    def start(self, *args):
+        process = subprocess.Popen([PY, self.home / "computer.py", *map(str, args)], env=self.env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+
+        def close():
+            process.terminate()  # which ends its job too
+            process.communicate()
+
+        self.addCleanup(close)
+        return process
+
+    def call(self, *args, code=0):
+        process = self.start(*args)
+        out, err = process.communicate(timeout=30)
+        self.assertEqual(process.returncode, code, out + err)
+        return out + err
+
+    def session(self):
+        process = subprocess.Popen([PY, "-c", "import time; time.sleep(60)"])
+        self.addCleanup(lambda: (process.kill(), process.wait()))
+        return process
+
+    def gate(self, item, needs, session):
+        return self.start("gate", item, "--needs", needs, "--session-pid", session.pid)
+
+    def state(self):
+        return json.loads(self.call("status", "--json"))
+
+    def until(self, check, seconds=10):
+        end = time.time() + seconds
+        while time.time() < end:
+            if check():
+                return
+            time.sleep(0.05)
+        self.fail("it never happened")
+
+    def held(self):
+        return sorted(p["item"] for p in self.state()["places"])
+
+    def waiting(self):
+        return [t["item"] for t in self.state()["waiting"]]
+
+    # --- places
+
+    def test_one_place_goes_to_one_item_in_order(self):
+        a, b, c = self.session(), self.session(), self.session()
+        self.assertIn("go ahead", self.gate("game/1", "gpu", a).communicate(timeout=10)[0])
+        second = self.gate("game/2", "gpu", b)
+        self.until(lambda: self.waiting() == ["game/2"])
+        third = self.gate("other/1", "gpu", c)
+        self.until(lambda: self.waiting() == ["game/2", "other/1"])
+        self.call("release", "game/1")
+        second.communicate(timeout=10)
+        self.assertEqual(self.held(), ["game/2"])
+        self.assertIsNone(third.poll())
+
+    def test_a_waiting_item_passes_an_earlier_one_only_if_they_share_no_type(self):
+        self.gate("g/1", "gpu", self.session()).communicate(timeout=10)
+        self.gate("g/2", "gpu,phone", self.session())
+        self.until(lambda: self.waiting() == ["g/2"])
+        phone = self.gate("g/3", "phone", self.session())
+        self.until(lambda: self.waiting() == ["g/2", "g/3"])
+        time.sleep(0.5)
+        self.assertIsNone(phone.poll(), "it took the phone the earlier item waits for")
+        self.configure(types={"gpu": {"inUse": 1, "away": 1}, "phone": {"inUse": 1, "away": 1}, "mic": {"inUse": 1, "away": 1}})
+        self.assertIn("go ahead", self.gate("g/4", "mic", self.session()).communicate(timeout=10)[0])
+
+    def test_needing_more_gives_everything_back_first(self):
+        a, b = self.session(), self.session()
+        self.gate("g/1", "gpu", a).communicate(timeout=10)
+        self.gate("g/2", "phone", b).communicate(timeout=10)
+        more = self.gate("g/1", "gpu,phone", a)
+        self.until(lambda: self.held() == ["g/2"] and self.waiting() == ["g/1"])
+        # the other way round would deadlock if either kept what it had
+        self.assertIn("go ahead", self.gate("g/2", "phone", b).communicate(timeout=10)[0])
+        self.call("release", "g/2")
+        more.communicate(timeout=10)
+        self.assertEqual(self.held(), ["g/1"])
+
+    def test_gate_again_is_harmless_and_moves_the_place_to_the_new_session(self):
+        old, new = self.session(), self.session()
+        self.gate("g/1", "gpu", old).communicate(timeout=10)
+        self.gate("g/1", "gpu", new).communicate(timeout=10)
+        old.kill(), old.wait()
+        time.sleep(2)
+        self.assertEqual(self.held(), ["g/1"])
+
+    def test_a_dead_session_loses_its_place_after_the_grace_time(self):
+        dead = self.session()
+        self.gate("g/1", "gpu", dead).communicate(timeout=10)
+        waiter = self.gate("g/2", "gpu", self.session())
+        dead.kill(), dead.wait()
+        self.assertIn("go ahead", waiter.communicate(timeout=15)[0])
+
+    def test_a_cut_off_gate_command_keeps_its_turn(self):
+        self.configure(graceMinutes=5)
+        self.gate("g/1", "gpu", self.session()).communicate(timeout=10)
+        session = self.session()
+        cut = self.gate("g/2", "gpu", session)
+        self.until(lambda: self.waiting() == ["g/2"])
+        later = self.gate("g/3", "gpu", self.session())
+        self.until(lambda: self.waiting() == ["g/2", "g/3"])
+        cut.kill(), cut.wait()
+        again = self.gate("g/2", "gpu", session)
+        time.sleep(0.5)
+        self.call("release", "g/1")
+        again.communicate(timeout=10)
+        self.assertEqual(self.held(), ["g/2"])
+        self.assertIsNone(later.poll())
+
+    def test_computer_and_files_need_no_place_and_unknown_types_are_refused(self):
+        self.assertIn("needs no place", self.call("gate", "g/1", "--needs", "computer,file:Content/Main.umap"))
+        self.assertIn("no type 'gpus'", self.call("gate", "g/1", "--needs", "gpus", code=2))
+        self.assertIn("<project>/<number>", self.call("gate", "41", "--needs", "gpu", code=2))
+
+    # --- jobs
+
+    def job(self, kind, code, *options):
+        return self.start("run", "--kind", kind, *options, "--", PY, "-c", code)
+
+    def test_passes_the_exit_code_and_output_through(self):
+        process = self.job("other", "print('hello'); raise SystemExit(7)")
+        out, _ = process.communicate(timeout=10)
+        self.assertEqual((out.strip(), process.returncode), ("hello", 7))
+        self.assertEqual(json.loads((self.home / "jobs.jsonl").read_text())["exit"], 7)
+        self.assertEqual(self.state()["jobs"], [])
+
+    def test_two_compiles_never_overlap_and_other_work_passes(self):
+        mark = Path(self.home) / "mark"
+        code = f"import os,time; p={str(mark)!r}; assert not os.path.exists(p); open(p,'w').close(); time.sleep(.6); os.remove(p)"
+        jobs = [self.job("compile", code) for _ in range(3)]
+        self.assertEqual(self.job("other", "pass").wait(timeout=5), 0)
+        for each in jobs:
+            _, err = each.communicate(timeout=20)
+            self.assertEqual(each.returncode, 0, err)
+
+    def test_gpu_memory_admits_what_fits(self):
+        wait = "import time; time.sleep(30)"
+        options = ("--memory-mib", 1, "--gpu-mib", 13000)
+        for _ in range(2):
+            self.job("picture", wait, *options)
+        self.until(lambda: len(self.state()["jobs"]) == 2)
+        self.job("picture", wait, *options)
+        self.until(lambda: len(self.state()["queue"]) == 1)
+        time.sleep(0.5)
+        self.assertEqual(len(self.state()["jobs"]), 2)
+        self.assertIn("never fits", self.call("run", "--kind", "picture", "--gpu-mib", 40000, "--memory-mib", 1, "--", PY, "-c", "pass", code=2))
+
+    def test_a_whole_computer_job_waits_for_others_and_holds_new_ones_back(self):
+        self.job("other", "import time; time.sleep(1.5)")
+        self.until(lambda: len(self.state()["jobs"]) == 1)
+        whole = self.job("measure", "import time; time.sleep(1)")
+        self.until(lambda: len(self.state()["queue"]) == 1)
+        late = self.job("other", "pass")
+        self.until(lambda: [j["kind"] for j in self.state()["jobs"]] == ["measure"])
+        self.assertIsNone(late.poll())
+        self.assertEqual(whole.wait(timeout=10), 0)
+        self.assertEqual(late.wait(timeout=10), 0)
+
+    def test_a_dead_runner_takes_its_children_along(self):
+        mark = Path(self.home) / "pid"
+        process = self.job("compile", f"import os,time; open({str(mark)!r},'w').write(str(os.getpid())); time.sleep(60)")
+        self.until(lambda: mark.exists() and mark.read_text() and self.state()["jobs"][0].get("child"))
+        process.kill(), process.wait()
+        self.assertEqual(self.state()["jobs"], [])
+        self.until(lambda: not running(int(mark.read_text())))
+
+    def test_an_unused_editor_closes_for_a_job_that_needs_its_memory_and_a_busy_one_stays(self):
+        stop, busy = Path(self.home) / "stop", Path(self.home) / "busy"
+        busy.touch()
+        editor = f"import os,time\nwhile not os.path.exists({str(stop)!r}): time.sleep(.05)"
+        reclaim = [PY, "-c", f"import os,sys\nif os.path.exists({str(busy)!r}): sys.exit(1)\nopen({str(stop)!r},'w').close()"]
+        self.job("editor", editor, "--memory-mib", 1, "--gpu-mib", 20000, "--reclaim", json.dumps(reclaim))
+        self.until(lambda: len(self.state()["jobs"]) == 1)
+        self.edit_installed("ASK_AGAIN = 20", "ASK_AGAIN = 0.2")
+        capture = self.job("picture", "pass", "--memory-mib", 1, "--gpu-mib", 20000)
+        time.sleep(1)
+        self.assertIsNone(capture.poll())
+        self.assertFalse(stop.exists())
+        busy.unlink()
+        self.assertEqual(capture.wait(timeout=10), 0)
+
+    def test_release_ends_the_items_editor(self):
+        process = self.job("editor", "import time; time.sleep(60)", "--memory-mib", 1, "--gpu-mib", 1, "--item", "g/1", "--reclaim", json.dumps([PY, "-c", "raise SystemExit(1)"]))
+        self.until(lambda: len(self.state()["jobs"]) == 1)
+        self.edit_installed("time.time() + 60", "time.time() + 1")
+        self.call("release", "g/1")
+        process.wait(timeout=10)
+
+    def test_a_job_inside_its_own_kind_does_not_wait_for_itself(self):
+        nested = [PY, str(self.home / "computer.py"), "run", "--kind"]
+        inner = lambda kind: f"import subprocess,sys; sys.exit(subprocess.run({nested + [kind, '--', PY, '-c', 'pass']!r}).returncode)"
+        self.assertEqual(self.job("package", inner("compile")).wait(timeout=10), 0)
+        self.assertEqual(self.job("compile", inner("package")).wait(timeout=10), 2)
+
+    def test_many_at_once_never_hold_more_than_there_is(self):
+        sessions = [self.session() for _ in range(6)]
+        gates = [self.gate(f"g/{i}", "gpu", s) for i, s in enumerate(sessions)]
+        for _ in gates:
+            self.until(lambda: len(self.held()) == 1, 20)
+            self.call("release", self.held()[0])
+        for each in gates:
+            self.assertEqual(each.wait(timeout=10), 0)
+
+    # --- setup
+
+    def test_setup_keeps_what_was_set_and_writes_nothing_without_yes(self):
+        fresh = {**self.env, "COMPUTER_HOME": str(self.home.parent / "other")}
+        out = subprocess.run([PY, SOURCE, "setup"], env=fresh, capture_output=True, text=True).stdout
+        self.assertIn("gpu: 1 / 2", out)
+        self.assertFalse(Path(fresh["COMPUTER_HOME"]).exists())
+        subprocess.run([PY, SOURCE, "setup", "--yes"], env=self.env, check=True, capture_output=True)
+        conf = json.loads((self.home / "computer.json").read_text())
+        self.assertEqual((conf["types"]["phone"], conf["graceMinutes"]), ({"inUse": 1, "away": 1}, 0.02))
+        self.assertIn("use the installed copy", subprocess.run([PY, SOURCE, "status"], env=self.env, capture_output=True, text=True).stderr)
+
+    def test_the_installed_command_runs_by_its_own_name(self):
+        name = "computer.cmd" if os.name == "nt" else "computer"
+        out = subprocess.run([str(self.home / name), "run", "--kind", "other", "--", PY, "-c", "import sys; print(sys.argv[1:]); sys.exit(3)", "two words"], env=self.env, capture_output=True, text=True)
+        self.assertEqual((out.stdout.strip(), out.returncode), ("['two words']", 3), out.stderr)
+
+    def edit_installed(self, old, new):
+        path = self.home / "computer.py"
+        text = path.read_text()
+        self.assertIn(old, text)
+        path.write_text(text.replace(old, new))
+
+
+def running(pid):
+    try:
+        stat = Path(f"/proc/{pid}/stat")
+        if stat.exists():
+            return stat.read_text().rpartition(")")[2].split()[0] != "Z"
+        if os.name == "nt":
+            return str(pid) in subprocess.run(["tasklist", "/FI", f"PID eq {pid}"], capture_output=True, text=True).stdout
+        os.kill(pid, 0)
+        return True
+    except OSError:
+        return False
+
+
+if __name__ == "__main__":
+    unittest.main()
