@@ -21,7 +21,7 @@ The scaffold is a small lit place with a camera, nothing more. `GOALS.md` also s
 - **Picture**: the path tracer is the only renderer. Light comes only from physical sources that belong in the scene, never a fill light. Materials have measured values, and the look is that of the real thing, in HDR.
 - **Sound**: made or generated ahead of time and shipped with the game, which never needs a network to play.
 - **Files**: One File Per Actor, Git LFS for binary assets (marked `-merge` in `.gitattributes`), and a private repository, which runners on the person's own computer require.
-- **Baked files come from scripts**: the level is made by an editor Python script in the repository, so a thread without the engine can change it and nobody merges the result.
+- **Baked files come from scripts**: the level is made by an editor Python script in the repository, so a thread without the engine can change it. The made level is committed too, as the checks and packages use it; after a merge conflict it is made again.
 - **Scenarios**: `Scenarios/<name>.json` gives `size`, `minutes`, and `measure` when its speed is watched. Started with `-Scenario=<name> -CaptureDir=<folder>`, the game plays it from a fixed seed at a fixed step, writes pictures (one at least a `.png`) and `result.json` (`ok`, `why` when not, `frameMsP95`), and exits.
 
 ## Building it

@@ -241,7 +241,7 @@ class UnrealTest(unittest.TestCase):
             self.assertEqual(list(builds.glob("unfinished-*")), [])
             (project / "Scenarios/dock.json").write_text('{"size": [640, 360], "minutes": 1, "measure": true}')
             self.assertEqual(a_night(10)["scenarios"]["dock"], {"played": True, "new": True}, "the good game from before has no such scenario")
-            (builds / "good.txt").unlink()
+            (builds / "good.txt").write_text("0" * 40)
             with mock.patch.object(night, "KEEP", 1):
                 a_night(12.06), a_night(12.07)
             self.assertIn("good.txt names no package", night.as_text({"placeholders": [], **a_night(12.08)}), "nor once old packages are gone")

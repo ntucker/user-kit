@@ -177,7 +177,7 @@ def look(project: Path, builds: Path, out: Path, report: dict) -> None:
         return
     # nothing to compare with is right only for the first package ever checked
     checked = [p for p in builds.glob("*/built.json") if "checked" in json.loads(p.read_text())]
-    lost = before is None and bool(checked)
+    lost = before is None and bool(checked or good.exists())
     report["since"], report["merges"] = before, newest_first(project, before)
     for path in sorted((project / "Scenarios").glob("*.json")):
         report["scenarios"][path.stem] = play_and_compare(project, builds, out, path, before, lost, commit)
@@ -189,7 +189,7 @@ def look(project: Path, builds: Path, out: Path, report: dict) -> None:
         (package / "built.json").write_text(json.dumps({"commit": commit, "checked": {k: report[k] for k in ("since", "merges", "scenarios")}}))
         accept_unless_slower(good, commit, report)
     # until good.txt names one, the last checked package stays, or this would look like a first night
-    kept = max(checked, key=lambda p: p.stat().st_mtime).parent.name if lost else None
+    kept = max(checked, key=lambda p: p.stat().st_mtime).parent.name if lost and checked else None
     drop_old(builds, {kept, commit, before, read_commit(builds / "latest.txt", project, builds)})
 
 
