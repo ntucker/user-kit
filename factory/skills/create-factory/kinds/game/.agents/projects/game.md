@@ -34,7 +34,7 @@ The check reads the line again whenever the description changes.
 - An earlier capture stays valid while nothing that could affect its scenario changed.
   `Tools/checks/reach.json` lists what can't affect one. Add a path only when you can say why.
 - A skipped test fails the check. A test that needs a picture or the running game runs only when
-  `Tools/checks/game.json` names it, or its group, in a launch that has one.
+  `Tools/checks/game.json` names it in a launch that has one.
 - When an unmergeable file conflicts with `main`, merge `main`, make the file again from its script, and
   push.
 

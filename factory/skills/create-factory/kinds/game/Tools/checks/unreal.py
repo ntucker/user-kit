@@ -6,7 +6,8 @@
     python unreal.py test --project <checkout> --out <folder>
     python unreal.py capture <scenario> --project <checkout> --out <folder>
 
-`game.json` beside this file says how the game's tests are started and what a clean must restore.
+`clean` deletes everything in the checkout that git does not track, except caches. `game.json` beside this
+file says what it must then restore, and how the game's tests are started.
 
 A scenario is `Scenarios/<name>.json`: {"size": [width, height], "minutes": <longest it may run>}.
 The game plays it when started with `-Scenario=<name> -CaptureDir=<folder>`: it runs at a fixed step
@@ -92,9 +93,13 @@ def about_game() -> dict:
 
 def clean(project: Path) -> None:
     """Leave what git has, the compiler's and the engine's caches, and a new copy of what the game restores."""
+    restore = about_game()["restore"]
+    for each in restore:  # game.json comes from the default branch, and a pull request may commit such a folder
+        if subprocess.run(["git", "ls-files", "--", each["folder"]], cwd=project, check=True, capture_output=True).stdout:
+            raise Failed(f"git tracks files in {each['folder']}, so game.json on the default branch must stop restoring it first")
     remove = ["git", "clean", "-ffdx", "--quiet"]  # on Windows, unlike shutil, it also deletes read-only files
     subprocess.run([*remove, "-e", "Intermediate", "-e", "Binaries", "-e", "DerivedDataCache"], cwd=project, check=True)
-    for each in about_game()["restore"]:
+    for each in restore:
         # with the caches inside it, since an earlier pull request may have changed any of it
         subprocess.run([*remove, "--", each["folder"]], cwd=project, check=True)
         command = [shutil.which(each["run"][0]) or each["run"][0], *each["run"][1:]]
@@ -117,7 +122,10 @@ def judge_tests(report: Path, names: list[str]) -> int:
     of a test it left out."""
     if not report.is_file():
         raise Failed("the test run wrote no report")
-    found = json.loads(report.read_text(encoding="utf-8-sig"))
+    try:
+        found = json.loads(report.read_text(encoding="utf-8-sig"))
+    except ValueError as error:
+        raise Failed(f"the test run wrote a report that can't be read: {error}") from None
     ran = [(test["fullTestPath"], test["state"]) for test in found["tests"]]  # one path can have two results
     problems = [f"{path} ended as {state}" for path, state in ran if not state.startswith("Success")]
     problems += [f"{name} never ran" for name in names if not any(f"{path}.".lower().startswith(f"{name}.".lower()) for path, _ in ran)]
@@ -228,10 +236,10 @@ def main() -> int:
     args = parser.parse_args()
     out = args.out.resolve()
     try:
-        uproject = project_file(args.project.resolve())
-        if args.do == "clean":
-            clean(uproject.parent)
+        if args.do == "clean":  # first, since a project file that an earlier run left would be a second one
+            clean(args.project.resolve())
             return 0
+        uproject = project_file(args.project.resolve())
         engine = engine_of(uproject)
         if args.do == "build":
             build(uproject, engine, out, args.game_target)

@@ -160,7 +160,7 @@ class UnrealTest(unittest.TestCase):
     def report(self, states, **counts):
         """An index.json as Unreal 5.9 writes it, from pairs of a test's path and state."""
         path = self.folder / "index.json"
-        path.write_text(json.dumps({"succeeded": 0, "succeededWithWarnings": 0, "failed": 0, "notRun": 0, "inProcess": 0, **counts, "tests": [{"fullTestPath": name, "state": state} for name, state in states]}), encoding="utf-8-sig")
+        path.write_text(json.dumps({"succeeded": len(states), "succeededWithWarnings": 0, "failed": 0, "notRun": 0, "inProcess": 0, **counts, "tests": [{"fullTestPath": name, "state": state} for name, state in states]}), encoding="utf-8-sig")
         return path
 
     def test_only_a_run_in_which_every_test_passed_is_a_pass(self):
@@ -175,6 +175,10 @@ class UnrealTest(unittest.TestCase):
         ):
             with self.subTest(words), self.assertRaisesRegex(unreal.Failed, words):
                 unreal.judge_tests(self.report(states, **counts), names)
+        cut_off = self.folder / "index.json"
+        cut_off.write_text('{"tests": [')
+        with self.assertRaisesRegex(unreal.Failed, "can't be read"):
+            unreal.judge_tests(cut_off, ["Game"])
 
     def about(self, **said):
         path = self.folder / "game.json"
@@ -233,6 +237,20 @@ class UnrealTest(unittest.TestCase):
             unreal.clean(project)
             self.assertEqual({name for name, path in left.items() if path.exists()}, {"Plugins/Vendor/Binaries/x.dll", "Binaries/Game.dll"})
             self.assertEqual(left["Plugins/Vendor/Binaries/x.dll"].read_text(), "new")
+        (project / "Game.uproject").write_text("{}")
+        git(project, "add", "-A")
+        (project / "Backup.uproject").write_text("{}")
+        with mock.patch.object(sys, "argv", ["unreal.py", "clean", "--project", str(project)]):
+            self.assertEqual(unreal.main(), 0)
+        self.assertEqual(unreal.project_file(project).name, "Game.uproject")
+        git(project, "add", "-f", "Plugins/Vendor/Binaries/x.dll")
+        left["Saved/log.txt"].parent.mkdir(exist_ok=True)
+        left["Saved/log.txt"].write_text("x")
+        self.about(restore=[{"folder": "Plugins/Vendor", "run": [sys.executable, "-c", "raise SystemExit('started')"]}])
+        with self.assertRaisesRegex(unreal.Failed, "git tracks files in Plugins/Vendor"):
+            unreal.clean(project)
+        self.assertTrue(left["Plugins/Vendor/Binaries/x.dll"].exists() and left["Saved/log.txt"].exists(), "it refuses before it deletes anything")
+        git(project, "rm", "-q", "--cached", "Plugins/Vendor/Binaries/x.dll")
         for script in ("raise SystemExit(3)", "pass"):  # it fails, or makes nothing
             self.about(restore=[{"folder": "Plugins/Vendor", "run": [sys.executable, "-c", script]}])
             with self.assertRaisesRegex(unreal.Failed, "Plugins/Vendor was not restored"):

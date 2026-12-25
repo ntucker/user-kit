@@ -14,7 +14,8 @@ permissions:
 
 concurrency:
   group: game-${{ github.event.pull_request.number }}
-  cancel-in-progress: ${{ github.event.action != 'edited' }} # a new description must not end a capture
+  # a new description must not end a capture, nor a repeated run, which may be for an older commit
+  cancel-in-progress: ${{ github.event.action != 'edited' && github.run_attempt == 1 }}
 
 jobs:
   plan:
