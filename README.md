@@ -100,7 +100,7 @@ claude plugin install user-kit-web@user-kit --scope user
 claude plugin install user-kit-gamedev@user-kit --scope user
 ```
 
-A pack is on wherever it is installed. In a project that doesn't need it, keep its skill descriptions out of context by committing this to the project's `.claude/settings.json`:
+A pack is on wherever it is installed. In a project that doesn't need it, keep its skill descriptions out of context by committing this, here for `user-kit-web`, to the project's `.claude/settings.json`:
 
 ```json
 {
@@ -127,7 +127,7 @@ import json, os
 p = os.path.expanduser('~/.claude/settings.json')
 s = json.load(open(p)) if os.path.exists(p) else {}
 plugins = s.setdefault('enabledPlugins', {})
-for pack in ['user-kit-web']:
+for pack in ['user-kit-web']:  # every pack to turn off
     for plugin in {f'{pack}@user-kit', f'{pack}@synced', *plugins}:
         if plugin.startswith(f'{pack}@'):
             plugins[plugin] = False
@@ -135,7 +135,7 @@ json.dump(s, open(p, 'w'), indent=2)
 PY
 ```
 
-Select the environment in each project's settings, under Cloud environment. To check, start a new thread and ask which `user-kit-web:` skills it has; there should be none.
+Select the environment in each project's settings, under Cloud environment. To check, start a new thread and ask which skills it has from each pack you turned off, such as `user-kit-web:` ones; there should be none.
 
 When you sync a new pack from your claude.ai account, it is on in every environment until that environment's script lists it.
 

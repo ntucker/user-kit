@@ -53,10 +53,10 @@ Never drive an editor someone else opened, and never build a checkout while its 
 
 ## When it stops answering
 
-Silence can be a long shader build, a modal dialog, or a hang. The script's hidden process asks for a sign of life every minute. After five silent minutes it looks at the processor use of the editor and its helpers, and at the log:
+Silence can be a long shader build, a modal dialog, or a hang. The script's hidden process asks for a sign of life every minute. While none comes, it also looks at the processor use of the editor and its helpers, and at the log:
 
-- Neither moves: it is hung. The process keeps the log, ends the editor, and your command says so. Start a new one.
-- Either moves: your command returns and says so, and what to do is yours to decide. Read the log first. After 30 minutes with no answer and no new log line it is ended, unless `keep` asks for longer.
+- Nothing moved for five minutes in a row: it is hung. The process keeps the log, ends the editor, and your command says so. Start a new one.
+- Something still moves after five silent minutes: your command returns and says so, and what to do is yours to decide. Read the log first. After 30 minutes with no answer and no new log line it is ended, unless `keep` asks for longer.
 
 If the same command hangs it twice, the command is the problem.
 

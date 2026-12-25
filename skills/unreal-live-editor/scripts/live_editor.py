@@ -29,6 +29,7 @@ import http.client
 import json
 import os
 import re
+import shutil
 import signal
 import socket
 import subprocess
@@ -53,11 +54,20 @@ STARTS_PLAY = re.compile(r"(?!.*(?:Is|Stop|End|Get))(?=.*(?:PIE|PlayIn|Simulate)
 VIEWS = {"none": (0, 0, 7168, 0), "small": (1280, 540, 16384, 6144), "full": (5120, 2160, 17664, 10240)}
 # a server that every editor on the computer shares, though one of them started it
 FOR_ALL = ("zenserver.exe",)
+BUSY = "another `start` is at work in this checkout, or its editor is just closing"
 SHARED = Path(os.environ.get("COMPUTER_HOME") or Path.home() / ".factory-computer")
 
 
 class Failed(Exception):
     """What went wrong, for whoever ran the command."""
+
+
+class NoAnswer(Exception):
+    """The editor gave no answer that can be read."""
+
+    def __init__(self, error: Exception):
+        super().__init__(f"the editor did not answer: {error}")
+        self.is_silent = any(isinstance(each, (TimeoutError, socket.timeout)) for each in (error, getattr(error, "reason", None)))
 
 
 # --- processes ---------------------------------------------------------------------------------------
@@ -152,13 +162,50 @@ def processor_seconds(pids: list[int]) -> dict[int, float]:
 
 
 def end_tree(pid: int) -> None:
-    ending = tree(pid)
+    ending, until = {each: found[0] for each in tree(pid) if (found := times(each))}, time.time() + 20
     if WINDOWS:
         subprocess.run(["taskkill", "/F", *(part for each in ending for part in ("/PID", str(each)))], capture_output=True)
-        return
-    for each in reversed(ending):
-        with contextlib.suppress(OSError):
-            os.kill(each, signal.SIGKILL)
+    else:
+        for each in reversed(ending):
+            with contextlib.suppress(OSError):
+                os.kill(each, signal.SIGKILL)
+    while left := [each for each, began in ending.items() if alive(each, began)]:
+        if time.time() > until:
+            raise Failed(f"these processes of the editor could not be ended: {', '.join(map(str, left))}")
+        time.sleep(0.1)
+
+
+@contextlib.contextmanager
+def lock(file: Path, held: str):
+    """Hold a lock that the system frees when this process ends. Fails with `held` when another has it."""
+    file.parent.mkdir(parents=True, exist_ok=True)
+    with open(file, "ab") as handle:
+        try:
+            if WINDOWS:
+                import msvcrt
+
+                handle.seek(0)
+                msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
+            else:
+                import fcntl
+
+                fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError:
+            raise Failed(held) from None
+        yield  # closing the file frees it
+
+
+def write_whole(file: Path, text: str) -> None:
+    """Replace a file at once, so that nobody reads half of it."""
+    fresh = file.with_name(f"{file.name}-{os.getpid()}.new")
+    fresh.write_text(text)
+    for left in range(20, -1, -1):
+        try:
+            return os.replace(fresh, file)
+        except PermissionError:  # on Windows, while another command reads it
+            if not left:
+                raise
+            time.sleep(0.1)
 
 
 # --- the checkout and its state ------------------------------------------------------------------------
@@ -179,6 +226,8 @@ class Place:
     def here() -> Place:
         for folder in (Path.cwd(), *Path.cwd().parents):
             found = sorted(folder.glob("*.uproject"))
+            if len(found) > 1:
+                raise Failed(f"{folder} has more than one .uproject file, so which one to open can't be told")
             if found:
                 return Place(found[0].resolve())
         raise Failed("run this inside a checkout that has a .uproject file")
@@ -190,16 +239,7 @@ class Place:
             return {}
 
     def save(self, **state) -> None:
-        self.folder.mkdir(parents=True, exist_ok=True)
-        fresh = self.state_file.with_suffix(".new")
-        fresh.write_text(json.dumps({**self.state(), **state}, indent=1))
-        for left in range(20, -1, -1):
-            try:
-                return os.replace(fresh, self.state_file)
-            except PermissionError:  # on Windows, while another command reads it
-                if not left:
-                    raise
-                time.sleep(0.1)
+        write_whole(self.state_file, json.dumps({**self.state(), **state}, indent=1))
 
     def running(self) -> dict:
         """The state of the editor that answers for this checkout; raises when there is none."""
@@ -242,19 +282,33 @@ class Editor:
                 text = [line[5:] for line in text.splitlines() if line.startswith("data:")][-1]
         return json.loads(text) if text.strip() else {}
 
+    def ask(self, method: str, params: dict, timeout: float) -> dict:
+        try:
+            if not self.session:
+                hello = {"protocolVersion": "2025-03-26", "capabilities": {}, "clientInfo": {"name": "live-editor", "version": "1"}}
+                answer = self.post({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": hello}, min(20, timeout))
+                self.session["MCP-Protocol-Version"] = answer["result"]["protocolVersion"]
+                self.post({"jsonrpc": "2.0", "method": "notifications/initialized"}, min(20, timeout))
+            answer = self.post({"jsonrpc": "2.0", "id": 2, "method": method, "params": params}, timeout)
+            if "error" not in answer:
+                return answer["result"]
+        except (OSError, http.client.HTTPException, ValueError, KeyError, IndexError) as error:
+            raise NoAnswer(error) from error
+        raise Failed(answer["error"].get("message", str(answer["error"])))
+
     def use(self, name: str, arguments: dict, timeout: float) -> str:
-        if not self.session:
-            hello = {"protocolVersion": "2025-03-26", "capabilities": {}, "clientInfo": {"name": "live-editor", "version": "1"}}
-            answer = self.post({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": hello}, min(20, timeout))
-            self.session["MCP-Protocol-Version"] = answer["result"]["protocolVersion"]
-            self.post({"jsonrpc": "2.0", "method": "notifications/initialized"}, min(20, timeout))
-        answer = self.post({"jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": {"name": name, "arguments": arguments}}, timeout)
-        if "error" in answer:
-            raise Failed(answer["error"].get("message", str(answer["error"])))
-        said = "\n".join(part.get("text", "") for part in answer["result"].get("content", []))
-        if answer["result"].get("isError"):
+        result = self.ask("tools/call", {"name": name, "arguments": arguments}, timeout)
+        said = "\n".join(part.get("text", "") for part in result.get("content", []))
+        if result.get("isError"):
             raise Failed(said)
         return said
+
+    def describe(self, toolset: str, timeout: float) -> str:
+        """Engine versions differ in whether this tool takes one toolset or a list, so ask the editor."""
+        tools = self.ask("tools/list", {}, timeout).get("tools", [])
+        if any(tool["name"] == "describe_toolsets" for tool in tools):
+            return self.use("describe_toolsets", {"toolset_names": [toolset]}, timeout)
+        return self.use("describe_toolset", {"toolset_name": toolset}, timeout)
 
     def tool(self, toolset: str, tool: str, arguments: dict | None = None, timeout: float = 20) -> str:
         return self.use("call_tool", {"toolset_name": toolset, "tool_name": tool, "arguments": arguments or {}}, timeout)
@@ -263,7 +317,6 @@ class Editor:
         return self.tool(PYTHON, "execute_python", {"script": {"language": "Python", "content": code}}, timeout)
 
 
-UNREACHABLE = (OSError, http.client.HTTPException, ValueError, KeyError, IndexError)
 SAVE = "import unreal\nunreal.EditorLoadingAndSavingUtils.save_dirty_packages(True, True)"
 DIRTY = """import json, unreal
 found = unreal.EditorLoadingAndSavingUtils
@@ -277,6 +330,8 @@ def unsaved(editor: Editor, place: Place) -> list[str]:
     try:
         editor.python(DIRTY.format(path=answer.as_posix()))
         return json.loads(answer.read_text())
+    except (OSError, ValueError) as error:
+        raise Failed(f"the editor did not say what is unsaved: {error}") from None
     finally:
         answer.unlink(missing_ok=True)
 
@@ -294,18 +349,32 @@ def playing(editor: Editor, timeout: float = 20) -> bool:
 @contextlib.contextmanager
 def in_use(place: Place):
     """Marks this command as at work, so the editor isn't closed under it. The mark comes before the look
-    at `closing`, and `reclaim` does the two the other way round, so one of them always sees the other."""
+    at `closing`, and `closing` does the two the other way round, so one of them always sees the other."""
     place.busy_file.mkdir(exist_ok=True)
     mine = place.busy_file / str(os.getpid())
-    mine.write_text(MARK)
     try:
-        if held_by(place.closing):
-            raise Failed("the editor is closing, because nobody used it and another job needs its memory. Run `start` to open it again")
+        mine.write_text(MARK)
+        while held_by(place.closing):  # it may turn out to be in use, and stay
+            mine.unlink()
+            time.sleep(min(0.5, MINUTE))
+            place.running()
+            mine.write_text(MARK)
         place.used_file.touch()
         yield
         place.used_file.touch()
     finally:
         mine.unlink(missing_ok=True)
+
+
+@contextlib.contextmanager
+def closing(place: Place):
+    """Holds new commands back while the editor is looked at and closed."""
+    with lock(place.folder / "closing.lock", "it is being closed already"):
+        write_whole(place.closing, MARK)
+        try:
+            yield
+        finally:
+            place.closing.unlink(missing_ok=True)
 
 
 def held_by(mark: Path) -> bool:
@@ -325,11 +394,10 @@ def patiently(place: Place, state: dict, work):
     with in_use(place):
         try:
             return work(SILENT * MINUTE)
-        except UNREACHABLE as error:
-            silent = any(isinstance(each, (TimeoutError, socket.timeout)) for each in (error, getattr(error, "reason", None)))
+        except NoAnswer as error:
             failed = error
-    # the process ends a moment after its connection does, and the watcher looks once a minute
-    until = time.time() + (2 * MINUTE if silent else 5)
+    # the process ends a moment after its connection does, and the watcher needs some looks to be sure
+    until = time.time() + (4 * MINUTE if failed.is_silent else 5)
     while alive(state["pid"], state["started"]):
         if time.time() > until:
             break
@@ -337,8 +405,8 @@ def patiently(place: Place, state: dict, work):
     else:
         time.sleep(min(2, MINUTE))  # for the watcher to write down why
         raise Failed(place.told.read_text() if place.told.exists() else f"the editor ended during this command. Its log: {place.log}")
-    if not silent:
-        raise Failed(f"the editor did not take the command: {failed}")
+    if not failed.is_silent:
+        raise Failed(str(failed))
     raise Failed(
         f"no answer for {SILENT} minutes, but the editor still works or writes to its log ({place.log}). Look at what it does, "
         "then wait and use `status`, or `stop --lose-unsaved`. If this same command stalls it twice, the command is the cause"
@@ -383,25 +451,6 @@ def editor_command(place: Place, args: argparse.Namespace) -> list[str] | str:
     return " ".join([f'"{program}"', f'"{place.project}"', *quoted])
 
 
-def claim_start(place: Place) -> None:
-    """Let one `start` of this checkout go on. The mark then names the process it leaves running."""
-    place.folder.mkdir(parents=True, exist_ok=True)
-    mine = place.starting.with_name(f"starting-{os.getpid()}")
-    mine.write_text(MARK)
-    try:
-        for _ in range(10):
-            with contextlib.suppress(FileExistsError):
-                os.link(mine, place.starting)  # fails when there is one, so two can't both have it
-                return
-            if held_by(place.starting):
-                time.sleep(min(0.5, MINUTE))  # the last one may be about to end
-            else:
-                place.starting.unlink(missing_ok=True)
-    finally:
-        mine.unlink()
-    raise Failed(f"another `start` is at work in this checkout; see {place.folder / 'watcher.log'}")
-
-
 def watch_command(args: argparse.Namespace, port: int) -> list[str]:
     """The command that opens the editor and stays with it, as a job of the shared computer where there is one."""
     this = [sys.executable, str(Path(__file__).resolve())]
@@ -430,6 +479,13 @@ def leave_running(command: list[str], folder: Path, log: Path) -> subprocess.Pop
 
 
 def start(place: Place, args: argparse.Namespace) -> str:
+    # The lock ends with this command. Should it be cut off, `starting` names what it left behind, and the
+    # watcher holds a lock of its own for as long as it lives.
+    with lock(place.folder / "start.lock", BUSY):
+        return start_alone(place, args)
+
+
+def start_alone(place: Place, args: argparse.Namespace) -> str:
     state, until = place.state(), time.time() + 2 * MINUTE
     while alive(state.get("watcher"), state.get("watcherStarted")):
         if alive(state.get("pid"), state.get("started")):
@@ -440,11 +496,15 @@ def start(place: Place, args: argparse.Namespace) -> str:
             raise Failed(f"the last editor has ended, but process {state['watcher']}, which watched it, has not")
         time.sleep(min(0.5, MINUTE))  # it is writing down how the editor ended
         state = place.state()
-    claim_start(place)
+    until = time.time() + 5  # the last one may be about to end
+    while held_by(place.starting):
+        if time.time() > until:
+            raise Failed(f"{BUSY}; see {place.folder / 'watcher.log'}")
+        time.sleep(min(0.5, MINUTE))
     if alive(state.get("pid"), state.get("started")):  # nobody watches it any more: it may hold someone's work
         try:
             quit_editor(place, state)
-        except UNREACHABLE:
+        except NoAnswer:
             raise Failed("the last editor is still open and doesn't answer. `stop --lose-unsaved` ends it") from None
     port = args.port or place.port()
     with socket.socket() as probe:
@@ -454,7 +514,7 @@ def start(place: Place, args: argparse.Namespace) -> str:
         old.unlink(missing_ok=True)
     holder = leave_running(watch_command(args, port), place.project.parent, place.folder / "watcher.log")
     began = times(holder.pid)
-    place.starting.write_text(f"{holder.pid} {began and began[0]}")
+    write_whole(place.starting, f"{holder.pid} {began and began[0]}")
     told = ""
     while not place.state().get("ready"):
         log = (place.folder / "watcher.log").read_text(errors="replace").strip()
@@ -465,7 +525,8 @@ def start(place: Place, args: argparse.Namespace) -> str:
             print(last, file=sys.stderr, flush=True)
             told = last
         time.sleep(min(1, MINUTE))
-    return f"Ready. Its log: {place.log}"
+    alone = args.item and not (SHARED / "computer.json").exists()
+    return f"Ready. Its log: {place.log}" + ("\nThis computer has no `computer` command to close it with its item: `stop` it yourself." if alone else "")
 
 
 def opening(place: Place) -> None:
@@ -497,6 +558,11 @@ def compiler_held(place: Place):
 
 def watch(place: Place, args: argparse.Namespace) -> None:
     """The hidden process: opens the editor, says when it is ready, and ends it if it hangs."""
+    with lock(place.folder / "watch.lock", BUSY):
+        watch_alone(place, args)
+
+
+def watch_alone(place: Place, args: argparse.Namespace) -> None:
     url = f"http://127.0.0.1:{args.port}/mcp"
     process = None
     try:
@@ -521,22 +587,25 @@ def watch(place: Place, args: argparse.Namespace) -> None:
             place.told.write_text(why)
             print(why, flush=True)
     finally:
-        if process and process.poll() is None:
-            end_tree(process.pid)
-        place.save(ready=False)
+        try:
+            if process and process.poll() is None:
+                end_tree(process.pid)
+        finally:
+            place.save(ready=False)
 
 
 def answers(url: str) -> bool:
     try:
         playing(Editor(url), min(20, MINUTE))
         return True
-    except (*UNREACHABLE, Failed):
+    except (NoAnswer, Failed):
         return False
 
 
 def follow(place: Place, url: str, process: subprocess.Popen) -> str:
     """Ask for a sign of life every minute until the editor ends by itself, or hangs: then say so."""
-    silent = still = 0.0  # minutes without an answer, and without a new log line
+    # minutes without an answer, without a new log line, and without any sign of life at all
+    silent = still = quiet = 0.0
     size, used, looked = -1, {}, time.time()
     while True:
         try:
@@ -547,17 +616,21 @@ def follow(place: Place, url: str, process: subprocess.Popen) -> str:
         answered = answers(url)
         # while the computer slept nobody could answer, so one look never counts for more than two minutes
         passed, looked = min(2, (time.time() - looked) / MINUTE), time.time()
-        now_size = place.log.stat().st_size if place.log.exists() else 0
+        try:
+            now_size = place.log.stat().st_size
+        except OSError:
+            now_size = size
         now_used = processor_seconds(tree(process.pid))
         # a hung editor's idle threads still wake now and then: a hundredth of one core is not work
         works = sum(max(0, now_used[pid] - used.get(pid, 0)) for pid in now_used) > MINUTE / 100
         silent = 0 if answered else silent + passed
         still = 0 if now_size != size else still + passed
+        quiet = 0 if answered or works or now_size != size else quiet + passed
         size, used = now_size, now_used
-        if silent >= SILENT and not works and still or silent >= LOST and still >= LOST and not kept(place):
+        if quiet >= SILENT or silent >= LOST and still >= LOST and not kept(place):
             hung = place.log.with_name("editor-hung.log")
-            if place.log.exists():
-                hung.write_bytes(place.log.read_bytes())
+            with contextlib.suppress(OSError):
+                shutil.copyfile(place.log, hung)
             return f"The last editor hung: no answer for {silent:.0f} minutes. It was ended, and unsaved work since the last save is lost. Its log: {hung}. Start a new one; if the same command hangs it again, look for the cause."
 
 
@@ -565,9 +638,18 @@ def follow(place: Place, url: str, process: subprocess.Popen) -> str:
 
 
 def quit_editor(place: Place, state: dict) -> str:
+    """Save and close it, once the commands at work have ended or had a minute to."""
+    with closing(place):
+        until = time.time() + MINUTE
+        while command_at_work(place) and time.time() < until:
+            time.sleep(min(0.5, MINUTE))
+        return save_and_quit(place, state)
+
+
+def save_and_quit(place: Place, state: dict) -> str:
     editor = Editor(state["url"])
     save_all(editor, place, "it stays open")
-    with contextlib.suppress(*UNREACHABLE, Failed):  # it drops the connection as it quits
+    with contextlib.suppress(NoAnswer, Failed):  # it drops the connection as it quits
         editor.tool(APP, "ExitEditor")
     until = time.time() + MINUTE
     while alive(state["pid"], state["started"]):
@@ -599,10 +681,10 @@ def why_in_use(place: Place, state: dict) -> str:
         return f"unsaved: {', '.join(left)}"
     if minutes_since(place.log) < QUIET:
         return "its log still grows"
-    helpers = [pid for pid in tree(state["pid"]) if pid != state["pid"]]
-    before = processor_seconds(helpers)
+    helpers = lambda: processor_seconds([pid for pid in tree(state["pid"]) if pid != state["pid"]])  # noqa: E731
+    before = helpers()
     time.sleep(min(5, MINUTE))
-    if any(used - before.get(pid, 0) > 0.1 for pid, used in processor_seconds(helpers).items()):
+    if any(used - before.get(pid, 0) > 0.1 for pid, used in helpers().items()):
         return "it compiles or builds shaders"
     return ""
 
@@ -610,16 +692,19 @@ def why_in_use(place: Place, state: dict) -> str:
 def reclaim(place: Place) -> str:
     """Another job needs the memory, or the editor's item is over. Closes it only when that loses nothing."""
     state = place.running()
-    if os.environ.get("COMPUTER_RECLAIM", "needed") == "needed":
+    if os.environ.get("COMPUTER_RECLAIM", "needed") != "needed":
+        return quit_editor(place, state)
+
+    def must_be_unused() -> None:
         if why := why_in_use(place, state):
             raise Failed(f"in use: {why}")
-    place.closing.write_text(MARK)
-    try:
-        if os.environ.get("COMPUTER_RECLAIM", "needed") == "needed" and command_at_work(place):
-            raise Failed("in use: a command started meanwhile")
-        return quit_editor(place, state)
-    finally:
-        place.closing.unlink(missing_ok=True)
+
+    must_be_unused()
+    with closing(place):
+        must_be_unused()  # someone may have used it since, and nobody can from here on
+        said = save_and_quit(place, state)
+        place.told.write_text("The last editor was closed, with everything saved: nobody used it, and another job needed its memory.")
+        return said
 
 
 # --- commands --------------------------------------------------------------------------------------------
@@ -631,7 +716,7 @@ def call(place: Place, toolset: str | None, tool: str | None, arguments: str) ->
     if toolset is None:
         return patiently(place, state, lambda t: editor.use("list_toolsets", {}, t))
     if tool is None:
-        return patiently(place, state, lambda t: editor.use("describe_toolset", {"toolset_name": toolset}, t))
+        return patiently(place, state, lambda t: editor.describe(toolset, t))
     try:
         given = json.loads(arguments)
     except ValueError as error:
@@ -685,6 +770,18 @@ def status(place: Place) -> str:
     ])
 
 
+def keep(place: Place, for_minutes: float) -> None:
+    place.running()
+    with in_use(place):
+        write_whole(place.keep_file, str(time.time() + for_minutes * MINUTE))
+
+
+def minutes(text: str) -> float:
+    if not 0 <= (value := float(text)) < float("inf"):
+        raise ValueError
+    return value
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     commands = parser.add_subparsers(dest="do", required=True, metavar="command")
@@ -701,7 +798,7 @@ def main() -> int:
     each.add_argument("tool", nargs="?")
     each.add_argument("arguments", nargs="?", default="{}")
     commands.add_parser("python").add_argument("file")
-    commands.add_parser("keep").add_argument("minutes", type=float)
+    commands.add_parser("keep").add_argument("minutes", type=minutes)
     commands.add_parser("stop").add_argument("--lose-unsaved", action="store_true", help="for an editor that doesn't answer or can't save")
     for name in ("compile", "address", "status", "reclaim", "opening"):
         commands.add_parser(name)
@@ -724,13 +821,12 @@ def main() -> int:
         elif args.do == "compile":
             said = compile_live(place)
         elif args.do == "keep":
-            place.running()
-            place.keep_file.write_text(str(time.time() + args.minutes * MINUTE))
+            keep(place, args.minutes)
             said = f"It counts as in use for {args.minutes:g} minutes."
         elif args.do == "address":
             state = place.running()
             # calls that don't come through this script can't be seen, so it must not close for being unused
-            place.keep_file.write_text("inf")
+            keep(place, float("inf"))
             said = f"{state['url']}\nIt no longer closes by itself for another job: `stop` it when you are done, or `keep 0`."
         elif args.do == "opening":
             said = opening(place)
@@ -750,10 +846,8 @@ def main() -> int:
         if said:
             print(said)
         return 0
-    except Failed as error:
+    except (Failed, NoAnswer, OSError) as error:
         print(f"live_editor: {error}", file=sys.stderr)
-    except UNREACHABLE as error:
-        print(f"live_editor: the editor did not answer: {error}", file=sys.stderr)
     return 1
 
 

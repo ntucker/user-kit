@@ -2,6 +2,7 @@
 """Tests for the live-editor script of skill "unreal-live-editor", against a stand-in editor: this
 same file, which answers the few calls the script makes. A minute lasts a fraction of a second."""
 
+import importlib.util
 import json
 import os
 import shutil
@@ -15,6 +16,7 @@ import types
 import unittest
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from unittest import mock
 
 SCRIPT = Path(__file__).resolve().parent.parent / "skills/unreal-live-editor/scripts/live_editor.py"
 COMPUTER = Path(os.environ.get("COMPUTER_SCRIPT") or SCRIPT.parents[3] / "factory/scripts/computer.py")
@@ -26,6 +28,8 @@ def pretend_to_be_unreal(arguments: list[str]) -> None:
     log = open(flags["abslog"], "a", buffering=1)
     if "FailToStart" in "".join(arguments):
         sys.exit(3)
+    if "-SlowToStart" in arguments:
+        time.sleep(8)
     did = types.SimpleNamespace(dirty=["M_Rock"], playing=False, stuck=False, live=False, stubborn=False)
 
     unreal = types.ModuleType("unreal")
@@ -69,10 +73,19 @@ def pretend_to_be_unreal(arguments: list[str]) -> None:
         def do_POST(self):
             asked = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
             result = {"protocolVersion": "2025-03-26"}
-            if asked["method"] == "tools/call":
-                given = asked["params"]["arguments"]
+            describe, takes = ("describe_toolsets", {"toolset_names": ["Any"]}) if "-ManyToolsets" in arguments else ("describe_toolset", {"toolset_name": "Any"})
+            if asked["method"] == "tools/list":
+                result = {"tools": [{"name": name} for name in ("list_toolsets", describe, "call_tool")]}
+            elif asked["method"] == "tools/call":
+                name, given = asked["params"]["name"], asked["params"]["arguments"]
                 try:
-                    said, bad = run(given.get("tool_name", ""), given.get("arguments", {})), False
+                    if name == "call_tool":
+                        said = run(given["tool_name"], given["arguments"])
+                    elif (name, given) in (("list_toolsets", {}), (describe, takes)):
+                        said = f"answered {name}"
+                    else:
+                        raise ValueError(f"no tool {name} that takes {given}")
+                    bad = False
                 except ValueError as error:
                     said, bad = str(error), True
                 result = {"content": [{"type": "text", "text": said}], "isError": bad}
@@ -155,6 +168,7 @@ class LiveEditor(unittest.TestCase):
     def test_tools(self):
         self.start()
         self.assertIn("done", self.run_it("call", "Any", "Tool", "{}"))
+        self.assertIn("answered describe_toolset", self.run_it("call", "Any"))
         self.assertIn("no such asset", self.run_it("call", "Any", "Refuse", fails=True))
         self.assertIn("not JSON", self.run_it("call", "Any", "Tool", "{", fails=True))
         self.assertIn("could not read", self.run_it("python", "nowhere.py", fails=True))
@@ -162,6 +176,10 @@ class LiveEditor(unittest.TestCase):
         self.python("import unreal\nunreal.did.dirty.append('BP_New')")
         self.run_it("call", "EditorToolset.EditorAppToolset", "StartPIE")
         self.assertIn("playing with unsaved: []", self.log())
+
+    def test_describes_a_toolset_where_the_engine_takes_a_list(self):
+        self.start("--", "-ManyToolsets")
+        self.assertIn("answered describe_toolsets", self.run_it("call", "Any"))
 
     def test_closes_for_another_job_only_when_unused(self):
         self.start()
@@ -200,16 +218,35 @@ class LiveEditor(unittest.TestCase):
         self.quiet()
         self.assertIn("calls it without this script", self.run_it("reclaim", fails=True))
 
-    def test_no_command_enters_an_editor_that_closes(self):
+    def test_a_command_waits_while_the_editor_may_be_closing(self):
         self.start()
-        me = Path(f"/proc/{os.getpid()}/stat")
-        if not me.exists():
-            self.skipTest("the mark of a process is made here from /proc")
         closing = self.checkout / "Saved/LiveEditor/closing"
-        closing.write_text(f"{os.getpid()} {me.read_text().rpartition(')')[2].split()[19]}")
-        self.assertIn("is closing", self.run_it("call", fails=True))
+        script = load_script()
+        closing.write_text(script.MARK)  # this test's own process, which lives
+        waiting = subprocess.Popen([sys.executable, str(SCRIPT), "call"], cwd=self.checkout, env=self.environment, stdout=subprocess.PIPE, text=True)
+        time.sleep(1.5)
+        self.assertIsNone(waiting.poll())
+        closing.unlink()  # it was in use after all
+        self.assertIn("answered list_toolsets", waiting.communicate(timeout=30)[0])
         closing.write_text("1 1")  # one that died while closing holds nobody up
         self.run_it("call")
+
+    def test_use_during_the_look_keeps_it_open(self):
+        self.start()
+        self.python("import unreal\nunreal.did.dirty.clear()")
+        script, place = load_script(), None
+        with mock.patch.object(Path, "cwd", lambda: self.checkout):
+            place = script.Place.here()
+        looked = []
+
+        def why(*_):
+            looked.append(place.closing.exists())
+            return "" if len(looked) == 1 else "it was used a moment ago"
+
+        with mock.patch.object(script, "why_in_use", why), self.assertRaisesRegex(script.Failed, "used a moment ago"):
+            script.reclaim(place)
+        self.assertEqual(looked, [False, True])
+        self.assertIn("Open.", self.run_it("status"))
 
     def test_an_editor_nobody_watches_is_saved_before_a_new_one_opens(self):
         self.start()
@@ -230,8 +267,20 @@ class LiveEditor(unittest.TestCase):
             for port in (first, first + 9000)
         ]
         said = [each.communicate(timeout=60)[0] for each in both]
-        self.assertEqual(sorted(each.returncode for each in both), [0, 1], said)
-        self.assertIn("another `start`", "".join(said))
+        self.assertIn(0, [each.returncode for each in both], said)
+        for each, words in zip(both, said):  # the later one is refused, or comes when the first is done
+            self.assertRegex(words, "another `start`" if each.returncode else "Ready|Already open")
+        self.assertEqual(self.log().count("Starting MCP server"), 1)
+
+    def test_a_start_that_was_cut_off_is_not_started_again_beside_it(self):
+        self.addCleanup(subprocess.run, [sys.executable, str(SCRIPT), "stop"], cwd=self.checkout, env=self.environment, capture_output=True)
+        folder = self.checkout / "Saved/LiveEditor"
+        first = subprocess.Popen([sys.executable, str(SCRIPT), "start", "--editor", str(self.editor), "--", "-SlowToStart"], cwd=self.checkout, env=self.environment, stderr=subprocess.DEVNULL)
+        until = time.time() + 20
+        while not (folder / "starting").exists() and time.time() < until:
+            time.sleep(0.02)
+        first.kill(), first.wait()
+        self.assertIn("another `start`", self.run_it("start", "--editor", str(self.editor), fails=True))
 
     @unittest.skipUnless(COMPUTER.exists(), "the `computer` command is not in this checkout")
     def test_on_a_shared_computer_it_starts_while_nothing_compiles(self):
@@ -271,6 +320,54 @@ class LiveEditor(unittest.TestCase):
         self.assertIn("still works", self.run_it("call", "Any", "HangAtWork", fails=True))
         self.assertIn("did not answer", self.run_it("stop", fails=True))
         self.assertIn("without saving", self.run_it("stop", "--lose-unsaved"))
+
+
+def load_script():
+    spec = importlib.util.spec_from_file_location("live_editor", SCRIPT)
+    script = importlib.util.module_from_spec(spec)
+    with mock.patch.dict(os.environ, {"LIVE_EDITOR_MINUTE": str(MINUTE)}), mock.patch.object(sys, "dont_write_bytecode", True):
+        spec.loader.exec_module(script)
+    return script
+
+
+class Watching(unittest.TestCase):
+    def ends_after(self, looks: list[str]) -> int | None:
+        """How many minutes the watcher waits before it calls the editor hung, when each minute shows an
+        `a`nswer, processor `w`ork, a new `l`og line, an unreadable log `?`, or nothing."""
+        script, minute = load_script(), -1
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        (Path(folder.name) / "Game.uproject").touch()
+        place = script.Place(Path(folder.name) / "Game.uproject")
+        place.folder.mkdir(parents=True)
+        place.log.write_text("open")
+        clock, work = [0.0], [0.0]
+
+        def wait(_):
+            nonlocal minute
+            minute += 1
+            if minute == len(looks):
+                return  # it ended by itself
+            clock[0] += script.MINUTE
+            work[0] += "w" in looks[minute]
+            place.log.write_text(place.log.read_text() + "l" * ("l" in looks[minute])) if place.log.exists() else None
+            if "?" in looks[minute]:
+                place.log.unlink()
+            raise subprocess.TimeoutExpired("editor", 1)
+
+        process = types.SimpleNamespace(pid=1, wait=wait)
+        with mock.patch.multiple(script, answers=lambda _: "a" in looks[minute], tree=lambda pid: [pid], processor_seconds=lambda _: {1: work[0]}), mock.patch.object(script.time, "time", lambda: clock[0]):
+            return minute if script.follow(place, "", process) else None
+
+    def test_only_five_quiet_minutes_in_a_row_are_a_hang(self):
+        self.assertEqual(self.ends_after(["a"] + [""] * 10), 5)
+        self.assertIsNone(self.ends_after(["a", "w", "l", "w", "l", "", "a"]), "one quiet minute after work")
+        self.assertIsNone(self.ends_after(["a", "", "", "", "", "w", "", "", "", "", "l"]))
+        self.assertIsNone(self.ends_after(["a", "?", "a"]), "a log that can't be read ends nothing")
+
+    def test_thirty_minutes_without_an_answer_or_a_log_line_end_it_even_at_work(self):
+        self.assertEqual(self.ends_after(["a"] + ["w"] * 40), 30)
+        self.assertIsNone(self.ends_after(["a"] + ["w"] * 20 + ["l"] + ["w"] * 20))
 
 
 if __name__ == "__main__":
