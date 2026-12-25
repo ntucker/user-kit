@@ -1,19 +1,19 @@
 ---
 name: game-assets
-description: "Get models, textures, and animations into a game. Use when finding, buying, generating, modeling, or importing art for a game, when choosing between those, when scripting Blender for one, when setting up Nanite for a game that traces rays, when judging an AI-generated model, or when an asset's licence or origin matters. Not for a surface's material values (skill \"physical-materials\") or audio (skill \"game-audio\")."
+description: "Get models, textures, and animations into a game. Use when finding, buying, generating, modeling, or importing art for a game, when scripting Blender for one, when setting up Nanite, when judging an AI-generated model, or when an asset's licence or origin matters. Not for a surface's material values (skill \"physical-materials\") or audio (skill \"game-audio\")."
 ---
 
 # Game assets
 
 The closest view a player gets decides how much detail an asset needs. Look at each new asset in the game's own light, beside something of known size: a script can check import settings, not whether it looks right.
 
-Judge an AI-generated mesh by its wireframe and its back, not its render. Rebuilding over its shape is often faster than repairing it.
+Judge an AI-generated mesh by its wireframe and its back before the render. Rebuilding over its shape is often faster than repairing it.
 
 ## Record where it came from
 
 When an asset enters the project, record its creator, source address, licence and version at that date, changes, and a hash of the original. For a generated one, add the service, model, prompt, job id, and plan. Keep the untouched original outside what ships.
 
-Only a licence for the exact file counts: a marketplace page can offer something its seller doesn't own. Look for limits on use with AI tools too.
+Only a licence for the exact file counts: a marketplace page can offer something its seller doesn't own. Its limits can include use with AI tools.
 
 ## Build by script
 

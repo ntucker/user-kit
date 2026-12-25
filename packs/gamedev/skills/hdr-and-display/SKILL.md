@@ -15,7 +15,7 @@ A setting that reads "on" proves only the setting. Check three things, since eac
 
 In Unreal 5.9, output devices 3 and 4 are ST 2084 (PQ) for 1000 and 2000 nits; 5 and 6 are scRGB, where 1.0 is 80 nits. An offscreen run or one without a window has no HDR output, so it can't test HDR.
 
-Start calibration from what Windows reports for the screen, which is sometimes wrong, and let the player set paper white, peak, and black level on the game's own scene. Save them per screen.
+Start calibration from what Windows reports for the screen, which is sometimes wrong, and let the player set paper white, peak, and then black level on the game's own scene. Save them per screen.
 
 Draw UI at paper white. A see-through panel looks different blended over PQ, linear, and sRGB values, so check dark translucent panels over a bright scene. In Unreal, `r.HDR.UI.CompositeMode=1` comes closer to the SDR look but not equal.
 
@@ -25,8 +25,8 @@ A PNG from an HDR game went through a conversion that can itself wash it out. Ju
 
 ## Wide screens
 
-Check these at the real width: a cropped 16:9 frame shows neither the lens nor the culling. Hold the vertical field of view and widen the horizontal one, and let the player choose how wide the UI spreads. A fixed-camera scene needs a decision: bars, or more scene at the sides that nobody dressed.
+Check these at the real width: a cropped 16:9 frame shows neither how flat projection stretches the sides nor what goes wrong at the edge of the screen. Hold the vertical field of view and widen the horizontal one. Anchor UI to a central safe area, or let the player choose how wide it spreads. A fixed-camera scene needs a decision: bars, or more scene at the sides that nobody dressed.
 
 ## Pacing
 
-Average frame rate hides pacing. Look at the times between presented frames (PresentMon), and then at the screen. Generated frames smooth motion and don't answer input, so judge feel at the rendered rate.
+Look at the times between presented frames (PresentMon), and then at the screen. Generated frames smooth motion and don't answer input, so judge feel at the rendered rate.

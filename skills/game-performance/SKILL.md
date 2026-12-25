@@ -5,7 +5,7 @@ description: "Make a game fast and prove it. Use when a game or scene runs slowl
 
 # Game performance
 
-Give the target as milliseconds per frame, on named hardware, at a named resolution. Judge the slow frames as well as the usual one, and count rendered and generated frames separately: response follows the rendered rate.
+Give the target as milliseconds per frame, on named hardware, at a named resolution. Count rendered and generated frames separately: response follows the rendered rate.
 
 For a hitch, skill "unreal-project" has Unreal's log lines for shader and pipeline compiles, under "Pipelines and first-use hitches" in its build traps.
 
@@ -15,13 +15,12 @@ Reproduce the slow part by itself: the one shader on a fixed view, the one funct
 
 - Run the old version twice first. The gap between those runs is what the test can't see.
 - Keep the output the same, or say what the picture lost.
-- An isolated win can vanish in the frame, where something else is now the slowest.
 
 ## Compare two builds fairly
 
 Numbers from two sessions can't be subtracted. In one game (UE 5.9, RTX 5090 class) the same build moved by 1.3% in the median and 11% in the worst case between sessions. With other heavy programs running, the 95th percentile was off by 8.5% and the worst by 53%.
 
-- Measure both builds in one session, on a computer doing nothing else, with the same scene, camera path, input, and seed at a fixed step.
+- Measure both builds in one session, on a computer doing nothing else, with the same scene, camera path, input, and seed at a fixed step, without a frame cap or V-Sync, and at a fixed resolution: a dynamic one hides a slower frame as a softer one.
 - Play each once uncounted, to fill caches. Then alternate them and swap which goes first each round, so that a computer that warms up slows both.
 - Fix the number of rounds and the rule beforehand. In that game, 6 rounds were enough when all agreed on a difference of 1% or more; otherwise 12.
 - Drop a round, for both builds, only for a reason you can name without seeing its times.

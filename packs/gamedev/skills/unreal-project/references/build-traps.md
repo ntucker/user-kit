@@ -6,7 +6,8 @@ Seen in UE 5.9 on Windows unless noted.
 
 - **One UnrealBuildTool per engine install.** Builds of different projects on one install exclude each other. Pass `-WaitMutex` to queue instead of failing. A second engine install has its own.
 - **Live Coding blocks every checkout.** Once any editor has live-compiled, a normal editor build of any project on that install fails with `Unable to build while Live Coding is active`. `-NoHotReloadFromIDE` lets one build through. `bAllowHotReloadFromIDE` set to `false` under `<UEBuildConfiguration>` in the user's `BuildConfiguration.xml` does it for all, including packages, which take no such flag. That is a setting of the whole computer, so it is the owner's choice. With it, nothing stops you from building a checkout whose own editor is open: don't, because the build replaces modules that editor has loaded.
-- **`-unattended` skips the check for stale modules**, so an editor runs old binaries without a word: build first. An editor started with `-game -unattended` still starts the build tool to query SDKs; `UE_SKIP_UBT_SDK_SETUP=1` skips that.
+- **`-unattended` skips the check for stale modules**, so an editor runs old binaries without a word: build first. Editors and commandlets can start the build tool at launch, with `-game -unattended` only to query SDKs, which `UE_SKIP_UBT_SDK_SETUP=1` skips.
+- **Copying a built folder saves nothing.** Build files hold absolute paths, so a copied worktree rebuilds in full.
 
 ## Cook and package
 
@@ -16,7 +17,7 @@ Seen in UE 5.9 on Windows unless noted.
 
 ## Automation tests
 
-- **Success can mean nothing ran.** A filter that matches no test, or a run stopped early, can still end cleanly. Read the exported `index.json`: the count, and the names you expected.
+- **Success can mean nothing ran.** A filter that matches no test, or a run stopped early, can still end cleanly. Read the `index.json` that `-ReportExportPath=` exports: the count, and the names you expected.
 - Tests started through `-ExecCmds` begin a few seconds after the first map loads, too late to see its first frames.
 - Check the exit code **and** the log. With the CSV profiler capturing, a clean exit can still return a crash code.
 

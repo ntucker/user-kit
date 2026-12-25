@@ -12,7 +12,7 @@ Assumes Unreal Engine 5. Facts marked 5.9 were read or measured there; check the
 | Kind | Home |
 |---|---|
 | Rules that need no engine type | A plain C++ module with no Unreal includes, which compiles and tests in seconds on any machine |
-| Simulation, anything tested or run every tick | C++, on a fixed step, not in `Tick(DeltaTime)` |
+| Simulation, anything tested or run every tick | C++. Simulation runs on a fixed step, not in `Tick(DeltaTime)` |
 | Tuning and content definitions | Data assets, data tables, curves: one file per thing, changed without a compile |
 | Which mesh, material, sound, and component go together; one-off level logic | Blueprint on a C++ base |
 
@@ -26,7 +26,7 @@ A worktree or CI checkout can hold LFS pointer files instead of content, and the
 
 ## Editor and package differ
 
-What works in the editor can still fail in the game: code that uses what exists only `WITH_EDITOR` fails a compile of the game target, and an asset loaded only by a path string, or mesh data read on the CPU, is missing only from a cooked package. In one game (UE 5.9) the compile took about a minute and the package one and a half to two.
+What works in the editor can still fail in the game: code that uses what exists only `WITH_EDITOR` fails a compile of the game target, and an asset loaded only by a path string, mesh data read on the CPU (`Allow CPU Access`), or a loose file under `Content` that isn't staged, is missing only from a cooked package. In one game (UE 5.9) the compile took about a minute and the package one and a half to two.
 
 ## Building
 

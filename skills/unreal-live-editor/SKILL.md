@@ -7,7 +7,7 @@ description: "Open, connect to, live-compile into, and close your own running Un
 
 Assumes Unreal 5.9 on Windows with the `ModelContextProtocol` and toolset plugins enabled in the project. If the project or the computer has its own launcher for live editors, use that: it also knows what else is running there.
 
-Work inside an open editor instead of packaging for every look. In one game (RTX 5090 class) the editor answered after 28 to 50 seconds, a live compile took 7 to 27, and a package 97 or more.
+Work inside an open editor instead of packaging for every look. In one game (RTX 5090 class) the editor answered after 28 to 50 seconds, a live compile took 7 to 12 for one `.cpp` and 21 to 27 for a header, and a package 97 or more, plus its launch.
 
 `python3 <skill-dir>/scripts/live_editor.py`, run inside the checkout, does all of it; `--help` lists the commands. Unreal's own Python works too: `Engine/Binaries/ThirdParty/Python3/Win64/python.exe`.
 
@@ -16,7 +16,7 @@ Work inside an open editor instead of packaging for every look. In one game (RTX
 Build this checkout's editor target first: an unattended editor loads stale modules without a warning. Then `start` returns once the editor answers.
 
 - Use `--view none` for code and data. Creating a new material failed with it.
-- Give `--item <project>/<number>` when the editor serves a work item, so that it closes with the item.
+- Give `--item <project>/<number>` when the editor serves a work item, so that it closes with the item. That can cut off a running command or lose what can't be saved, so `stop` it before you end the item.
 - An MCP client can call the editor at what `address` prints. The script can't see all such calls, so the editor then counts as in use for 60 minutes; `keep` extends that.
 
 Never drive an editor someone else opened (the default port, 8000, may be another project's), and never build a checkout while its own editor is open.
@@ -29,6 +29,8 @@ Measured in the same game, once open.
 |---|---|---|
 | None | about 2.4 GB | none |
 | 1280 × 540, game playing | about 15 GB | 4 to 5 GB |
+
+At that size the GPU was about 40% busy without a frame cap, 16% at 30 frames a second, and 6% at 10.
 
 On a small test project, an editor with no picture peaked at 2.8 GB. The first live compile in a fresh checkout took another 10 GB for a moment.
 
@@ -51,4 +53,4 @@ A command that gets no answer in time returns, and its answer is lost, so work t
 
 ## Close
 
-`stop` it when you stop needing it: an idle one holds its memory all day. With the `computer` command, another job that needs the memory can close an editor that did nothing for five minutes and has nothing unsaved, compiling, or playing; `keep <minutes>` holds it.
+`stop` it when you stop needing it: an idle one holds its memory all day. With the `computer` command, another job that needs the memory can close an editor that did nothing for five minutes and has nothing unsaved or compiling. A playing game counts as use for 30 minutes after your last command; `keep <minutes>` holds the editor longer.

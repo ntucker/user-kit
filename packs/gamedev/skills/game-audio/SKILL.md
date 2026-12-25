@@ -11,7 +11,7 @@ A sound tells the player what happened, how hard, to what, where, and whether it
 
 Processing can't rescue a dull source. For each important action, make about four dry, short alternatives and play each in the same few seconds of the game at matched loudness. Choose by ear, without knowing which is which.
 
-ElevenLabs is the recommended service for generated effects. Generate single events, not scenes: a baked room, music bed, or fly-by fights the game's own. Generation is paid: estimate a batch first, and ask for the status of a running job instead of submitting it again. Ship the files, so that the game needs no service to play.
+ElevenLabs is the recommended service for generated effects. Generate single events, not scenes: a baked room, music bed, or fly-by fights the game's own. Generation is paid, so estimate a batch first. Ship the files, so that the game needs no service to play.
 
 Record each source as skill "game-assets" describes. Some libraries forbid use with AI tools, and some services forbid redistributing the files on their own.
 
@@ -19,7 +19,7 @@ Record each source as skill "game-assets" describes. Some libraries forbid use w
 
 Let what the simulation knows (material, force, speed, load) change a sound's character, not only its volume and pitch. Synthesis suits what must answer at once, recordings and generated files the rest.
 
-Exactly one stage may make sound binaural or virtual surround. The operating system and the headset can each do it as well as the game, and then direction turns to mush.
+Exactly one stage may make sound binaural or virtual surround. When more than one of the game, the operating system, and the headset does it, direction turns to mush.
 
 A long reverb tail adds scale and takes away direction: in one measured render it halved the level difference between the ears for a passing vehicle.
 
