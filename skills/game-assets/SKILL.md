@@ -7,57 +7,43 @@ description: "Get models, textures, and other art into a game in good order: cho
 
 ## Choose the source
 
-| Source | Good for | Watch for |
+| Source | Suits | Watch for |
 |---|---|---|
-| Scans | Rock, ground, plants, worn objects: detail nobody would model | Light baked into the colour; everyone knows the popular ones |
+| Scans | Rock, ground, plants, worn objects | Light baked into the colour; everyone knows the popular ones |
 | Bought or free packs | Breadth, animation sets | A different style and scale per pack; the licence |
-| Scripted geometry | Architecture, machines, repeated parts, anything that must fit a rule | A clean look that needs wear and variation |
+| Scripted geometry | Architecture, machines, repeated parts | A clean look that needs wear and variation |
 | Hand-made | The hero object the game is remembered for | Time |
 | AI-generated meshes | Concepts, background shapes, a base to rebuild | Dense shapeless topology, melted details, fused parts, no real back side |
-| AI-generated textures | Variation, decals, a starting point | Baked shading, seams, invented lettering and marks that read as someone's logo or signature |
+| AI-generated textures | Variation, decals, a starting point | Baked shading, seams, invented lettering or marks that read as a logo |
 
-Spend detail where the camera goes. The closest view a player gets decides what an asset needs.
+The closest view a player gets decides how much detail an asset needs.
+
+Judge a generated mesh by its wireframe and its back before the render: are moving parts separate, and are straight edges straight? Rebuilding over its shape is often faster than repairing it.
 
 ## Record where it came from
 
-Write it down when the asset enters the project, because later nobody can: creator, source address, licence and version at that date, what was changed, and a hash of the original. For a generated one, add the service, model, prompt, job id, and the plan it was made under. Keep the untouched original outside what ships.
+When an asset enters the project, record its creator, source address, licence and version at that date, changes, and a hash of the original. For a generated one, add the service, model, prompt, job id, and plan. Keep the untouched original outside what ships.
 
-- "Free" isn't a licence. Look for commercial use, required credit, redistribution, and limits on use with AI tools.
-- Only a licence for the exact file counts. A marketplace page can offer something its seller doesn't own.
+Only a licence for the exact file counts, and "free" isn't one: a marketplace page can offer something its seller doesn't own. Look for commercial use, credit, redistribution, and limits on use with AI tools.
 
 ## Build by script
 
-A model that a script makes can be reviewed as text, changed in one place, and made again. Blender runs without a window: `blender --background --factory-startup --python make.py -- <arguments>`. Factory settings keep one person's add-ons and preferences out of the result.
+A model made by a script is reviewed, merged, and changed as text. `blender --background --factory-startup --python make.py -- <arguments>` runs Blender without a window and without one person's add-ons.
 
 - Work in metres at true size, and apply all transforms before export.
-- Fix every random seed. Making it twice must give the same file.
-- Work on mesh data where you can. Operators depend on what is selected and active, which differs without a window.
-- Keep the script and its inputs in the repository, and treat the exported file as its product.
+- Fix every random seed, so that making it twice gives the same file.
+- Prefer mesh data to operators, which depend on selection and context that differ without a window.
+- Commit the script and its inputs. The exported file is their product.
 
 ## Check what arrives
 
-Unreal works in centimetres with Z up. Put the asset beside a 100 cm cube and a person-sized figure, then look at:
+View it beside a 100 cm cube and a person-sized figure, as several instances at different angles, in the game's light. Common faults:
 
-- **Size, rotation, pivot.** The pivot belongs where the object turns or stands: a hinge, a wheel's centre, the foot of a tree.
-- **Normals.** Faceted curves, dark triangles, and black seams come from lost smoothing, flipped faces, or tangents made by another tool.
-- **UVs.** Stretching, overlap where something is baked, and texel density that matches its neighbours.
-- **Collision.** Imported or automatic collision can close a doorway or be missing. View it, then walk into it.
-- **Materials.** Colour maps are sRGB; normal, roughness, metal, and mask maps are not. The green channel of a normal map may need flipping: bumps look like dents.
-- **Several instances** at different angles in the game's light. A fault that hides in one pose shows in the next.
+- **Pivot** not where the object turns or stands.
+- **Normals**: faceted curves, dark triangles, or black seams, from lost smoothing, flipped faces, or another tool's tangents. Bumps that look like dents need the normal map's green channel flipped.
+- **Collision** that closes a doorway or is missing. Walk into it.
+- **Colour space**: only colour maps are sRGB, not normal, roughness, metal, or mask maps. A script can check this and other settings across all assets. Whether an asset looks right, it can't.
 
-A list of settings can be checked by script across all assets, which finds the one texture out of 500 with the wrong colour space. Whether it looks right can't.
+## Nanite and rays
 
-## Nanite, LODs, and rays
-
-- Nanite draws very dense meshes well. It suits solid shapes; thin, see-through, and strongly deforming ones cost more or need testing in your version.
-- Rays don't see the Nanite detail by default. Reflections, shadows, and path tracing use the **fallback mesh**, so a coarse one gives a mirror image with corners and shadows that miss. Set its error or triangle share yourself for anything a ray will see up close, and look at it in the fallback view.
-- Without Nanite, LODs must change where the eye doesn't catch it. Watch while moving slowly toward the object.
-- Triangle count is seldom the first cost. Materials per mesh, unique textures, overlapping transparency, and many separate objects often come before it.
-
-## Generated meshes
-
-Judge the wireframe and the back before the pretty render. Ask whether parts that should move are separate, whether edges that should be straight are, and whether it still makes sense at the closest view. Rebuilding on top of a generated shape is often faster than repairing it.
-
-## In the repository
-
-Binary assets don't merge: two people who edit one file lose one person's work. Keep one asset in one file and the binaries in Git LFS, and make by script whatever a script can. For Unreal's maps, see skill "unreal-project".
+Rays don't see Nanite detail by default. Reflections, ray-traced shadows, and path tracing use the **fallback mesh**, so a coarse one gives a mirror image with corners and shadows that miss. For anything a ray sees up close, set the fallback's error or triangle share yourself and look at it in the fallback view.

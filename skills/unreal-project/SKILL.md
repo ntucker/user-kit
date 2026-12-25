@@ -9,39 +9,35 @@ Assumes Unreal Engine 5. Facts marked 5.9 were read or measured there; check the
 
 ## Where things live
 
-| Kind | Home | Why |
-|---|---|---|
-| Rules, simulation, anything tested or run every tick | C++ | Diffs, merges, reviews, and tests as text |
-| Tuning and content definitions | Data assets, data tables, curves | Changes without a compile, and one file per thing |
-| Composition: which mesh, material, sound, and component go together; one-off level logic | Blueprint on a C++ base | Quick to change where it is visible |
-| Rules that need no engine type | A plain C++ module with no Unreal includes | Compiles and tests in seconds on any machine |
+| Kind | Home |
+|---|---|
+| Rules that need no engine type | A plain C++ module with no Unreal includes, which compiles and tests in seconds on any machine |
+| Simulation, anything tested or run every tick | C++ |
+| Tuning and content definitions | Data assets, data tables, curves: one file per thing, changed without a compile |
+| Which mesh, material, sound, and component go together; one-off level logic | Blueprint on a C++ base |
 
-A Blueprint, map, or material is a binary file: two edits can't be merged. Keep logic out of them, keep them small, and prefer a script or commandlet that builds an asset over hand edits when it will be rebuilt often; then the script is what merges. Turn on One File Per Actor (external actors) for maps, so placing two actors touches two files.
+Two edits of a Blueprint, map, or material can't be merged. Keep logic out of them and keep them small. When an asset will be rebuilt often, build it with a script or commandlet, and the script is what merges. Turn on One File Per Actor for maps.
 
 Fixed-step simulation belongs in your own accumulator or in the physics async tick, not in `Tick(DeltaTime)`. Render state interpolates between steps.
 
-## Naming and units
-
-Follow the project's existing names; otherwise the common prefixes: `BP_`, `WBP_`, `M_`, `MI_`, `MF_`, `T_`, `SM_`, `SK_`, `ABP_`, `NS_`, `DA_`, `DT_`, `L_`. Units are centimetres, kilograms, seconds, and degrees; Z is up, X is forward. Renaming or moving an asset leaves a redirector; fix redirectors up, or the next cook and the next merge find them.
+Follow the project's names, else the common prefixes (`BP_`, `M_`, `MI_`, `SM_`, `DA_`). Fix up the redirector that a rename or move leaves, or the next cook and the next merge find it.
 
 ## Repository
 
-Track `.uasset`, `.umap`, and source art with Git LFS. Ignore `Binaries`, `Intermediate`, `Saved`, `DerivedDataCache`, and packaged builds. LFS doesn't prevent two people from editing the same file; locks do, if the remote supports them.
+Track `.uasset`, `.umap`, and source art with Git LFS. It doesn't prevent two people from editing one file; locks do, if the remote supports them.
 
 A worktree or CI checkout can hold LFS pointer files instead of content, and the error doesn't say so: `Package is unloadable ... Invalid value for PACKAGE_FILE_TAG`. `git lfs ls-files` marks real content with `*` and a pointer with `-`; `git lfs checkout` fills them from the local store.
 
 ## Editor and package differ
 
-An editor run can't show these; a compile of the game target shows the first two, and only a cooked package shows the rest.
+An editor run shows none of these. A compile of the game target shows the first two, and only a cooked package the rest. In one game (UE 5.9) the first took about a minute and the second one and a half to two.
 
-- **Windows headers.** Names such as `near`, `far`, `min`, `max`, and `GetObject` are macros in some build configurations.
-- **Editor-only code.** Functions, arguments, and modules that exist only `WITH_EDITOR`. Put them in an editor module or behind the guard.
-- **Uncooked assets.** An asset loaded only by a path string isn't seen by the cooker. Reference it, register it with the Asset Manager, or list its directory to always cook.
-- **Meshes built while the game runs**, and any code that reads mesh data on the CPU, need that data kept in the cooked asset (`Allow CPU Access`).
-- **Config and paths.** Loose files under `Content` aren't packaged unless staged; case and working directory differ.
+- **Windows headers.** `near`, `far`, `min`, `max`, and `GetObject` are macros in some build configurations.
+- **Editor-only code.** Functions, arguments, and modules that exist only `WITH_EDITOR`.
+- **Uncooked assets.** The cooker doesn't see an asset loaded only by a path string. Reference it, register it with the Asset Manager, or list its directory to always cook.
+- **Meshes built while the game runs**, and code that reads mesh data on the CPU, need that data kept in the cooked asset (`Allow CPU Access`).
+- **Loose files** under `Content` aren't packaged unless staged.
 - **First use.** Shaders and pipelines compile on first sight, so the first run on a clean machine stutters where the developer's doesn't.
-
-In one game (UE 5.9) the game target compiled in about a minute and a full package took one and a half to two.
 
 ## Building
 

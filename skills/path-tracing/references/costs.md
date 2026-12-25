@@ -1,10 +1,8 @@
 # What costs what under real-time path tracing
 
-Most rendering advice, and most of what a language model has learned, assumes rasterization. Under path tracing several of those habits are wrong in both directions: they avoid things that are cheap and reach for things that are dear.
+**This file prices things. It permits nothing.** A project's lighting rules, quality settings, and approval steps come first. Nothing here is a reason to add a stand-in light, lower a quality setting, or remove detail the art needs. The "So" and "Do" columns are options to try and bench.
 
-**This file prices things. It permits nothing.** A project's lighting rules, quality settings, and approval steps come first. Nothing here is a reason to add a stand-in light, lower a quality setting, or remove detail the art needs. The "So" and "Do" columns are options to try and bench. Any that changes the picture is a look change, which a project may need to approve.
-
-**Scope.** Unreal's path tracer run in real time with DLSS Ray Reconstruction, UE 5.9.0. The "Step" columns are step numbers in the companion file on UE 5.9's real-time kernel (`mechanism-ue5.9.md`, linked from the skill), which is the source of truth. That file and this one describe the **real-time kernel, not the offline reference kernel**.
+**Scope.** Unreal's path tracer run in real time with DLSS Ray Reconstruction, UE 5.9.0. The "Step" columns are step numbers in the companion file on UE 5.9's real-time kernel (`mechanism-ue5.9.md`, linked from the skill). Both describe the **real-time kernel, not the offline reference kernel**.
 
 Contents: [Two budgets](#two-budgets) · [Cheap here](#cheap-here) · [Expensive here](#expensive-here) · [Lights](#lights) · [Glowing things](#glowing-things) · [What the cost grows with](#what-the-cost-grows-with) · [Laying out a scene](#laying-out-a-scene)
 
@@ -13,18 +11,6 @@ How each claim is known:
 - **[S]** read from the UE 5.9.0 source, not measured.
 - **[M]** measured in one game, UE 5.9, RTX 5090 class, with its own changes to the engine's path-tracing kernel. A guide to size and direction, not a number to plan with.
 - **[P]** general principle, not checked in the engine.
-
-None of it was measured in your scene. Use it to choose what to try and what to bench.
-
-Terms a raster reader may not know:
-
-- **Acceleration structure**: the tree rays search to find triangles. Each mesh has a bottom-level one. The scene has one top-level structure that lists every placed instance.
-- **Refit**: update a mesh's structure after its vertices moved.
-- **Hit shader**: a material's shader for rays. **Any-hit shader**: the part that runs for a candidate triangle before the ray knows it is the nearest.
-- **Fireflies**: isolated very bright pixels from a rare bright path.
-- **Reconstruction**: the denoiser and upscaler that turn one noisy sample per pixel into the picture.
-- **Caustics**: light focused by a mirror or glass onto another surface.
-- **Barn doors**: the flaps that narrow a rect light's beam.
 
 ## Two budgets
 
@@ -96,9 +82,9 @@ Emissive alone is enough for a surface that is large, or that need not light any
 
 ## What the cost grows with
 
-The slow part's share of the frame is the most you can win. These are the things to vary when you look for what a cost depends on.
+Vary these to find what a cost depends on.
 
-1. Traced resolution and bounce count. Both are usually the player's or the project's settings, and bounces set the look. Use them to size a problem.
+1. Traced resolution and bounce count. Both are usually settings, so use them to size a problem.
 2. Masked and translucent layers along rays.
 3. Per-frame acceleration structure rebuilds.
 4. Path length: mirrors and bright surfaces.
@@ -108,14 +94,10 @@ The slow part's share of the frame is the most you can win. These are the things
 
 **These raster fixes gain nothing for rays:** occlusion and frustum culling, level-of-detail chains for speed, draw-call merging, texture atlases, and limits on light count for its own sake. A raster depth and motion pass may still run under the tracer, and raster's rules still apply to that pass.
 
-**A project may forbid these outright:** fill lights, baked lighting and screen-space lighting. It may also require approval before any cut in quality. Check its lighting rules.
-
 ## Laying out a scene
 
-Spend where it is cheap, and arrange the scene so the hard cases do not arise.
+Arrange the scene so the hard cases do not arise.
 
-- **Spend on** dense static detail, repeated modules, rigid motion, polished and layered opaque surfaces with something worth reflecting, off-camera subjects that appear in reflections, and lamps built as in [Glowing things](#glowing-things).
 - **Light places directly.** A room lit by line of sight to its sources is clean. The same room lit only through a doorway or by bounce is noisy.
-- **A sun or sky above a roof competes for every shadow ray inside.** The stock kernel cannot exclude it from one place. Let it in through real openings, or raise it as a project decision.
 - **Separate the dear things in space.** Put glass stacks, mirrors and clusters of lights where the player looks, with room between them, so one path rarely meets two.
-- **Concentrated light and intricate silhouettes are worth having.** They are stability risks, not time costs, so prove them in motion.
+- **Concentrated light and intricate silhouettes** are stability risks, not time costs, so prove them in motion.
