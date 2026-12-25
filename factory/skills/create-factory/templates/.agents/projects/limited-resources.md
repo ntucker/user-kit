@@ -70,7 +70,7 @@ because two sessions in one worktree overwrite each other:
    all of the item's jobs have ended, and reviews what the earlier one left in the worktree.
 
 **A place without work**, looked for when an item that needs a type ended, or for an hour has waited at
-the gate or only for the person. A session on the computer compares the queue with `computer status`. It
-releases an item that is done, dropped or waiting for the person and still holds a place with no job
-running or queued. An item that the queue shows at the gate and the computer doesn't goes to its thread,
+the gate or only for the person. A session on the computer reports `computer status`, for the task to
+compare with the queue. If an item is done, dropped or waiting for the person and still holds a place,
+the session releases it, unless a job of it runs or is queued by then. An item that the queue shows at the gate and the computer doesn't goes to its thread,
 which asks again.
