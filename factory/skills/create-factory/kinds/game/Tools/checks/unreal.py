@@ -21,8 +21,8 @@ a job started inside it runs.
 A scenario is `Scenarios/<name>.json`: {"size": [width, height], "minutes": <longest it may run>}.
 The game plays it when started with `-Scenario=<name> -CaptureDir=<folder>`: it runs at a fixed step
 from a fixed seed, writes pictures and `result.json` there ({"ok": true}, or false with "why"; for a scenario with
-"measure": true also "frameMsMedian" and "frameMsP95"), and exits by itself. At least one picture is a .png, which
-every reviewer can open.
+"measure": true also "frameMsMedian" and "frameMsP95", unless the project compares speed with its own script), and
+exits by itself. At least one picture is a .png, which every reviewer can open.
 
 Windows, Python 3.9 or later, standard library only.
 """
@@ -55,7 +55,7 @@ def own_script(part: str) -> Path | None:
     """The project's own script for a part of the checks, if game.json names one. It is beside that file, where a
     pull request can't change what judges it."""
     named = json.loads(GAME.read_text(encoding="utf-8")).get(part)
-    if named is None:
+    if not named:
         return None
     script = GAME.parent / str(named)
     if script.parent != GAME.parent or not script.is_file():
