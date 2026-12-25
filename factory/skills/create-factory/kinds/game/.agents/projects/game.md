@@ -69,17 +69,16 @@ project chat becomes a queue item with that commit.
 
 ## Project setup
 
-The coordinator does these once, after [Project setup](setup.md):
+The coordinator does these once, where [Project setup](setup.md) says:
 
 1. Ask the person to allow the resource computer's folder for sessions without a prompt, and to allow
    `*.blob.core.windows.net` in the cloud environment, where GitHub keeps run artifacts.
 2. In a worker, confirm that the `user-kit-gamedev:` skills load, as setup.md does for the web pack, which a
    game can turn off.
 3. In a session on the resource computer, run `Tools/setup_game_computer.ps1`, go through what is missing with
-   the person, then set up the `computer` command and have the person confirm its places. Now do "Limited resources"
-   in [Project setup](setup.md), which needs both. Set up the
+   the person, then set up the `computer` command and have the person confirm its places. Set up the
    runners last, once they are signed in to GitHub.
-4. Have that session make the level from its script, push it, and capture the first scenario to see that it
-   works. The thread opens a PR whose description names that scenario. Then show the person the picture, and offer them the desktop shortcut (`Tools/play_latest.ps1 -Shortcut`,
-   run from the checkout that stays, not from a worktree).
+4. Queue the first level as an item and start a worker on it: make the level from its script, and open a PR
+   whose `Scenarios:` line names the first scenario. Then show the person the picture, and offer them the
+   desktop shortcut (`Tools/play_latest.ps1 -Shortcut`, run from the checkout that stays, not a worktree).
 5. Create a daily scheduled task, after the night run, that reads its report as above.
