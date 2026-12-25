@@ -45,9 +45,9 @@ instructions.
    `computer run --kind <kind> --item <item> -- <command>`, commits and pushes what it makes, and
    reports the branch's commit before and after each push. For the review after a push, the thread
    fetches the branch and passes those two commits as the range, in a checkout of the second.
-4. Once the PR merges, closes, or waits only for the person, have the session close its editor, push what
-   is left, run `computer release <item>` and only then remove its worktree, which an open editor still
-   needs. Then end it with `stop_remote_control`. Later work
+4. Once the PR merges, closes, or waits only for the person, have the session close its editor, let its
+   other jobs in `computer status` end, push what is left, run `computer release <item>` and only then
+   remove its worktree, which a running or queued job still needs. Then end it with `stop_remote_control`. Later work
    on the item starts again at step 1, as does a session that was away: `computer gate` returns at once
    if the place is still its own.
 
@@ -68,6 +68,6 @@ Then it reviews what the earlier one left in the worktree before it commits any 
 
 The same task compares the queue with `computer status`, read by a session on the computer, when an item
 that needs a type ended, or for an hour has waited at the gate or only for the person. If such an item
-is done, dropped or waiting for the person, still holds a place and has no job running or waiting, that session
+is done, dropped or waiting for the person, still holds a place and has no job running or queued, that session
 releases it. One that the queue shows at the gate and the computer
 doesn't goes to its thread, which asks again.
