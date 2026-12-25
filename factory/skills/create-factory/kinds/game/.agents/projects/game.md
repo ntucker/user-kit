@@ -66,7 +66,8 @@ run or, when there was none, the task's report that names the commit. Its contra
 work that broke it or, for the night run itself, this section.
 
 Each night compares with the last good package until the speed is back. If the person accepts the slower
-speed, a session on the resource computer writes the new commit into `good.txt`, beside the packages.
+speed, or a new package in place of one that can't be compared, a session on the resource computer writes the
+new commit into `good.txt`, beside the packages.
 
 `Tools/play_latest.ps1` starts the newest package and shows its commit. What the person says about it in the
 project chat becomes a queue item with that commit.
@@ -77,19 +78,21 @@ The coordinator does these once, where [Project setup](setup.md) says:
 
 1. Ask the person to allow the resource computer's folder for sessions without a prompt, and to allow
    `*.blob.core.windows.net` in the cloud environment, where GitHub keeps run artifacts.
-2. Start a worker for steps 2 to 6. It confirms that the `user-kit-gamedev:` skills load, unless the game
-   turned that pack off.
-3. In a session on the resource computer, clone the repository into the folder `PROJECTS.md` names, and confirm
-   that the `factory` plugin and the same pack load there. Run `Tools/setup_game_computer.ps1`, go through what
-   is missing with the person, then set up the `computer` command and have the person confirm its places.
-4. Set up the runners, once the person is signed in to GitHub there. When one is online, set the repository
-   variable `GAME_CHECK` to `on`; until then, `Game` fails every PR that needs the computer.
+2. Start a worker that does this step to step 6. It confirms that the `user-kit-gamedev:` skills load, unless
+   the game turned that pack off.
+3. In a session on the resource computer, see that the folder `PROJECTS.md` names holds a checkout of the
+   repository, and that the `factory` plugin and the same pack load there. Run
+   `Tools/setup_game_computer.ps1`, go through what is missing with the person, then set up the `computer`
+   command and have the person confirm its places.
+4. Set up the runners, once the person is signed in to GitHub there. When one is online, ask the person
+   whether PRs may now start jobs on this computer, and with their yes set the repository variable
+   `GAME_CHECK` to `on`. Until then, `Game` fails every PR that needs the computer.
 5. Queue the first scenario as an item and start it like any other: a small level or, for a game that already
    exists, what is there now. When `Game` has passed on the PR's head with a picture, show the person the
    picture and leave the merge to them, because this PR is the first proof that the check works.
-6. After that merge, start `Game night run` by hand. When every scenario played, set the repository variable
-   `GAME_NIGHT` to `on`, so that it runs every night. Offer the person the desktop shortcut
+6. After that merge, start `Game night run` by hand. When every scenario played, ask the person whether it may
+   run every night, and with their yes set `GAME_NIGHT` to `on`. Offer them the desktop shortcut
    (`Tools/play_latest.ps1 -Shortcut`), made from the checkout of step 3, not a worktree.
-7. Create a daily scheduled task, after the night run, that reads its report as "Every night" says. The first
-   report after a later merge must compare the speed of each scenario with `measure`: nothing has proven that
-   on this computer before.
+7. Create a daily scheduled task, after the night run, that reads its report as "Every night" says. If the
+   first report after a later merge lacks the speed of a scenario with `measure`, that is an item at once:
+   nothing has proven the comparison on this computer before.

@@ -935,9 +935,10 @@ def note_closing(job: dict) -> list[float]:
     job around it that has the whole computer, which would else take its last input for a person's."""
     ended = time.time()
     with state() as now:
-        for outer in ancestors(job, now):
-            if job["kind"] == "picture" and outer["whole"]:
-                outer.setdefault("closings", []).append(ended)
+        if job["kind"] == "picture":
+            for outer in ancestors(job, now):
+                if outer["whole"]:
+                    outer.setdefault("closings", []).append(ended)
         return [ended, *(end for j in now["jobs"] if j["ticket"] == job["ticket"] for end in j.get("closings", []))]
 
 
