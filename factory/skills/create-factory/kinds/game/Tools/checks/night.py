@@ -86,8 +86,15 @@ def compare(project: Path, builds: Path, out: Path, name: str, before: str, comm
 
 
 def make_package(project: Path, builds: Path, commit: str, log: Path) -> None:
-    """Package the checkout. It gets its name when it is whole, so a person and a night that package at the
-    same time can't take each other's away."""
+    """Make the checkout's package the latest, whether or not an earlier run built it."""
+    if not (builds / commit / "built.json").exists():
+        build_package(project, builds, commit, log)
+    (builds / "latest.txt").write_text(commit)  # also when the branch went back to a commit packaged before
+
+
+def build_package(project: Path, builds: Path, commit: str, log: Path) -> None:
+    """The package gets its name when it is whole, so a person and a night that package at the same time
+    can't take each other's away."""
     unfinished, package = builds / f"unfinished-{os.getpid()}", builds / commit
     unreal.empty(unfinished)
     uproject = unreal.project_file(project)
@@ -104,7 +111,6 @@ def make_package(project: Path, builds: Path, commit: str, log: Path) -> None:
             if not left:
                 raise
             time.sleep(1)
-    (builds / "latest.txt").write_text(commit)
 
 
 def drop_old(builds: Path, keep: set[str | None]) -> None:
@@ -138,13 +144,11 @@ def look(project: Path, builds: Path, out: Path, report: dict) -> None:
     commit = report["commit"] = unreal.commit_of(project)
     report["placeholders"] = placeholders.lines(project)
     good, package = builds / "good.txt", builds / commit
+    make_package(project, builds, commit, out / "package.log")
     # `checked` says that a night saw everything play: until then, each night plays the package again
-    built = json.loads((package / "built.json").read_text()) if (package / "built.json").exists() else None
-    if built and built.get("checked"):
+    if json.loads((package / "built.json").read_text()).get("checked"):
         report["note"] = "nothing has merged since the last run, which played and compared everything"
         return
-    if not built:
-        make_package(project, builds, commit, out / "package.log")
     before = read_commit(good, project, builds)
     report["since"], report["merges"] = before, newest_first(project, before)
     for path in sorted((project / "Scenarios").glob("*.json")):

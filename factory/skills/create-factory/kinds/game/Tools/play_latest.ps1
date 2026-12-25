@@ -23,6 +23,7 @@ if ($Shortcut) {
 $latestFile = Join-Path $builds 'latest.txt'
 $commit = if (Test-Path $latestFile) { (Get-Content $latestFile -Raw).Trim() }
 git -C $project fetch --quiet origin
+if ($LASTEXITCODE) { 'Could not reach the server, so there may be newer changes than this knows of.' }
 $newest = git -C $project rev-parse origin/HEAD
 if ($LASTEXITCODE) { throw 'Could not read the newest commit. Run: git remote set-head origin --auto' }
 

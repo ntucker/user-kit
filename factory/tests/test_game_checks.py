@@ -141,7 +141,7 @@ class UnrealTest(unittest.TestCase):
             report.write_text(json.dumps(found), encoding="utf-8-sig")
             with self.assertRaisesRegex(unreal.Failed, words):
                 unreal.judge_tests(report)
-        report.write_text(json.dumps({"succeeded": 2, "succeededWithWarnings": 1, "failed": 0, "tests": []}))
+        report.write_text(json.dumps({"succeeded": 2, "succeededWithWarnings": 1, "failed": 0, "tests": [{"state": "SuccessWithWarnings"}]}))
         self.assertEqual(unreal.judge_tests(report), "3 tests passed")
 
     def test_a_capture_needs_a_picture_and_the_games_own_ok(self):
@@ -205,6 +205,10 @@ class UnrealTest(unittest.TestCase):
                 a_night(ms)
                 self.assertIn(why, look()["scenarios"]["flight"]["why"], "a failure is told every night, not once")
                 self.assertEqual((builds / "good.txt").read_text(), first["commit"])
+            git(project, "checkout", "-q", first["commit"])
+            look()
+            self.assertEqual((builds / "latest.txt").read_text(), first["commit"], "the branch went back to it")
+            git(project, "checkout", "-q", "main")
             speed["result"] = None
             fixed = a_night(10.1)
             with mock.patch.object(unreal, "play", lambda *_: {"frameMsP95": None}):

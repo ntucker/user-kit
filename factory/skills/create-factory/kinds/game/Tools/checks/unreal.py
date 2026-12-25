@@ -96,7 +96,7 @@ def judge_tests(report: Path) -> str:
         raise Failed("the test run wrote no report")
     found = json.loads(report.read_text(encoding="utf-8-sig"))
     passed = found.get("succeeded", 0) + found.get("succeededWithWarnings", 0)
-    failed = [t.get("fullTestPath", "?") for t in found.get("tests", []) if t.get("state") not in ("Success", "Skipped")]
+    failed = [t.get("fullTestPath", "?") for t in found.get("tests", []) if not t.get("state", "").startswith(("Success", "Skipped"))]
     if found.get("failed") or failed:
         raise Failed("tests failed or did not run: " + (", ".join(failed) or "see index.json"))
     if not passed:
