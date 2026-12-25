@@ -29,7 +29,7 @@ A **place** belongs to a work item for as long as its work lasts, often hours. `
 - An item is named `<project>/<number>`, so items of two projects never mix.
 - The order is fair. An item passes an earlier one only if they need none of the same types.
 - An item that needs one more place gives back what it has and waits again. Two items can then never block each other.
-- A place belongs to the agent session that asked for it. When that process has been gone for 30 minutes, the place is free. Running `gate` again is harmless, and tells a session that came back whether it still has its place.
+- A place belongs to the agent session that asked for it. When that process has been gone for 30 minutes, the place is free and the item's editor closes. Running `gate` again is harmless, and tells a session that came back whether it still has its place. A new session that runs it takes over the place and the editor.
 - `computer` and `file:<path>`, which a [queue item](work-queue.md) can also need, take no place here.
 
 A **job** is one command that runs for minutes:
@@ -40,7 +40,7 @@ computer run --kind compile --item game/41 -- Build.bat MyGameEditor Win64 Devel
 
 `--item` is optional. With it, `release` also ends the item's open editor, and cancels one that still waits.
 
-It starts when enough memory and GPU memory are free and no other job holds what it takes. It passes the command's output and exit code through. If the command is killed, everything it started ends with it.
+It starts when enough memory and GPU memory are free and no other job holds what it takes. It passes the command's output and exit code through. If the command fails or is killed, everything it started ends with it. What a command that succeeded left running stays, such as a server that others share.
 
 | Kind | What it waits for |
 | --- | --- |
@@ -48,13 +48,21 @@ It starts when enough memory and GPU memory are free and no other job holds what
 | `package` | No other compile or package runs |
 | `headless` | Memory for an engine that draws nothing |
 | `picture` | Memory and GPU memory for one full render |
-| `editor` | Memory for an open editor |
-| `measure` | The whole computer: other jobs end first, and new ones wait |
+| `editor` | Memory for an open editor. A second one also leaves room for one full render, so open editors never keep all renders waiting |
+| `measure` | The whole computer: other jobs end first, new ones wait, and no other program may be busy on the GPU |
 | `other` | Nothing |
+
+A job can run others inside it, and they use what it already has. For example, an editor job runs a `compile` job, which waits only for other compiles.
+
+| Option of `run` | What it does |
+| --- | --- |
+| `--minutes 30` | Ends the command, with exit code 124, if it runs longer. The wait to start does not count |
+| `--wait-minutes 30` | Gives up, with exit code 75, if the job could not start by then. A `measure` gives up after 60 minutes |
+| `--alone` | Exits with 76 if someone used the computer during a `measure` |
 
 The memory numbers are starting guesses. `~/.factory-computer/jobs.jsonl` lists each job that ran. Set better numbers for a kind under `kinds` in `~/.factory-computer/computer.json`, or for one job with `--memory-mib` and `--gpu-mib`.
 
-A job that can close early, such as an open editor, starts with `--reclaim '["command", "argument"]'`. When another job needs its memory, `computer` runs that command. The command exits with 0 if the job was unused and closes. `COMPUTER_RECLAIM` in its environment says why it is asked: `needed`, or `released` and `session-gone`, which mean that its item is over.
+A job that can close early, such as an open editor, starts with `--reclaim '["command", "argument"]'`. When another job needs its memory, `computer` runs that command. Give it full paths, because it runs in the environment of the session that needs the memory. The command exits with 0 if the job was unused and closes. `COMPUTER_RECLAIM` in its environment says why it is asked: `needed`, or `released` and `session-gone`, which mean that its item is over. Then the job ends after a minute, whatever the answer. An editor that is in use holds back only the job that needs its memory, not the jobs behind it.
 
 ## Settings
 
