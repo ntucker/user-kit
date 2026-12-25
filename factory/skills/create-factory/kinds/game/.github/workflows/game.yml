@@ -153,7 +153,7 @@ jobs:
         run: |
           [ "$PLAN" = success ] || { echo "::error::plan: $PLAN"; exit 1; }
           if [ "$ON" != on ] && [ "$WORKSTATION" = "true skipped" ]; then
-            echo "::error::the workstation's part is off: set the repository variable GAME_CHECK to on, once a runner is online"; exit 1
+            echo "::error::the workstation's part is off: once a runner is online, and with the person's yes, set the repository variable GAME_CHECK to on"; exit 1
           fi
           for each in RULES WORKSTATION; do
             case "${!each}" in
