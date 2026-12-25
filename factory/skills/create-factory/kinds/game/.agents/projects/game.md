@@ -76,9 +76,10 @@ The coordinator does these once, after [Project setup](setup.md):
 2. In a worker, confirm that the `user-kit-gamedev:` skills load, as setup.md does for the web pack, which a
    game can turn off.
 3. In a session on the resource computer, run `Tools/setup_game_computer.ps1`, go through what is missing with
-   the person, then set up the `computer` command and have the person confirm its places. Set up the
+   the person, then set up the `computer` command and have the person confirm its places. Now do "Limited resources"
+   in [Project setup](setup.md), which needs both. Set up the
    runners last, once they are signed in to GitHub.
-4. Have that session make the level from its script, capture the first scenario, and push both for the PR.
-   Then show the person the picture, and offer them the desktop shortcut (`Tools/play_latest.ps1 -Shortcut`,
+4. Have that session make the level from its script, push it, and capture the first scenario to see that it
+   works. The thread opens a PR whose description names that scenario. Then show the person the picture, and offer them the desktop shortcut (`Tools/play_latest.ps1 -Shortcut`,
    run from the checkout that stays, not from a worktree).
 5. Create a daily scheduled task, after the night run, that reads its report as above.
