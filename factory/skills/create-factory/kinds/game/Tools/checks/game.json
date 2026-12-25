@@ -7,7 +7,7 @@
     "args: more options for Unreal; `-game` runs the game instead of the editor. `{folder}` becomes a new, empty folder of this launch, and `{port}` a free network port.",
     "logs, neverLogs: texts that the launch's log must have, or must not have. The log repeats the command line.",
     "tests inside an entry: makes it a group. What stands beside `tests`, also at the top of this file, holds for every launch in it. A launch adds its own `args`, `logs` and `neverLogs` before the group's, and replaces anything else.",
-    "leftOut: the tests that no launch can run, by their path or its first parts, each with the reason. The check warns of any other that no launch ran, if the source has its whole path as text in one of Unreal's test macros."
+    "leftOut, only at the top of this file: the tests that no launch can run, by their path or its first parts, each with the reason. The check warns of any other that no launch ran, if the source has its whole path as text in one of Unreal's test macros."
   ],
   "leftOut": {},
   "tests": [

@@ -256,13 +256,10 @@ class UnrealTest(unittest.TestCase):
             states["crash"] = True
             with self.assertRaisesRegex(unreal.Failed, r"(?s)ended with 3 and wrote no report.*no GPU"):
                 look()
-            self.game_json()
-            with self.assertRaisesRegex(unreal.Failed, "names no tests"):
-                look()
 
     def test_a_group_holds_what_its_launches_share(self):
         alone, first, second = unreal.launches({
-            "args": ["-Quiet"], "leftOut": {}, "tests": [
+            "args": ["-Quiet"], "tests": [
                 {"names": ["Game"]},
                 {"draws": True, "names": ["Game.Play"], "args": ["-game"], "logs": ["ready"], "tests": [{"names": ["Game.Sea"], "args": ["-Calm"]}, {"draws": False}]},
             ],
@@ -306,13 +303,16 @@ class UnrealTest(unittest.TestCase):
     def test_a_mistake_in_game_json_is_named(self):
         self.project()
         started = []
+        self.game_json()
+        with self.assertRaisesRegex(unreal.Failed, "game.json names no tests"):
+            self.one_launch(before=started.append)
         for entry, words in (
             ("Game.Play", "entry 2 is not an object"),
             ({"tests": ["Game.Play"]}, "entry 2, entry 1 is not an object"),
             ({"tests": {}}, "entry 2: `tests` is {}, not a list"),
             ({"map": ["/Game/Sea"]}, "entry 2: `map`"),
             ({"draws": "false"}, "entry 2: `draws`"),
-            ({"leftOut": None}, "entry 2: `leftOut` is null"),
+            ({"leftOut": {"Game.Sea": "needs two players"}}, "entry 2: there is no `leftOut` here"),
             ({"neverLog": ["Fatal error"]}, "entry 2: there is no `neverLog`"),
             ({"tests": []}, "entry 2 names no tests"),
             ({"logs": "ready", "tests": [{"logs": "done"}]}, "entry 2: `logs`"),
@@ -323,6 +323,12 @@ class UnrealTest(unittest.TestCase):
             self.game_json({}, entry)
             with self.subTest(entry), self.assertRaisesRegex(unreal.Failed, words):
                 self.one_launch(before=started.append)
+        self.game_json({}, leftOut=["Game.Sea"])
+        with self.assertRaisesRegex(unreal.Failed, "`leftOut` is not an object"):
+            self.one_launch(before=started.append)
+        unreal.GAME.write_text('{"tests": [{},]}')
+        with self.assertRaisesRegex(unreal.Failed, "game.json of the default branch can't be read"):
+            self.one_launch(before=started.append)
         self.assertEqual(started, [], "no launch is started for a file with a mistake")
 
     def test_a_launch_is_judged_by_its_log_too(self):

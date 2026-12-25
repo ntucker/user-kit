@@ -38,7 +38,7 @@ TEST_MINUTES = 60
 TOO_LONG = 124  # what `computer run --minutes` exits with
 # a test's whole path, as the macros of Unreal's automation tests and specs take it
 TEST = re.compile(r'\b(?:IMPLEMENT_\w*AUTOMATION_TEST\w*|(?:BEGIN_)?DEFINE_SPEC)\s*\([^;")]*"([^".\n][^"\n]*[^".\n])"')
-KEYS = {"tests": list, "names": list, "args": list, "logs": list, "neverLogs": list, "map": str, "draws": bool, "sounds": bool, "leftOut": dict}  # of game.json
+KEYS = {"tests": list, "names": list, "args": list, "logs": list, "neverLogs": list, "map": str, "draws": bool, "sounds": bool}  # of a launch or a group in game.json
 QUIET = ["-unattended", "-nopause", "-nosplash", "-NoSound", "-NoEpicPortal"]
 
 
@@ -132,13 +132,13 @@ def build(uproject: Path, engine: Path, out: Path, game_target: bool) -> None:
 
 
 def read_object(path: Path, writer: str) -> dict:
-    """What the engine or the game wrote, which may be cut off."""
+    """What the engine, the game or a person wrote, which may be cut off or have a mistake."""
     try:
         found = json.loads(path.read_text(encoding="utf-8-sig"))
     except ValueError as error:
-        raise Failed(f"{writer} wrote a {path.name} that can't be read: {error}") from None
+        raise Failed(f"the {path.name} of {writer} can't be read: {error}") from None
     if not isinstance(found, dict):
-        raise Failed(f"{writer} wrote a {path.name} that is not an object")
+        raise Failed(f"the {path.name} of {writer} is not an object")
     return found
 
 
@@ -167,19 +167,21 @@ def judge_tests(report: Path, names: list[str]) -> list[str]:
 def judge_log(log: Path, launch: dict) -> None:
     """Fail when the log lacks a text in `logs` or has one in `neverLogs`."""
     said = log.read_text(encoding="utf-8", errors="replace")
-    problems = [f"its log lacks {text!r}" for text in launch.get("logs", []) if text not in said]
-    problems += [f"its log has {text!r}" for text in launch.get("neverLogs", []) if text in said]
+    problems = [f"its log lacks {text!r}" for text in launch["logs"] if text not in said]
+    problems += [f"its log has {text!r}" for text in launch["neverLogs"] if text in said]
     if problems:
         raise Failed("the tests passed but " + ", ".join(problems))
 
 
-def launches(entry: dict, where: str = "game.json") -> list[dict]:
+def launches(entry: dict, where: str = "game.json", shared: dict = {}) -> list[dict]:
     """The launches an entry stands for. One with `tests` is a group, and what it says holds for each of them."""
     refuse_mistakes(entry, where)
+    added = {key: entry.get(key, []) + shared.get(key, []) for key in ("args", "logs", "neverLogs")}
+    launch = {**shared, **entry, **added}
     if "tests" not in entry:
-        return [entry]
-    shared = {key: value for key, value in entry.items() if key != "tests"}
-    return [with_shared(own, shared) for number, inner in enumerate(entry["tests"], 1) for own in launches(inner, f"{where}, entry {number}")]
+        return [launch]
+    del launch["tests"]
+    return [each for number, inner in enumerate(entry["tests"], 1) for each in launches(inner, f"{where}, entry {number}", launch)]
 
 
 def refuse_mistakes(entry: dict, where: str) -> None:
@@ -191,18 +193,13 @@ def refuse_mistakes(entry: dict, where: str) -> None:
         if key.startswith("//"):
             continue
         if key not in KEYS:
-            raise Failed(f"{where}: there is no `{key}`; a note starts with //")
+            raise Failed(f"{where}: there is no `{key}` here; a note starts with //")
         if not isinstance(value, KEYS[key]):
             raise Failed(f"{where}: `{key}` is {json.dumps(value)}, not a {KEYS[key].__name__}")
         if KEYS[key] is list and key != "tests" and not all(isinstance(text, str) and text for text in value):
             raise Failed(f"{where}: `{key}` is not a list of texts")
     if entry.get("tests") == []:
         raise Failed(f"{where} names no tests to run")
-
-
-def with_shared(own: dict, shared: dict) -> dict:
-    added = {key: own.get(key, []) + shared.get(key, []) for key in ("args", "logs", "neverLogs")}
-    return {**shared, **own, **added}
 
 
 def free_port() -> int:
@@ -214,7 +211,7 @@ def free_port() -> int:
 def options(launch: dict, folder: Path) -> list[str]:
     """What the launch adds right after the project, the only place where Unreal takes a map."""
     port = str(free_port())
-    args = [arg.replace("{folder}", str(folder)).replace("{port}", port) for arg in launch.get("args", [])]
+    args = [arg.replace("{folder}", str(folder)).replace("{port}", port) for arg in launch["args"]]
     return [launch["map"], *args] if launch.get("map") else args
 
 
@@ -253,7 +250,10 @@ def test(uproject: Path, engine: Path, out: Path) -> str:
     hangs ends it, since the others would most likely hang too."""
     empty(out / "tests")
     empty(out / "folders")
-    game = json.loads(GAME.read_text(encoding="utf-8"))
+    game = read_object(GAME, "the default branch")
+    left_out = game.pop("leftOut", {})
+    if not isinstance(left_out, dict):
+        raise Failed("game.json: `leftOut` is not an object")
     passed, problems = [], []
     for number, launch in enumerate(launches(game), 1):
         try:
@@ -266,7 +266,7 @@ def test(uproject: Path, engine: Path, out: Path) -> str:
     if problems:
         raise Failed("\n".join(problems))
     # no failure: game.json is the default branch's, so a pull request that adds a test can't name it yet
-    for name in forgotten_tests(uproject.parent, passed, game.get("leftOut", {})):
+    for name in forgotten_tests(uproject.parent, passed, left_out):
         print(f"::warning::{name} ran in no launch: name it in game.json, or in its `leftOut` with the reason")
     return f"{len(passed)} tests passed"
 
