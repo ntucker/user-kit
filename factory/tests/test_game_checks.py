@@ -24,6 +24,11 @@ def git(cwd, *args):
     return subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false", *args], cwd=cwd, check=True, capture_output=True, text=True).stdout.strip()
 
 
+def write(path, text="x"):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text)
+
+
 class PlanTest(unittest.TestCase):
     def setUp(self):
         folder = tempfile.TemporaryDirectory()
@@ -34,7 +39,7 @@ class PlanTest(unittest.TestCase):
         self.write("Scenarios/start.json", "{}")
         self.commit()
         git(self.repo, "update-ref", "refs/remotes/origin/main", "HEAD")
-        self.body, self.captures, self.head = "Scenarios: flight", {}, None
+        self.body, self.captures, self.head = "Scenarios: flight", {}, None  # no head: the one checked out
         patch = mock.patch.object(plan, "api", self.api)
         patch.start()
         self.addCleanup(patch.stop)
@@ -54,9 +59,7 @@ class PlanTest(unittest.TestCase):
         return " ".join(f"{name}.{plan.checks_version()}" for name in names.split())
 
     def write(self, name, text="x"):
-        path = self.repo / name
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(text)
+        write(self.repo / name, text)
 
     def commit(self, *names):
         for name in names:
@@ -118,15 +121,33 @@ class PlanTest(unittest.TestCase):
         self.assertEqual((found["scenarios"], found["reused"]), (["flight"], {"start": first}))
         self.assertTrue(found["engine"] and found["game_target"])
 
-    def test_a_run_judges_only_the_commit_it_has(self):
-        self.body = "Scenarios: none (only a log line changed)"
-        first = self.commit("Content/a.uasset")
-        self.captures = {first: self.left("passed-editor")}
+    def test_a_run_stops_once_the_pull_request_has_a_newer_commit(self):
+        checked_out = self.commit("Content/a.uasset")
+        self.assertEqual(self.plan()["scenarios"], ["flight"])
+        self.body = "Scenarios: start"
+        self.assertEqual(self.plan()["scenarios"], ["start"], "a new description for the same commit counts")
+        self.head = self.commit("Content/b.uasset")
+        git(self.repo, "checkout", "-q", checked_out)
+        self.refused(f"now at {self.head[:9]}")
+        git(self.repo, "reset", "-q", "--hard", "origin/main")
+        self.commit("README.md")
+        self.refused(f"now at {self.head[:9]}")  # also when nothing in it needs the workstation
+
+    def test_the_diff_leaves_out_what_the_base_branch_gained(self):
+        mine = self.commit("README.md")
+        git(self.repo, "checkout", "-q", "origin/main")
+        git(self.repo, "update-ref", "refs/remotes/origin/main", self.commit("Source/Game/Ship.cpp"))
+        git(self.repo, "checkout", "-q", mine)
         self.assertFalse(self.plan()["engine"])
-        self.body = "Scenarios: flight"
-        self.assertEqual(self.plan()["scenarios"], ["flight"], "a new description of the same commit counts")
-        self.head = "f" * 40
-        self.refused("newer commit")
+
+    def test_a_change_to_the_restore_compiles_the_game_too(self):
+        self.body = "Scenarios: none (only the installer changed)"
+        self.captures = {self.commit("Tools/install_vendor.ps1"): self.left("passed-editor")}
+        self.assertTrue(self.plan()["game_target"], "it can bring other source for a plugin")
+        self.commit("Tools/checks/game.json", "Content/a.uasset")
+        git(self.repo, "rm", "-q", "Tools/install_vendor.ps1")
+        self.commit()
+        self.assertFalse(self.plan()["game_target"], "nothing left that is compiled into it")
 
     def test_the_same_game_is_not_built_twice(self):
         self.body = "Scenarios: none (only a log line changed)"
@@ -147,20 +168,120 @@ class UnrealTest(unittest.TestCase):
         self.addCleanup(folder.cleanup)
         self.folder = Path(folder.name)
 
-    def test_a_run_without_tests_is_not_a_pass(self):
-        report = self.folder / "index.json"
-        for found, words in (
-            ({"succeeded": 0, "failed": 0, "tests": []}, "no tests"),
-            ({"succeeded": 3, "failed": 1, "tests": [{"state": "Fail", "fullTestPath": "Game.Flight"}]}, "Game.Flight"),
-            ({"succeeded": 3, "failed": 0, "tests": [{"state": "NotRun", "fullTestPath": "Game.Dock"}]}, "Game.Dock"),
-            ({"succeeded": 3, "failed": 0, "tests": [{"state": "Skipped", "fullTestPath": "Game.Light"}]}, "Game.Light"),
+    def report(self, states, **counts):
+        """An index.json as Unreal 5.9 writes it, from pairs of a test's path and state."""
+        path = self.folder / "index.json"
+        path.write_text(json.dumps({"succeeded": len(states), "succeededWithWarnings": 0, "failed": 0, "notRun": 0, "inProcess": 0, **counts, "tests": [{"fullTestPath": name, "state": state} for name, state in states]}), encoding="utf-8-sig")
+        return path
+
+    def test_only_a_run_in_which_every_test_passed_is_a_pass(self):
+        fine = [("Game.Flight", "Success"), ("Game.Play.Dock", "Success")]
+        self.assertEqual(unreal.judge_tests(self.report(fine), ["Game.Flight", "game.play"]), 2)
+        for states, counts, names, words in (
+            ([], {}, ["Game"], "Game never ran"),
+            *(([("Game.Hull", state), ("Game.Hull", "Success"), *fine], {}, ["Game"], f"Game.Hull ended as {state}") for state in ("Skipped", "Fail", "NotRun", "InProcess")),
+            (fine, {}, ["Game", "Game.Play.Race"], "Game.Play.Race never ran"),
+            (fine, {}, ["Game.Fli"], "Game.Fli never ran"),
+            *((fine, {count: 1}, ["Game"], f"1 tests counted as {count}") for count in ("failed", "notRun", "inProcess")),
         ):
-            report.write_text(json.dumps(found), encoding="utf-8-sig")
-            with self.assertRaisesRegex(unreal.Failed, words):
-                unreal.judge_tests(report, {})
-        self.assertEqual(unreal.judge_tests(report, {"Game.Light": "it draws, and the tests run without a picture"}), "3 tests passed")
-        report.write_text(json.dumps({"succeeded": 2, "succeededWithWarnings": 1, "failed": 0, "tests": [{"state": "SuccessWithWarnings"}]}))
-        self.assertEqual(unreal.judge_tests(report, {}), "3 tests passed")
+            with self.subTest(words), self.assertRaisesRegex(unreal.Failed, words):
+                unreal.judge_tests(self.report(states, **counts), names)
+        cut_off = self.folder / "index.json"
+        cut_off.write_text('{"tests": [')
+        with self.assertRaisesRegex(unreal.Failed, "can't be read"):
+            unreal.judge_tests(cut_off, ["Game"])
+
+    def launches(self, *tests):
+        path = self.folder / "game.json"
+        path.write_text(json.dumps({"tests": tests}))
+        patch = mock.patch.object(unreal, "GAME", path)
+        patch.start()
+        self.addCleanup(patch.stop)
+
+    def test_every_launch_runs_its_tests_in_its_own_way(self):
+        self.launches({"draws": False}, {"draws": True, "names": ["Game.Play", "Game.Sky"], "args": ["/Game/Sea?Calm", "-game"], "sounds": True})
+        states, started, after_project = {}, [], []
+
+        def run(kind, command, cwd, log, minutes):
+            command = [str(part) for part in command]
+            after_project.append(command[2])
+            started.append((kind, [part for part in ("-game", "-NullRHI", "-RenderOffscreen", "-NoSound") if part in command]))
+            log.parent.mkdir(exist_ok=True)
+            log.write_text("Fatal error: no GPU")
+            if "crash" in states:
+                return 3
+            report = Path(next(part for part in command if part.startswith("-ReportExportPath=")).partition("=")[2])
+            report.mkdir(parents=True)
+            asked = next(part for part in command if part.startswith("-ExecCmds=")).split("RunTests ")[1].split(";")[0].split("+")
+            self.report([(f"{name}.One", states.get(name, "Success")) for name in asked]).rename(report / "index.json")
+            return states.get("exit", 0)
+
+        look = lambda: unreal.test(self.folder / "Game.uproject", self.folder, self.folder / "out")
+        with mock.patch.object(unreal, "run", run):
+            self.assertEqual(look(), "3 tests passed")
+            self.assertEqual(started, [("headless", ["-NullRHI", "-NoSound"]), ("picture", ["-game", "-RenderOffscreen"])])
+            self.assertEqual(after_project[1], "/Game/Sea?Calm", "Unreal opens a map only right after the project")
+            states["exit"] = 5
+            with self.assertRaisesRegex(unreal.Failed, "tests passed but the engine ended with 5"):
+                look()
+            states.update({"Game": "Fail", "Game.Sky": "Skipped"})
+            with self.assertRaisesRegex(unreal.Failed, r"(?s)launch 1: .*Game.One ended as Fail.*launch 2: .*Game.Sky.One ended as Skipped"):
+                look()
+            states["crash"] = True
+            with self.assertRaisesRegex(unreal.Failed, r"(?s)ended with 3 and wrote no report.*no GPU"):
+                look()
+            self.launches()
+            with self.assertRaisesRegex(unreal.Failed, "names no tests"):
+                look()
+
+    def project(self, **scripts):
+        """A game in git, with its own `Tools/<name>.py` files."""
+        project = self.folder / "p"
+        write(project / "Game.uproject", "{}")
+        write(project / ".gitignore", "/Plugins/Vendor/\nBinaries/\nIntermediate/\nDerivedDataCache/\n/Saved/\n")
+        for name, text in scripts.items():
+            write(project / f"Tools/{name}.py", text)
+        git(project, "init", "-q", "-b", "main")
+        git(project, "add", "-A")
+        git(project, "commit", "-qm", "x")
+        return project
+
+    def test_a_clean_leaves_only_what_git_has_and_its_caches(self):
+        project = self.project()
+        write(project / "Plugins/Ours/Ours.uplugin", "{}")
+        write(project / "Plugins/Kit[1]/Kit.uplugin", "{}")
+        git(project, "add", "-A")
+        tracked = {".gitignore", "Game.uproject", "Plugins/Ours/Ours.uplugin", "Plugins/Kit[1]/Kit.uplugin"}
+        caches = {"Binaries/Game.dll", "Intermediate/x.obj", "DerivedDataCache/x", "Plugins/Ours/Binaries/Ours.dll", "Plugins/Kit[1]/Binaries/Kit.dll"}
+        others = {"Backup.uproject", "Saved/log.txt", "Content/New/Binaries/x", "Plugins/Vendor/Vendor.uplugin", "Plugins/Vendor/Binaries/x.dll", "Plugins/Kit1/Binaries/x.dll", "Cloned/x"}
+        for name in caches | others:
+            write(project / name)
+        git(project / "Cloned", "init", "-q")
+        with mock.patch.object(sys, "argv", ["unreal.py", "clean", "--project", str(project)]):
+            self.assertEqual(unreal.main(), 0)
+        self.assertEqual({path.relative_to(project).as_posix() for path in project.rglob("*") if path.is_file() and ".git" not in path.parts}, tracked | caches)
+
+    def test_a_clean_lets_the_game_restore_what_git_leaves_out(self):
+        never_overwrites = "import pathlib; d = pathlib.Path('Plugins/Vendor/Binaries'); d.mkdir(parents=True); (d / 'x.dll').write_text('new')"
+        project = self.project(restore=never_overwrites)
+        write(project / "Plugins/Vendor/Binaries/x.dll", "an earlier pull request's")
+        for _ in range(2):
+            unreal.clean(project)
+            self.assertEqual((project / "Plugins/Vendor/Binaries/x.dll").read_text(), "new")
+
+    def test_what_was_restored_is_newer_than_the_caches(self):
+        unpacks_an_old_file = "import os, pathlib; p = pathlib.Path('Plugins/Vendor/Vendor.h'); p.parent.mkdir(parents=True); p.write_text('x'); os.utime(p, (1, 1))"
+        project = self.project(restore=unpacks_an_old_file)
+        cache = project / "Intermediate/Game.obj"
+        write(cache)
+        os.utime(cache, (1000, 1000))
+        unreal.clean(project)
+        self.assertGreater((project / "Plugins/Vendor/Vendor.h").stat().st_mtime, 1000)
+        self.assertEqual(cache.stat().st_mtime, 1000)
+
+    def test_a_restore_that_fails_fails_the_check(self):
+        with self.assertRaisesRegex(unreal.Failed, "restore.py ended with 3"):
+            unreal.clean(self.project(restore="raise SystemExit(3)"))
 
     def test_a_capture_needs_a_picture_and_the_games_own_ok(self):
         judge = lambda: unreal.judge_capture(self.folder, "flight")
@@ -312,12 +433,7 @@ class UnrealTest(unittest.TestCase):
         self.assertIn("median frame 10.0 to 10.1 ms; 95th percentile frame 10.0 to 10.1 ms", night.as_text(fixed))
 
     def test_a_night_that_fails_still_reports(self):
-        project = self.folder / "p"
-        project.mkdir()
-        git(project, "init", "-q", "-b", "main")
-        (project / "Game.uproject").write_text("{}")
-        git(project, "add", "-A")
-        git(project, "commit", "-qm", "x")
+        project = self.project()
         done = subprocess.run([sys.executable, CHECKS / "night.py", "--project", project, "--builds", self.folder / "b", "--out", self.folder / "o"], capture_output=True, text=True)
         self.assertEqual(done.returncode, 1, done.stderr)
         report = json.loads((self.folder / "o/report.json").read_text())

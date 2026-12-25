@@ -1,6 +1,6 @@
 ---
 name: unreal-live-editor
-description: "Open, connect to, and close your own running Unreal editor from the command line, on Windows. Use when an agent needs a running Unreal editor to work in, when starting one without a window, when Unreal's MCP server is unreachable or answers for the wrong project, when several editors or checkouts share a computer, when choosing between a live compile and a normal build, or when an editor hangs or won't close. Not for the work inside a connected editor (actors, Blueprints, materials), which Epic's Unreal skills or the editor's own tool descriptions cover."
+description: "Open, connect to, live-compile into, and close your own running Unreal editor from the command line, on Windows. Use when an agent needs a running Unreal editor to work in, when starting one without a window, when Unreal's MCP server is unreachable or answers for the wrong project, when several editors or checkouts share a computer, when choosing between a live compile and a normal build, or when an editor hangs or won't close. Not for the work inside a connected editor (actors, Blueprints, materials), which Epic's Unreal skills or the editor's own tool descriptions cover."
 ---
 
 # Your own live Unreal editor
@@ -33,14 +33,16 @@ Each checkout's editor has an address of its own; the default port, 8000, may be
 
 ## What it holds
 
-Measured in the same game, once open. Peaks were not measured.
+Measured in the same game, once open.
 
 | Picture | Commit memory | GPU memory |
 |---|---|---|
 | None | about 2.4 GB | none |
 | 1280 × 540, game playing | about 15 GB | 4 to 5 GB |
 
-At that size the GPU was 41% busy without a frame cap, 16% at 30 frames a second, and 6% at 10, so GPU memory limits how many small editors fit side by side. With `--view none`, creating a new material failed.
+At that size the GPU was about 40% busy without a frame cap, 16% at 30 frames a second, and 6% at 10, so GPU memory limits how many small editors fit side by side. With `--view none`, creating a new material failed.
+
+On a small test project, an editor with no picture peaked at 2.8 GB. The first live compile in a fresh checkout took another 10 GB for a moment.
 
 A computer that several agents share may have the factory plugin's `computer` command, set up in `~/.factory-computer`. The script then opens the editor through it, once there is memory. It reserves 4 GB for an editor with no picture, and the computer's own setting for one with a picture. Once you have measured your editor's peak, give that with `--memory-mib` and `--gpu-mib`.
 
@@ -48,7 +50,7 @@ A computer that several agents share may have the factory plugin's `computer` co
 
 `live_editor.py compile` saves, because a live compile can crash the editor, then compiles and reports the compiler's output. If something can't be saved, it compiles nothing and names it. Starting a game through `call` does the same.
 
-- The first one turns Live Coding on. From then until the editor closes, normal builds of **every** checkout on that engine install are refused unless the computer is set up to allow them. Skill "unreal-project" has the setting.
+- The first one turns Live Coding on. From then until the editor closes, no other checkout on that engine install can build its editor or a package, unless the computer is set up to allow it. Skill "unreal-project" has the setting.
 - It suits function bodies, and headers in most cases. Constructors, default values of objects that already exist, new modules, and build-rule changes need a restart. New source files are untested here.
 - The change lives only in the running editor. Build normally after closing it, or the next editor opens with the old code and no warning.
 - Unreal warns that a package can fail if an asset was saved with a type changed this way. A normal build and a reload of the asset settle it.

@@ -55,7 +55,7 @@ LIVE = "LiveCodingToolset.LiveCodingToolset"
 STARTS_PLAY = re.compile(r"(?!Is|Stop|End|Get).*(?:PIE|PlayIn|Simulate)")
 ADDRESS_KEEP = 60  # minutes an editor stays after `address`, for calls this script can't see
 VIEW = "1280x540"
-NO_VIEW_MIB = 4096  # reserved when it draws nothing, where 2.4 to 2.9 GiB was seen in use; with a picture, the computer's own number for editors
+NO_VIEW_MIB = 4096  # reserved when it draws nothing, where a small project peaked at 2.8 GiB; with a picture, the computer's own number for editors
 # a server that every editor on the computer shares, though one of them started it
 FOR_ALL = ("zenserver.exe",)
 BUSY = "another `start` is at work in this checkout, or its editor is just closing"
@@ -626,7 +626,8 @@ def compiler_held(place: Place):
         return
     place.turn.write_text("asked")
     place.watcher.write_text(MARK)
-    turn = subprocess.Popen(computer_job("compile", [], [*THIS, "opening"]))
+    # it compiles nothing, so it takes no memory, whatever this computer sets for a compile
+    turn = subprocess.Popen(computer_job("compile", ["--memory-mib", "0", "--gpu-mib", "0"], [*THIS, "opening"]))
     try:
         while "held" not in place.turn.read_text():
             if turn.poll() is not None:

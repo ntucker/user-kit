@@ -29,7 +29,7 @@ NAME = re.compile(r"^[a-z0-9][a-z0-9-]*$")
 WORKFLOW = "game.yml"
 PAGES = 5  # of 100 runs each, to look for earlier results in
 CHECKS = Path(__file__).parent
-NATIVE = ("Source/*", "Rules/*", "Plugins/*/Source/*", "*.uproject", "*.uplugin")
+NATIVE = ("Source/*", "Rules/*", "Plugins/*/Source/*", "*.uproject", "*.uplugin", "Tools/*")  # Tools/restore.py can bring a plugin's source
 
 
 class Refused(Exception):
@@ -69,9 +69,9 @@ def git(checkout: Path, *args: str) -> str:
     return subprocess.run(["git", "-c", "core.quotePath=false", *args], cwd=checkout, check=True, capture_output=True, encoding="utf-8", errors="replace").stdout
 
 
-def changed(checkout: Path, since: str, dots: str = "...") -> list[str]:
+def changed(checkout: Path, since: str) -> list[str]:
     # both names of a renamed file count
-    return git(checkout, "diff", "--no-renames", "--name-only", f"{since}{dots}HEAD").splitlines()
+    return git(checkout, "diff", "--no-renames", "--name-only", f"{since}..HEAD").splitlines()
 
 
 def api(path: str) -> list | dict:
@@ -117,7 +117,7 @@ def earlier_runs(repo: str, checkout: Path, base: str, scenarios: list[str], nat
     proofs = {"passed-game"} if native else {"passed-game", "passed-editor"}
     runs = runs_by_commit(repo)
     for commit in git(checkout, "rev-list", "--first-parent", f"{base}..HEAD").split():
-        since = changed(checkout, commit, dots="..")
+        since = changed(checkout, commit)
         open_ones = {name for name in open_ones if not affecting(since, reach, name)}
         may_prove = not proven and not affecting(since, reach)
         if not open_ones and not may_prove:  # then no older commit counts either
@@ -134,19 +134,20 @@ def earlier_runs(repo: str, checkout: Path, base: str, scenarios: list[str], nat
 def plan(repo: str, number: int, checkout: Path) -> dict:
     reach = json.loads(REACH.read_text(encoding="utf-8"))
     pull = api(f"repos/{repo}/pulls/{number}")
-    # a run that starts late must not judge this commit by what the pull request says about a newer one
-    if pull["head"]["sha"] != git(checkout, "rev-parse", "HEAD").strip():
-        raise Refused("the pull request has a newer commit, whose own run decides")
-    base = f"origin/{pull['base']['ref']}"
+    head = git(checkout, "rev-parse", "HEAD").strip()
+    if pull["head"]["sha"] != head:  # a late or repeated run: the description read here is about another commit
+        raise Refused(f"the pull request is now at {pull['head']['sha'][:9]}, so this run for {head[:9]} stops")
+    base = git(checkout, "merge-base", f"origin/{pull['base']['ref']}", head).strip()  # stays the same while the branch moves on
     paths = changed(checkout, base)
     result = {"rules": any(matches(p, ("Rules/*",)) for p in paths), "engine": False, "game_target": False, "scenarios": [], "reused": {}, "passed": "", "evidence": ""}
-    if not affecting(paths, reach):
+    reaching = affecting(paths, reach)
+    if not reaching:
         return result
     names = named_scenarios(pull["body"])
     for name in names:
         if not (checkout / "Scenarios" / f"{name}.json").is_file():
             raise Refused(f"there is no Scenarios/{name}.json")
-    native = any(matches(p, NATIVE) for p in paths)
+    native = any(matches(p, NATIVE) for p in reaching)
     checks = checks_version()
     result["reused"], proven = earlier_runs(repo, checkout, base, names, native, reach, checks)
     result["scenarios"] = [name for name in names if name not in result["reused"]]
