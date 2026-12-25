@@ -4,9 +4,10 @@ For queue items with `needs`: work that holds something other work also wants.
 
 - `file:<path>`: a file whose edits can't be merged. The queue refuses two open items that could
   change it at once and names the other one. If that item is queued or its PR is still a draft, and
-  both would land by the same rule, the request joins it: add it to that item's brief, with its files in
-  the item's `needs`, and message the item's thread if it runs. Otherwise the new item waits on it. The
-  rest of this page is not about files.
+  both would land by the same rule, the request joins it: one update adds the request to that item's
+  brief and everything it needs or waits on to the item; message the item's thread if it runs. If the
+  queue refuses that update, or the request can't join, the new item keeps all its needs and waits on
+  each item the queue names. The rest of this page is not about files.
 - `computer`: the work runs on the resource computer `PROJECTS.md` names, and holds no place there.
 - A type that computer has, such as `gpu`: the work holds one place of it from the gate until its PR
   no longer needs the computer. `computer status` there lists the types.
@@ -55,6 +56,8 @@ An hourly scheduled task ([Project setup](setup.md)) looks for a running item wh
 been silent for an hour without saying what it waits for. The coordinator first asks that thread to go
 on. If it can't, it gives the item to a new thread, which works on from the item's branch and PR: it sets
 the item's thread to itself and starts at step 1, so the place, if still held, passes to its session.
+That session first looks in the item's worktree and in `computer status` for what the earlier one left:
+it commits work that was never pushed, and waits for or ends a job still running.
 
 The same task compares the queue with `computer status`, read by a session on the computer, when an item
 that needs a type ended or has waited at the gate for an hour. An item that is done, dropped or waiting
