@@ -17,10 +17,10 @@ unchanged (then the repository removed it).
 --kind <kind>   also take the files only that kind of project has (`kinds/<kind>/`, such as `game`). They
                 are recorded in `template-version-<kind>` beside the other record, and every later run
                 updates both sets.
---record        write the current template version and change nothing else: for a repository whose
-                own process files were brought level with the template by hand.
---base <commit> merge from the templates at that kit commit, when the recorded version is no longer
-                in the kit's history.
+--record        write the current template version where none is recorded, and change nothing else: for
+                a repository whose own process files were brought level with the template by hand.
+--base <commit> merge from the templates at that kit commit, for each set whose recorded version is no
+                longer in the kit's history.
 
 Templates come from a fresh clone of the kit, so the recorded version can be found in its history.
 """
@@ -42,6 +42,7 @@ TEMPLATES = "factory/skills/create-factory/templates"
 FORMER = ("skills/create-factory/templates",)  # where older kit commits keep them
 KINDS = "factory/skills/create-factory/kinds"
 RECORD = ".agents/projects/template-version"
+KIND_RECORD = re.compile(r"template-version-([a-z0-9]+(?:-[a-z0-9]+)*)")
 SECTIONS = ("README.md",)
 UNMARKED = "If the file already had this section without the marker lines, move its values and added lines into the new copy and delete the old one."
 REMARKED = "Its last line changed: if this repository had added lines to the section after the old last line, move them inside the closing marker."
@@ -79,7 +80,8 @@ class TemplateSet:
 
 def sets_of(repo: Path, kind: str | None) -> list[TemplateSet]:
     """The sets this repository takes: the shared one, and each kind it has a record of or now asks for."""
-    kinds = {path.name.removeprefix("template-version-") for path in (repo / RECORD).parent.glob("template-version-*")}
+    records = (repo / RECORD).parent.glob("template-version-*")
+    kinds = {found[1] for path in records if (found := KIND_RECORD.fullmatch(path.name))}
     return [TemplateSet(), *map(TemplateSet, sorted(kinds | ({kind} if kind else set())))]
 
 
@@ -89,21 +91,20 @@ def files_of(kit: Path, tree: str) -> dict[str, str]:
 
 
 def base_tree(kit: Path, templates: TemplateSet, recorded: str, base_commit: str | None) -> str:
-    """The templates tree to merge from: the one at `base_commit` when given, else the recorded one."""
+    """The templates tree to merge from: the recorded one, or when the kit has none such, the one at `base_commit`."""
+    kind = subprocess.run(["git", "cat-file", "-t", recorded], cwd=kit, capture_output=True, text=True).stdout.strip()
+    if kind == "tree" and git(kit, "ls-tree", "--name-only", recorded, "--", templates.always).strip():
+        return recorded
     if base_commit:
         tree = templates.tree(kit, base_commit)
         if tree is None:
             sys.exit(f"{base_commit} has no {templates.folders[0]}: name a kit commit that has the templates.")
         return tree
-    if subprocess.run(["git", "cat-file", "-t", recorded], cwd=kit, capture_output=True, text=True).stdout.strip() != "tree":
-        sys.exit(
-            f"Template version {recorded} is not in the history of the {BRANCH} branch of {KIT}. If this repository's "
-            "process came from another branch of the kit, update it with the create-factory skill from that branch. "
-            f"Otherwise pass --base <the {BRANCH} commit whose templates it last took>, found by the date the record last changed."
-        )
-    if not git(kit, "ls-tree", "--name-only", recorded, "--", templates.always).strip():
-        sys.exit(f"Template version {recorded} is not a templates folder: pass --base <the kit commit whose templates this repository last took>.")
-    return recorded
+    sys.exit(
+        f"{templates.record} names version {recorded}, which is no version of {templates.folders[0]} on the {BRANCH} branch of "
+        f"{KIT}. If this repository's process came from another branch of the kit, update it with the create-factory skill from "
+        f"that branch. Otherwise pass --base <the {BRANCH} commit whose templates it last took>, found by the date the record last changed."
+    )
 
 
 def merge_text(ours: str, base: str, theirs: str, tmp: Path) -> tuple[str, bool]:
@@ -274,26 +275,33 @@ def main() -> None:
         if behind and not args.record and git(repo, "status", "--porcelain", "--", *names, *recorded).strip():
             sys.exit("Commit the process files first, so the merge can be reviewed and undone.")
 
-        changed, unrecorded = False, []
-        for templates, new_id, new in latest:
-            if not args.record:
-                old_id = recorded.get(templates.record)
-                if old_id == new_id:
+        if args.record:
+            for templates, new_id, _ in latest:
+                if templates.record in recorded:
                     continue
-                changed = True
-                if old_id is None:
-                    if not add_all(repo, new):
-                        unrecorded.append(templates.record)
-                        continue
-                else:
-                    merge_all(repo, files_of(kit, base_tree(kit, templates, old_id, args.base)), new, tmp)
+                if not (repo / templates.always).exists():
+                    sys.exit(f"Not recorded: this repository has no {templates.always}, so it never took these templates. Run without --record first.")
+                write(repo / templates.record, new_id + "\n")
+                print(f"recorded  {templates.record}")
+            return
+        due = [(t, new_id, new) for t, new_id, new in latest if recorded.get(t.record) != new_id]
+        # every base is found before anything is written, so a run that can't finish changes nothing
+        bases = {t.record: files_of(kit, base_tree(kit, t, recorded[t.record], args.base)) for t, _, _ in due if t.record in recorded}
+        kept = []
+        for templates, new_id, new in due:
+            if templates.record in bases:
+                merge_all(repo, bases[templates.record], new, tmp)
+            elif not add_all(repo, new):
+                kept.append(templates)
+                continue
             write(repo / templates.record, new_id + "\n")
-        if not changed and not args.record:
+        if not due:
             print("Already at the newest template.")
-        if behind and not args.record:
+        if behind:
             print(AFTER_UPDATE)
-        if unrecorded:
-            sys.exit(f"Not recorded ({', '.join(unrecorded)}): bring what was kept level with the template, then rerun with --record.")
+        if kept:
+            again = " ".join(["--record", *(f"--kind {args.kind}" for t in kept if t.record.endswith(f"-{args.kind}"))])
+            sys.exit(f"Not recorded ({', '.join(t.record for t in kept)}): bring what was kept level with the template, then rerun with {again}.")
         if unresolved(repo, names):
             sys.exit(1)
 

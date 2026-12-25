@@ -93,6 +93,42 @@ class SyncTest(unittest.TestCase):
         self.assertIn("CONFLICT", self.sync(code=1))
         self.assertIn("Resolve the conflict markers first", self.sync(code=1))
 
+    def test_files_a_repository_had_are_recorded_only_when_it_says_so(self):
+        self.kit_file("kinds/game/.agents/projects/game.md", "one\n")
+        self.set_up()
+        (self.repo / RECORDS / "game.md").write_text("mine\n")
+        self.commit(self.repo)
+        self.assertIn("rerun with --record --kind game", self.sync("--kind", "game", code=1))
+        self.sync("--kind", "game", "--record")
+        self.assertTrue((self.repo / RECORDS / "template-version-game").exists())
+
+    def test_recording_never_moves_a_version_or_records_files_that_are_not_there(self):
+        self.kit_file("kinds/game/.agents/projects/game.md", "one\n")
+        self.set_up()
+        self.assertIn("never took", self.sync("--kind", "game", "--record", code=1))
+        before = self.read(f"{RECORDS}/template-version")
+        self.kit_file("templates/new.md", "x\n")
+        self.sync("--record")
+        self.assertEqual(self.read(f"{RECORDS}/template-version"), before)
+
+    def test_a_base_serves_only_the_set_whose_version_is_lost(self):
+        start = git(self.kit, "rev-parse", "HEAD").strip()
+        self.kit_file("kinds/game/.agents/projects/game.md", "one\n")
+        self.set_up("--kind", "game")
+        (self.repo / RECORDS / "template-version").write_text("0" * 40 + "\n")
+        self.commit(self.repo)
+        self.kit_file("kinds/game/.agents/projects/game.md", "two\n")
+        self.kit_file("templates/new.md", "x\n")
+        self.assertIn("pass --base", self.sync(code=1))
+        self.assertEqual(git(self.repo, "status", "--porcelain"), "")
+        self.sync("--base", start)
+        self.assertEqual((self.read("new.md"), self.read(f"{RECORDS}/game.md")), ("x\n", "two\n"))
+
+    def test_a_file_that_only_looks_like_a_record_is_left_alone(self):
+        self.set_up()
+        (self.repo / RECORDS / "template-version-game.orig").write_text("x\n")
+        self.assertIn("Already at the newest", self.sync())
+
     def test_no_kind_replaces_a_shared_file(self):
         shared = {p.relative_to(SKILL / "templates") for p in (SKILL / "templates").rglob("*") if p.is_file()}
         for kind in (SKILL / "kinds").glob("*"):
