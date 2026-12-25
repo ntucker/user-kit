@@ -1,19 +1,18 @@
 # Game process
 
-What a game changes in how work is done and proven. The rest is `PROJECTS.md`, and
-[Limited resources](limited-resources.md) for anything on the resource computer.
+What a game changes in how work is done and proven. For anything on the resource computer, also read
+[Limited resources](limited-resources.md).
 
 ## Daily work
 
 - Work in one open editor of your own: edit, compile into it, look, repeat. A PR never needs a
   package.
 - Show the person what you already have on screen. Start nothing only to make a picture for them.
-- Judge a look in motion, at the size `GOALS.md` says the game is played. Any other question gets the
-  cheapest run that answers it, often one that draws nothing.
+- Judge a look in motion, at the size `GOALS.md` says the game is played. Answer any other question with
+  the cheapest run that can, often one that draws nothing.
 - A stand-in for an asset or effect is an asset of its own, with a text file `<asset>.placeholder.txt`
   beside it that says what it stands for. Queue the finished one, waiting on your PR, and name that
   item in the file. `python Tools/checks/placeholders.py --release` fails while any is left.
-- An unmergeable file that a script makes is never merged: merge the script, then make the file again.
 
 ## What a PR shows
 
@@ -28,12 +27,12 @@ The check reads the line again whenever the description changes.
 
 - Close your editor before you push: the check needs the memory.
 - The pictures are in the run's `evidence-…` artifact, or in the earlier run that the `plan` job lists
-  under `reused`. The last reviewer judges those files, and `result.json` beside them, against the contract. A picture
-  can't show motion, sound or feel: the PR says how the worker checked those.
+  under `reused`. The last reviewer judges them, and `result.json` beside them, against the contract. A
+  picture can't show motion, sound or feel: the PR says how the worker checked those.
 - An earlier capture stays valid while nothing that could affect its scenario changed.
   `Tools/checks/reach.json` lists what can't affect one. Add a path only when you can say why.
-- Git can't merge two versions of an unmergeable file. When it reports such a conflict with `main`, merge
-  `main`, make the file again from its script, and push.
+- When an unmergeable file conflicts with `main`, merge `main`, make the file again from its script, and
+  push.
 
 `Tools/checks/` and `.github/workflows/game.yml` decide what counts as passing. The check uses the copies
 on `main`, so a change to them is proven only after it lands, and a PR with one waits for the person.
@@ -50,12 +49,16 @@ differently when it is checked.
 ## Every night
 
 The workflow `Game night run` packages `main`, plays every scenario, and compares its speed with the last
-good package. The scheduled project task reads its report and the pictures beside it. It queues one item for
-each scenario that broke, became slower, or shows a defect, unless an open item covers it, naming the merges since the last good
-package; the worker who takes it finds which merge did it. These items land as follow-ups. A run that
-failed, or no report for the newest commit on `main`, is an item too. The comparison stays with the last good
-package until the speed is back. If the person accepts the slower speed, a session on the resource computer
-writes the new commit into `good.txt`, beside the packages.
+good package. The scheduled project task reads its report and the pictures beside it, and queues an item,
+unless an open one covers it, for:
+
+- each scenario that broke, became slower, or shows a defect. The item names the merges since the last good
+  package, and the worker who takes it finds which one did it;
+- a run that failed, or no report for the newest commit on `main`.
+
+These items land as follow-ups. The comparison stays with the last good package until the speed is back. If
+the person accepts the slower speed, a session on the resource computer writes the new commit into
+`good.txt`, beside the packages.
 
 `Tools/play_latest.ps1` starts the newest package and shows its commit. What the person says about it in the
 project chat becomes a queue item with that commit.
