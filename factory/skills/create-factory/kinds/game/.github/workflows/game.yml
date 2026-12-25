@@ -67,7 +67,7 @@ jobs:
     if: needs.plan.outputs.engine == 'true'
     concurrency: # so that a newer commit also ends a repeated run's work, and never the other way round
       group: game-workstation-${{ github.event.pull_request.number }}
-      cancel-in-progress: ${{ github.run_attempt == 1 }}
+      cancel-in-progress: ${{ github.run_attempt == 1 && github.event.action != 'edited' }}
     runs-on: [self-hosted, windows, unreal]
     timeout-minutes: 720 # most of it may be waiting for the computer
     defaults:
