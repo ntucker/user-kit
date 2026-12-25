@@ -52,7 +52,7 @@ It adds `PROJECTS.md`, `.agents/projects/`, `docs/plans/README.md`, `docs/contri
 2. A PR preview comes from whatever hosts the repository's site. Its line gives the address for a PR and the signal that the preview serves the head (a bot comment or a deployment that names the commit), since autoland waits on that signal. Add the preview deploy if the repository has a site and lacks it.
 3. The README says how to build and run the project locally as CI does.
 
-If the script says it `kept` a file or section, the repository already had process files of its own, and it recorded no version. Ask the person whether to bring them level with the template; if yes, rewrite each kept one as the template with the repository's values and rules, then run the script again with `--record`.
+If the script says it `kept` a file or section, the repository already had process files of its own, and it recorded no version. Ask the person whether to bring them level with the template; if yes, rewrite each kept one as the template with the repository's values and rules, then run the script again as it says.
 
 ## Delivering
 
