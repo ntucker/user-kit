@@ -14,7 +14,8 @@ worse: the report says so, and a worker reads it. Exits 1 when it could not look
     python <speed> --old <package> --new <package> --scenario <name> --project <checkout> --out <file>
 
 It plays both packages itself, while nothing else runs on the computer, and writes {"slower": true or false,
-"text": <what it found, for the report>} to the file. When it can't tell, it exits with an error or writes
+"text": <what it found, in one line>} to the file. It starts each game as a `picture` job, as `unreal.play` does:
+the `computer` command takes any other game that closes for a person at the computer. When it can't tell, it exits with an error or writes
 {"unfinished": <why>}, and the next night compares again.
 """
 
@@ -113,7 +114,7 @@ def measure_with(script: Path, old: Path, new: Path, project: Path, name: str, o
         return {"unfinished": str(found["unfinished"])}
     if type(found.get("slower")) is not bool or not isinstance(found.get("text"), str):
         return {"unfinished": f"{script.name} did not write `slower` as true or false, and `text`"}
-    return {"slower": found["slower"], "text": found["text"]}
+    return {"slower": found["slower"], "text": " ".join(found["text"].split())}
 
 
 def newest_first(project: Path, since: str | None) -> list[str]:

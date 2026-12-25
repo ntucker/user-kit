@@ -444,7 +444,7 @@ class UnrealTest(unittest.TestCase):
         write(project / "Scenarios/flight.json", '{"size": [640, 360], "minutes": 1, "measure": true}')
         git(project, "add", "-A")
         git(project, "commit", "-qm", "a scenario")
-        self.own(guard="import subprocess, sys; sys.exit(subprocess.run(sys.argv[sys.argv.index('--') + 1:]).returncode)", speed="")
+        self.own(speed="")
         commit = git(project, "rev-parse", "HEAD")
         with mock.patch.object(night, "play_packaged", lambda *_: {"ok": True}), mock.patch.object(night, "compare", lambda *_: {"slower": False, "text": "as fast"}):
             found = night.play_and_compare(project, self.folder, self.folder, Path("flight.json"), commit, "new")
@@ -488,9 +488,13 @@ class UnrealTest(unittest.TestCase):
         self.assertEqual(night.compare(self.folder, self.folder, self.folder, "flight", 1, "a", "b"), {"unfinished": "the computer stayed busy"})
 
     def test_a_named_script_must_be_beside_the_checks(self):
-        self.own(guard="")
-        for named in ("gone.py", "../guard.py", str(CHECKS / "unreal.py")):
-            (self.folder / "game.json").write_text(json.dumps({"guard": named}))
+        write(self.folder / "checks/game.json")
+        write(self.folder / "outside.py")
+        patch = mock.patch.object(unreal, "GAME", self.folder / "checks/game.json")
+        patch.start()
+        self.addCleanup(patch.stop)
+        for named in ("gone.py", "../outside.py", 5, str(CHECKS / "unreal.py")):
+            unreal.GAME.write_text(json.dumps({"guard": named}))
             with self.subTest(named), self.assertRaisesRegex(unreal.Failed, "not a file beside it"):
                 unreal.guard()
 
@@ -499,7 +503,7 @@ class UnrealTest(unittest.TestCase):
             self.own(speed=f"import sys, json, pathlib; a = dict(zip(sys.argv[1::2], sys.argv[2::2])); out = pathlib.Path(a['--out'])\n{source}")
             return night.measure_with(unreal.own_script("speed"), Path("old"), Path("new"), self.folder, "flight", self.folder)
 
-        found = answer("out.write_text(json.dumps({'slower': True, 'text': a['--old'] + ' to ' + a['--new']}))")
+        found = answer("out.write_text(json.dumps({'slower': True, 'text': a['--old'] + '\\nto ' + a['--new']}))")
         self.assertEqual(found, {"slower": True, "text": "old to new"})
         report = {"commit": "x", "placeholders": [], "scenarios": {"flight": {"played": True, "speed": found}}}
         self.assertIn("- flight: plays; old to new (SLOWER)", night.as_text(report))

@@ -109,7 +109,7 @@ $computer = if ($env:COMPUTER_HOME) { $env:COMPUTER_HOME } else { Join-Path $HOM
 $guarded = (Test-Path "$computer\computer.py") -and (Test-Path "$computer\computer.json")
 $own = (Get-Content "$PSScriptRoot\checks\game.json" -Raw | ConvertFrom-Json).guard
 if ($own) {
-    $guarded = Test-Path "$PSScriptRoot\checks\$own"
+    $guarded = Test-Path "$PSScriptRoot\checks\$own" -PathType Leaf
     Show $(if ($guarded) { 'found' } else { 'recommended' }) 'own job guard' "Tools\checks\$own"
 }
 elseif ($guarded) { Show 'found' 'computer command' $computer }

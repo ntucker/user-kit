@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run Unreal on the project for a check. Every heavy step goes through the shared `computer` command or the project's own guard.
+"""Run Unreal on the project for a check. Every heavy step goes through the computer's job guard.
 
     python unreal.py clean --project <checkout>
     python unreal.py build --project <checkout> [--game-target]
@@ -14,8 +14,9 @@ beside it, that is started in place of the `computer` command:
     python <guard> run --kind <kind> --minutes <limit> [--alone] -- <command>
 
 It runs the command when the computer has room, hands on its output, and exits with its exit code, or with 75 when the
-computer stayed busy, 76 when a person used the computer during an `--alone` job, and 124 when it ended the job at the
-limit, which counts from the command's start. `--alone` keeps every other job out, but a job started inside it runs.
+computer stayed busy, 76 when a person used the computer during an `--alone` job, and 124 when it ended the job, with
+all that it started, at the limit. The limit counts from the command's start. `--alone` keeps every other job out, but
+a job started inside it runs.
 
 A scenario is `Scenarios/<name>.json`: {"size": [width, height], "minutes": <longest it may run>}.
 The game plays it when started with `-Scenario=<name> -CaptureDir=<folder>`: it runs at a fixed step
@@ -56,7 +57,7 @@ def own_script(part: str) -> Path | None:
     named = json.loads(GAME.read_text(encoding="utf-8")).get(part)
     if named is None:
         return None
-    script = GAME.parent / named
+    script = GAME.parent / str(named)
     if script.parent != GAME.parent or not script.is_file():
         raise Failed(f"game.json names {named} as `{part}`, but that is not a file beside it")
     return script
