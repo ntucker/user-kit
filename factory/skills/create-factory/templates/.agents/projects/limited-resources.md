@@ -48,7 +48,7 @@ instructions.
    after each push, or the commit it branched from before the first. An open editor saves before the last
    push, since the PR lands without what comes later. For the review after a push, the thread
    fetches the branch and passes those two commits as the range, in a checkout of the second.
-4. Once the PR merges, closes, or waits only for the person, have the session close its editor, let its
+4. Once the PR merges, closes, or waits only for the person, have the session close its editor (or cancel one that still waits), let its
    other jobs in `computer status` end, push what is left (or, after a merge, report it as new work),
    run `computer release <item>` and only then remove its worktree, which a running or queued job still
    needs. Then end it with `stop_remote_control`. Later work on the item starts again at step 1, as does a session that was away: `computer gate` returns at once
