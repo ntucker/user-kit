@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run Unreal on the project for a check. Every heavy step goes through the shared `computer` command.
+"""Run Unreal on the project for a check. Every heavy step goes through the shared `computer` command or the project's own guard.
 
     python unreal.py clean --project <checkout>
     python unreal.py build --project <checkout> [--game-target]
@@ -8,7 +8,14 @@
 
 `clean` deletes everything in the checkout that git does not track, except caches, and then runs the game's own
 `Tools/restore.py`, if there is one: it makes what the game needs that is not in git, such as a licensed plugin.
-`game.json` beside this file says how the game's tests are started.
+`game.json` beside this file says how the game's tests are started. Its `guard` names a script of the project's own,
+beside it, that is started in place of the `computer` command:
+
+    python <guard> run --kind <kind> --minutes <limit> [--alone] -- <command>
+
+It runs the command when the computer has room, hands on its output, and exits with its exit code, or with 75 when the
+computer stayed busy, 76 when a person used the computer during an `--alone` job, and 124 when it ended the job at the
+limit, which counts from the command's start. `--alone` keeps every other job out, but a job started inside it runs.
 
 A scenario is `Scenarios/<name>.json`: {"size": [width, height], "minutes": <longest it may run>}.
 The game plays it when started with `-Scenario=<name> -CaptureDir=<folder>`: it runs at a fixed step
@@ -43,6 +50,23 @@ class Failed(Exception):
     """The check failed; the message says what was wrong."""
 
 
+def own_script(part: str) -> Path | None:
+    """The project's own script for a part of the checks, if game.json names one. It is beside that file, where a
+    pull request can't change what judges it."""
+    named = json.loads(GAME.read_text(encoding="utf-8")).get(part)
+    if named is None:
+        return None
+    script = GAME.parent / named
+    if script.parent != GAME.parent or not script.is_file():
+        raise Failed(f"game.json names {named} as `{part}`, but that is not a file beside it")
+    return script
+
+
+def guard() -> Path:
+    """What every heavy job goes through."""
+    return own_script("guard") or COMPUTER
+
+
 def project_file(project: Path) -> Path:
     found = sorted(project.glob("*.uproject"))
     if len(found) != 1:
@@ -71,7 +95,7 @@ def engine_of(uproject: Path) -> Path:
 def run(kind: str, command: list, cwd: Path, log: Path, minutes: float) -> int:
     """One job, its output in `log`. The time counts from its start, not from the wait for the computer."""
     log.parent.mkdir(parents=True, exist_ok=True)
-    whole = [sys.executable, COMPUTER, "run", "--kind", kind, "--minutes", minutes, "--", *command]
+    whole = [sys.executable, guard(), "run", "--kind", kind, "--minutes", minutes, "--", *command]
     print(f"{kind}: {subprocess.list2cmdline(map(str, command))}", flush=True)
     with open(log, "wb") as out:
         code = subprocess.run([str(part) for part in whole], cwd=cwd, stdout=out, stderr=subprocess.STDOUT).returncode

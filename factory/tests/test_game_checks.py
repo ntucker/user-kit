@@ -439,6 +439,17 @@ class UnrealTest(unittest.TestCase):
         self.assertEqual(len(fixed["merges"]), 9)
         self.assertIn("median frame 10.0 to 10.1 ms; 95th percentile frame 10.0 to 10.1 ms", night.as_text(fixed))
 
+    def test_a_night_asks_the_projects_own_speed_script(self):
+        project = self.project()
+        write(project / "Scenarios/flight.json", '{"size": [640, 360], "minutes": 1, "measure": true}')
+        git(project, "add", "-A")
+        git(project, "commit", "-qm", "a scenario")
+        self.own(guard="import subprocess, sys; sys.exit(subprocess.run(sys.argv[sys.argv.index('--') + 1:]).returncode)", speed="")
+        commit = git(project, "rev-parse", "HEAD")
+        with mock.patch.object(night, "play_packaged", lambda *_: {"ok": True}), mock.patch.object(night, "compare", lambda *_: {"slower": False, "text": "as fast"}):
+            found = night.play_and_compare(project, self.folder, self.folder, Path("flight.json"), commit, "new")
+        self.assertEqual(found, {"played": True, "speed": {"slower": False, "text": "as fast"}}, "the game need not write the times that the built-in comparison needs")
+
     def test_a_night_that_fails_still_reports(self):
         project = self.project()
         done = subprocess.run([sys.executable, CHECKS / "night.py", "--project", project, "--builds", self.folder / "b", "--out", self.folder / "o"], capture_output=True, text=True)
@@ -458,6 +469,46 @@ class UnrealTest(unittest.TestCase):
 
         with mock.patch.object(unreal, "run", crash), self.assertRaisesRegex(unreal.Failed, "^flight ended with 3: Fatal error: no default map\n(?s:.*)SDK"):
             unreal.play(["game"], {"size": [1, 1], "minutes": 1}, "flight", self.folder, self.folder / "x", [])
+
+    def own(self, **scripts):
+        """game.json names these scripts of the project's own, with their source."""
+        for part, source in scripts.items():
+            (self.folder / f"{part}.py").write_text(source)
+        (self.folder / "game.json").write_text(json.dumps({"tests": [], **{part: f"{part}.py" for part in scripts}}))
+        patch = mock.patch.object(unreal, "GAME", self.folder / "game.json")
+        patch.start()
+        self.addCleanup(patch.stop)
+
+    def test_every_job_goes_through_the_projects_own_guard(self):
+        self.own(guard="import subprocess, sys; print('guarded', *sys.argv[1:6]); sys.exit(subprocess.run(sys.argv[sys.argv.index('--') + 1:]).returncode)")
+        log = self.folder / "job.log"
+        self.assertEqual(unreal.run("compile", [sys.executable, "-c", "raise SystemExit(3)"], self.folder, log, 5), 3)
+        self.assertIn("guarded run --kind compile --minutes 5", log.read_text())
+        self.own(guard="raise SystemExit(75)")
+        self.assertEqual(night.compare(self.folder, self.folder, self.folder, "flight", 1, "a", "b"), {"unfinished": "the computer stayed busy"})
+
+    def test_a_named_script_must_be_beside_the_checks(self):
+        self.own(guard="")
+        for named in ("gone.py", "../guard.py", str(CHECKS / "unreal.py")):
+            (self.folder / "game.json").write_text(json.dumps({"guard": named}))
+            with self.subTest(named), self.assertRaisesRegex(unreal.Failed, "not a file beside it"):
+                unreal.guard()
+
+    def test_the_projects_own_speed_script_decides_only_with_a_clear_answer(self):
+        def answer(source):
+            self.own(speed=f"import sys, json, pathlib; a = dict(zip(sys.argv[1::2], sys.argv[2::2])); out = pathlib.Path(a['--out'])\n{source}")
+            return night.measure_with(unreal.own_script("speed"), Path("old"), Path("new"), self.folder, "flight", self.folder)
+
+        found = answer("out.write_text(json.dumps({'slower': True, 'text': a['--old'] + ' to ' + a['--new']}))")
+        self.assertEqual(found, {"slower": True, "text": "old to new"})
+        report = {"commit": "x", "placeholders": [], "scenarios": {"flight": {"played": True, "speed": found}}}
+        self.assertIn("- flight: plays; old to new (SLOWER)", night.as_text(report))
+        night.accept_unless_slower(self.folder / "good.txt", "x", report)
+        self.assertFalse((self.folder / "good.txt").exists())
+        for source, why in (("pass", "wrote no answer"), ("out.write_text('{}'); sys.exit(2)", "ended with 2"), ("out.write_text('{}')", "did not write"), ("out.write_text('{')", "can't be read"),
+                            ("out.write_text(json.dumps({'slower': 'no', 'text': ''}))", "did not write"), ("out.write_text(json.dumps({'unfinished': 'too noisy'}))", "too noisy")):
+            with self.subTest(why):
+                self.assertIn(why, answer(source)["unfinished"])
 
     def test_one_slower_time_is_enough(self):
         def plays(median, p95):

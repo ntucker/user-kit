@@ -83,7 +83,7 @@ The coordinator does these once, where [Project setup](setup.md) says:
 3. In a session on the resource computer, see that the folder `PROJECTS.md` names holds a checkout of the
    repository, and that the `factory` plugin and the same pack load there. Run
    `Tools/setup_game_computer.ps1`, go through what is missing with the person, then set up the `computer`
-   command and have the person confirm its places.
+   command and have the person confirm its places, unless `Tools/checks/game.json` names the project's own guard.
 4. Set up the runners, once the person is signed in to GitHub there. When one is online, ask the person
    whether PRs may now start jobs on this computer, and with their yes set the repository variable
    `GAME_CHECK` to `on`. Until then, `Game` fails every PR that needs the computer.
