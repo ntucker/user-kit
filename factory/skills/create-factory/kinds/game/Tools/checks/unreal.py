@@ -85,18 +85,19 @@ def engine_of(uproject: Path) -> Path:
     raise Failed(f"Unreal {version}, which {uproject.name} names, is not installed on this computer")
 
 
-def guard() -> Path:
-    """What every heavy job goes through. Two guards on one computer would not see each other's jobs."""
-    return OWN_GUARD if OWN_GUARD.is_file() else COMPUTER
+def guarded(kind: str, minutes: float, command: list, *options: str) -> list[str]:
+    """The command line that runs the command as a job of the guard. The time counts from its start, not from the
+    wait for the computer."""
+    guard = OWN_GUARD if OWN_GUARD.is_file() else COMPUTER
+    return [str(part) for part in (sys.executable, guard, "run", "--kind", kind, "--minutes", minutes, *options, "--", *command)]
 
 
 def run(kind: str, command: list, cwd: Path, log: Path, minutes: float) -> int:
-    """One job, its output in `log`. The time counts from its start, not from the wait for the computer."""
+    """One job, its output in `log`."""
     log.parent.mkdir(parents=True, exist_ok=True)
-    whole = [sys.executable, guard(), "run", "--kind", kind, "--minutes", minutes, "--", *command]
     print(f"{kind}: {subprocess.list2cmdline(map(str, command))}", flush=True)
     with open(log, "wb") as out:
-        code = subprocess.run([str(part) for part in whole], cwd=cwd, stdout=out, stderr=subprocess.STDOUT).returncode
+        code = subprocess.run(guarded(kind, minutes, command), cwd=cwd, stdout=out, stderr=subprocess.STDOUT).returncode
     if code == TOO_LONG:
         raise TooLong(f"{kind} had not ended after {minutes:g} minutes:\n{tail(log)}")
     return code

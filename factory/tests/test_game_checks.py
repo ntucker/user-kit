@@ -573,7 +573,7 @@ class UnrealTest(unittest.TestCase):
         folder = Path(folder.name)
         log = folder / "job.log"
         with mock.patch.object(unreal, "OWN_GUARD", folder / "guard.py"):
-            self.assertEqual(unreal.guard(), unreal.COMPUTER)
+            self.assertIn(str(unreal.COMPUTER), unreal.guarded("compile", 5, []))
             write(folder / "guard.py", "import sys; print(*sys.argv[1:]); sys.exit(75)")
             self.assertEqual(unreal.run("compile", ["build", "it"], folder, log, 5), 75)
             self.assertEqual(log.read_text().strip(), "run --kind compile --minutes 5 -- build it")

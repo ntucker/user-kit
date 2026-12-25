@@ -107,7 +107,7 @@ def compare(project: Path, builds: Path, out: Path, name: str, minutes: float, b
     again = [sys.executable, __file__, "--measure", name, "--project", project, "--out", out, "--old", builds / before, "--new", builds / commit]
     # each play has its own limit, but not its wait for memory, and meanwhile nobody else can use the computer
     limit = 2 * (unreal.START_UP + minutes) + 2 * ROUNDS * (WARM_START + minutes)
-    code = subprocess.run([sys.executable, unreal.guard(), "run", "--kind", "measure", "--alone", "--minutes", str(limit), "--", *again]).returncode
+    code = subprocess.run(unreal.guarded("measure", limit, again, "--alone")).returncode
     if code:
         return {"unfinished": NOT_MEASURED.get(code, f"the comparison ended with {code}")}
     return json.loads((out / f"{name}-speed.json").read_text())
