@@ -571,9 +571,8 @@ def start_alone(place: Place, args: argparse.Namespace) -> str:
             raise Failed(f"the last editor has ended, but process {state['watcher']}, which watched it, has not")
         time.sleep(min(0.5, MINUTE))  # it is writing down how the editor ended
         state = place.state()
-    if not wait_while(lambda: held_by(place.starting), min(5, 2 * MINUTE)):  # the last one may be about to end
-        raise Failed(f"{BUSY}; see {place.folder / 'watcher.log'}")
-    if alive(state.get("watcher"), state.get("watcherStarted")):
+    # what an earlier `start` left behind may be about to end
+    if not wait_while(lambda: held_by(place.starting), min(5, 2 * MINUTE)) or alive(state.get("watcher"), state.get("watcherStarted")):
         raise Failed(f"{BUSY}; see {place.folder / 'watcher.log'}")
     if alive(state.get("pid"), state.get("started")):  # nobody watches it any more: it may hold someone's work
         try:
@@ -593,6 +592,13 @@ def start_alone(place: Place, args: argparse.Namespace) -> str:
         old.unlink(missing_ok=True)
     holder = leave_running(watch_command(args, port), place.project.parent, place.folder / "watcher.log")
     write_whole(place.starting, mark(holder.pid))
+    wait_until_ready(place, holder)
+    alone = args.item and not has_computer()
+    return f"Ready. Its log: {place.log}" + ("\nThis computer has no `computer` command to close it with its item: `stop` it yourself." if alone else "")
+
+
+def wait_until_ready(place: Place, holder: subprocess.Popen) -> None:
+    """Pass on what the watcher says, such as what it waits for, until the editor takes calls."""
     told = ""
     while not place.state().get("ready"):
         log = (place.folder / "watcher.log").read_text(errors="replace").strip()
@@ -603,8 +609,6 @@ def start_alone(place: Place, args: argparse.Namespace) -> str:
             print(last, file=sys.stderr, flush=True)
             told = last
         time.sleep(min(1, MINUTE))
-    alone = args.item and not has_computer()
-    return f"Ready. Its log: {place.log}" + ("\nThis computer has no `computer` command to close it with its item: `stop` it yourself." if alone else "")
 
 
 def opening(place: Place) -> None:
@@ -831,6 +835,15 @@ def call(place: Place, toolset: str | None, tool: str | None, arguments: str) ->
     return patiently(place, state, lambda t: editor.tool(toolset, tool, given, t))
 
 
+def python(place: Place, file: str) -> str:
+    try:
+        code = sys.stdin.read() if file == "-" else Path(file).read_text(encoding="utf-8")
+    except (OSError, ValueError) as error:
+        raise Failed(f"could not read {file}: {error}") from None
+    state = place.running()
+    return patiently(place, state, lambda timeout: Editor(state["url"]).python(code, timeout))
+
+
 def compile_live(place: Place) -> str:
     state = place.running()
     editor = Editor(state["url"])
@@ -886,6 +899,24 @@ def keep(place: Place, for_minutes: float) -> None:
         write_whole(place.keep_file, str(time.time() + for_minutes * MINUTE))
 
 
+def address(place: Place) -> str:
+    state = place.running()
+    # calls that don't come through this script can't be seen, so it must not close for being unused
+    keep(place, ADDRESS_KEEP)
+    return f"{state['url']}\nIt counts as in use for at least {ADDRESS_KEEP} minutes; for longer, use `keep` in time. `stop` it when you are done."
+
+
+def stop(place: Place, lose_unsaved: bool) -> str:
+    if not lose_unsaved:
+        place.running()
+        return quit_editor(place, whatever_runs=False)
+    state = place.state()  # also one that never got ready
+    if not alive(state.get("pid"), state.get("started")):
+        raise Failed("no live editor runs for this checkout")
+    end_tree(state["pid"])
+    return "Ended without saving."
+
+
 def minutes(text: str) -> float:
     if not 0 <= (value := float(text)) < float("inf"):
         raise ValueError
@@ -931,36 +962,20 @@ def main() -> int:
         elif args.do == "call":
             said = call(place, args.toolset, args.tool, args.arguments)
         elif args.do == "python":
-            try:
-                code = sys.stdin.read() if args.file == "-" else Path(args.file).read_text(encoding="utf-8")
-            except (OSError, ValueError) as error:
-                raise Failed(f"could not read {args.file}: {error}") from None
-            state = place.running()
-            said = patiently(place, state, lambda timeout: Editor(state["url"]).python(code, timeout))
+            said = python(place, args.file)
         elif args.do == "compile":
             said = compile_live(place)
         elif args.do == "keep":
             keep(place, args.minutes)
             said = f"It counts as in use for at least {args.minutes:g} minutes."
         elif args.do == "address":
-            state = place.running()
-            # calls that don't come through this script can't be seen, so it must not close for being unused
-            keep(place, ADDRESS_KEEP)
-            said = f"{state['url']}\nIt counts as in use for at least {ADDRESS_KEEP} minutes; for longer, use `keep` in time. `stop` it when you are done."
+            said = address(place)
         elif args.do == "opening":
             said = opening(place)
         elif args.do == "status":
             said = status(place)
         elif args.do == "stop":
-            if args.lose_unsaved:
-                state = place.state()  # also one that never got ready
-                if not alive(state.get("pid"), state.get("started")):
-                    raise Failed("no live editor runs for this checkout")
-                end_tree(state["pid"])
-                said = "Ended without saving."
-            else:
-                place.running()
-                said = quit_editor(place, whatever_runs=False)
+            said = stop(place, args.lose_unsaved)
         else:
             said = reclaim(place)
         if said:
