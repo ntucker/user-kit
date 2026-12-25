@@ -567,6 +567,13 @@ class UnrealTest(unittest.TestCase):
         self.assertEqual(report["commit"], git(project, "rev-parse", "HEAD"))
         self.assertTrue(report["failed"])
 
+    def test_a_games_own_guard_takes_the_place_of_the_computer_command(self):
+        with mock.patch.object(unreal, "OWN_GUARD", self.folder / "guard.py"):
+            self.assertEqual(unreal.guarded("compile", 5, [])[1], str(unreal.COMPUTER))
+            write(unreal.OWN_GUARD, "")
+            self.assertEqual(unreal.guarded("measure", 5, ["build", "it"], "--alone"),
+                             [sys.executable, str(unreal.OWN_GUARD), "run", "--kind", "measure", "--minutes", "5", "--alone", "--", "build", "it"])
+
     def test_builds_take_turns_going_first(self):
         self.assertEqual(night.order(3), ["new", "old", "old", "new", "new", "old", "old", "new"])
 

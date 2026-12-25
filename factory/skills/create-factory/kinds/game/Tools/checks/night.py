@@ -31,7 +31,7 @@ ROUNDS = 6  # both builds play each scenario this often, after one warm-up each
 WARM_START = 10  # minutes a build may need before its scenario begins, once it has played before
 SLOWER = 1.03  # a smaller difference is not told apart from noise in this many rounds
 KEEP = 5
-# why `computer run` did not give a comparison
+# why the guard did not give a comparison
 NOT_MEASURED = {75: "the computer stayed busy", unreal.TOO_LONG: "it took too long", 76: "someone used the computer meanwhile"}
 
 
@@ -107,7 +107,7 @@ def compare(project: Path, builds: Path, out: Path, name: str, minutes: float, b
     again = [sys.executable, __file__, "--measure", name, "--project", project, "--out", out, "--old", builds / before, "--new", builds / commit]
     # each play has its own limit, but not its wait for memory, and meanwhile nobody else can use the computer
     limit = 2 * (unreal.START_UP + minutes) + 2 * ROUNDS * (WARM_START + minutes)
-    code = subprocess.run([sys.executable, unreal.COMPUTER, "run", "--kind", "measure", "--alone", "--minutes", str(limit), "--", *again]).returncode
+    code = subprocess.run(unreal.guarded("measure", limit, again, "--alone")).returncode
     if code:
         return {"unfinished": NOT_MEASURED.get(code, f"the comparison ended with {code}")}
     return json.loads((out / f"{name}-speed.json").read_text())

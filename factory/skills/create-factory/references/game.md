@@ -32,7 +32,7 @@ Without the engine, write the source, the rules module with its tests, the level
 python3 <skill-dir>/scripts/sync_process.py <checkout> --kind game
 ```
 
-They need `computer run`, from the `factory` plugin on that computer. They bring the `Game` check and the night run, `Tools/checks/`, `Tools/setup_game_computer.ps1`, `Tools/play_latest.ps1` and [the game process](../kinds/game/.agents/projects/game.md).
+They need `computer run`, from the `factory` plugin on that computer, or the game's own `Tools/checks/guard.py`. They bring the `Game` check and the night run, `Tools/checks/`, `Tools/setup_game_computer.ps1`, `Tools/play_latest.ps1` and [the game process](../kinds/game/.agents/projects/game.md).
 
 ## What the new `AGENTS.md` carries
 
@@ -53,6 +53,7 @@ In the repository's own copies, since the shared text fits an app:
 - `.agents/projects/setup.md`: before "Limited resources", which needs what it installs, add the step "Do Project setup in [Game process](game.md)", and number the steps again.
 - `Tools/checks/game.json`: how Unreal must be started for the game's tests.
 - `Tools/restore.py`, only when the game needs something that is not in git, such as a licensed plugin: makes it again. Every check runs it in the checkout, after deleting what git does not track. It must not write into the `Binaries`, `Intermediate` or `DerivedDataCache` beside a `.uproject` or `.uplugin` that git tracks: a clean keeps those.
+- `Tools/checks/guard.py`, only when that computer already has another guard, a script that makes heavy jobs wait for room: starts the checks' jobs through that guard, as the top of `Tools/checks/unreal.py` describes. Then, in `.agents/projects/`, make `limited-resources.md` and the "Limited resources" step of `setup.md` name that guard instead of the `computer` command.
 - `docs/contributing-with-claude.md`: the same pack in the setup script.
 
 ## In the pull request
