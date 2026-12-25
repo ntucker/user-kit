@@ -66,8 +66,8 @@ because two sessions in one worktree overwrite each other:
    person, in the app.
 3. Start at step 1 above, from the item's branch and PR. A place still held passes to the new session; for
    an item without a type it runs `computer gate <item> --needs computer`, so that what is open counts as its own.
-4. Before it commits anything, that session does the first two parts of clearing the computer, then
-   reviews what the earlier one left in the worktree.
+4. Before it commits anything, that session closes the editor as when clearing the computer, waits until
+   all of the item's jobs have ended, and reviews what the earlier one left in the worktree.
 
 **A place without work**, looked for when an item that needs a type ended, or for an hour has waited at
 the gate or only for the person. A session on the computer compares the queue with `computer status`. It
