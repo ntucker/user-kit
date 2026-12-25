@@ -82,7 +82,7 @@ The queue is `/mnt/project-files/work-queue/work-queue.json`, shared by every se
 
 An item with `needs` works with something limited: a resource computer, or a file whose edits can't be merged. Before you add, start or work on one, read [Limited resources](.agents/projects/limited-resources.md).
 
-When a bug comes from an edge case, ask whether a weak abstraction allows it. If it may, have a Fable subagent load skill "clean-code" and look for a simpler design with stronger invariants that rules out that class of bug. Queue a good idea as a `high` item; its brief starts with a subagent's adversarial review of the plan. Where an idea review is named and the idea adds behavior nobody asked for, that review takes this one's place.
+When a bug comes from an edge case, ask whether a weak abstraction allows it. If it may, have a Fable subagent load skill "clean-code" and look for a simpler design with stronger invariants that rules out that class of bug. Queue a good idea as a `high` item; its brief starts with a subagent's adversarial review of the plan. Where an [idea review](.agents/projects/idea-review.md) is named and the idea adds behavior nobody asked for, that review takes this one's place.
 
 ## Talking to the person
 
