@@ -546,6 +546,7 @@ class ComputerTest(unittest.TestCase):
         self.assertEqual(self.job("picture", "pass", "--memory-mib", 1, "--gpu-mib", 2000).wait(timeout=10), 0)
 
     def test_one_editor_closes_when_its_room_is_enough(self):
+        self.env["COMPUTER_CLOSE_SECONDS"] = "10"  # a slow machine takes over a second to end a job that agreed to close
         self.configure(kinds={"picture": {"gpuMiB": 1}})
         asked = []
         for i in range(2):

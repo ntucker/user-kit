@@ -189,7 +189,7 @@ class UnrealTest(unittest.TestCase):
         (project / "Scenarios/flight.json").write_text('{"size": [640, 360], "minutes": 1, "measure": true}')
         computer = self.folder / "computer.py"
         computer.write_text("import os,sys; command=sys.argv[sys.argv.index('--')+1:]; os.execv(command[0], command)")
-        speed = {"ms": 10, "median": None, "result": None}
+        speed = {"ms": 10, "result": None}
 
         old_leftover = builds / "unfinished-1"
         old_leftover.mkdir()
@@ -199,7 +199,7 @@ class UnrealTest(unittest.TestCase):
             self.assertFalse(old_leftover.exists(), "a package that failed days ago takes no space from this one")
             game = folder / "Windows" / "Game.exe"
             game.parent.mkdir(parents=True)
-            game.write_text(f"#!{sys.executable}\nimport sys,json,pathlib\nd=pathlib.Path([a for a in sys.argv if a.startswith('-CaptureDir=')][0][12:])\n(d/'1.png').write_bytes(b'x')\npathlib.Path({str(out / 'played')!r}).open('a').write([a for a in sys.argv if a.startswith('-UserDir=')][0] + chr(10))\n(d/'result.json').write_text(json.dumps({speed['result'] or dict(ok=True, frameMsMedian=speed['median'] or speed['ms'], frameMsP95=speed['ms'])}))\n")
+            game.write_text(f"#!{sys.executable}\nimport sys,json,pathlib\nd=pathlib.Path([a for a in sys.argv if a.startswith('-CaptureDir=')][0][12:])\n(d/'1.png').write_bytes(b'x')\npathlib.Path({str(out / 'played')!r}).open('a').write([a for a in sys.argv if a.startswith('-UserDir=')][0] + chr(10))\n(d/'result.json').write_text(json.dumps({speed['result'] or dict(ok=True, frameMsMedian=speed['ms'], frameMsP95=speed['ms'])}))\n")
             game.chmod(game.stat().st_mode | stat.S_IEXEC)
 
         def look():
@@ -238,10 +238,6 @@ class UnrealTest(unittest.TestCase):
             slower = a_night(12)
             self.assertTrue(slower["scenarios"]["flight"]["speed"]["slower"])
             self.assertEqual(look()["scenarios"], slower["scenarios"], "a slowdown is told until it is fixed or accepted")
-            speed["median"] = 14
-            hidden = a_night(10)["scenarios"]["flight"]["speed"]
-            self.assertEqual([hidden["slower"], *(each["slower"] for each in hidden["times"].values())], [True, True, False], "only the usual frame got slower")
-            speed["median"] = None
             git(project, "checkout", "-q", slower["commit"])
             (builds / "good.txt").unlink()
             lost("a lost file accepts nothing, also for a package that was checked")
@@ -312,7 +308,7 @@ class UnrealTest(unittest.TestCase):
             self.assertEqual(sorted(builds.iterdir()), before, "it looks before it packages")
         self.assertFalse(fixed["scenarios"]["flight"]["speed"]["slower"])
         self.assertEqual(fixed["since"], first["commit"], "it compares with the last good build, not the slower one")
-        self.assertEqual(len(fixed["merges"]), 10)
+        self.assertEqual(len(fixed["merges"]), 9)
         self.assertIn("median frame 10.0 to 10.1 ms; 95th percentile frame 10.0 to 10.1 ms", night.as_text(fixed))
 
     def test_a_night_that_fails_still_reports(self):
@@ -339,6 +335,15 @@ class UnrealTest(unittest.TestCase):
 
         with mock.patch.object(unreal, "run", crash), self.assertRaisesRegex(unreal.Failed, "^flight ended with 3: Fatal error: no default map\n(?s:.*)SDK"):
             unreal.play(["game"], {"size": [1, 1], "minutes": 1}, "flight", self.folder, self.folder / "x", [])
+
+    def test_one_slower_time_is_enough(self):
+        def plays(median, p95):
+            return [{"frameMsMedian": median, "frameMsP95": p95}] * (night.ROUNDS + 1)
+
+        for new, slower in (((5.2, 10), [True, False]), ((5, 10.4), [False, True]), ((5.1, 10.2), [False, False])):
+            found = night.verdict({"old": plays(5, 10), "new": plays(*new)})
+            self.assertEqual([found["times"][key]["slower"] for key in ("frameMsMedian", "frameMsP95")], slower)
+            self.assertEqual(found["slower"], any(slower))
 
     def test_builds_take_turns_going_first(self):
         self.assertEqual(night.order(3), ["new", "old", "old", "new", "new", "old", "old", "new"])
