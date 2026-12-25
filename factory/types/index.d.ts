@@ -11,6 +11,8 @@ export type Wait =
 
 export type ItemState = 'queued' | 'running' | 'done' | 'dropped';
 
+export type Gate = 'waiting' | 'passed';
+
 export type Priority = 'high' | 'normal' | 'low';
 
 export type Note = { date: string; text: string };
@@ -30,6 +32,16 @@ export type Item = {
   thread?: { title: string; url?: string };
   /** PRs the work opened, `owner/repo#123` */
   prs?: string[];
+  /**
+   * What the work holds that only one or a few items can have at once: `computer` (it runs there),
+   * a type that computer lists (`gpu`), or `file:<path>` for a file that can't be merged. Absent, the
+   * item needs nothing limited.
+   */
+  needs?: string[];
+  /** Whether a running item that needs a limited place is still waiting for it */
+  gate?: Gate;
+  /** For work nobody asked for: `needed`, or a link to the person's message that approves it */
+  approval?: string;
   notes?: Note[];
   /** YYYY-MM-DD dates the item started and ended */
   started?: string;
@@ -88,6 +100,10 @@ export type ToolInput = {
   thread?: { title: string; url?: string };
   /** Adds PRs */
   prs?: string[];
+  /** list: only items that need all of these. add, update: replaces what the item needs */
+  needs?: string[];
+  gate?: Gate;
+  approval?: string;
   note?: string;
   outcome?: string;
 };

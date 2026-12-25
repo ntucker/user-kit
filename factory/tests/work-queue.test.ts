@@ -60,6 +60,69 @@ const QUEUE: Queue = {
 
 const ns = (items: Item[]) => items.map(one => one.n);
 
+describe('needs, gate and approval', () => {
+  const MAP = 'file:Content/Maps/Main.umap';
+  const add = (queue: Queue, rest: Record<string, unknown>) =>
+    runTool(queue, { action: 'add', title: 'New', brief: 'b', ...rest }, TODAY, []);
+  const holding: Queue = {
+    version: 1,
+    items: [item(1, { title: 'Flame', needs: ['gpu', MAP], repo: 'acme/game', prs: ['acme/game#7'] }), item(2)],
+  };
+
+  test('lists only the items that need all of what is asked', () => {
+    const { text } = runTool(holding, { action: 'list', needs: ['gpu'] }, TODAY, []);
+    expect(text).toContain(`#1 Flame [needs gpu, ${MAP}]`);
+    expect(text).not.toContain('#2');
+    expect(runTool(holding, { action: 'list', needs: ['gpu', 'phone'] }, TODAY, []).text).toBe('queue empty');
+    expect(runTool(holding, { action: 'list' }, TODAY, []).text).toContain('#2');
+  });
+
+  test('refuses a second open item for a file that cannot be merged, and names the first', () => {
+    expect(() => add(holding, { needs: ['file:content/maps/main.umap'] })).toThrow('#1 (Flame) already needs');
+    expect(() => runTool(holding, { action: 'update', n: 2, needs: [MAP] }, TODAY, [])).toThrow('#1 (Flame)');
+  });
+
+  test('takes it when one waits on the other, by item or by PR, or in another repository', () => {
+    const waiting = add(holding, { needs: [MAP], addWaits: [{ kind: 'item', item: 1 }] }).queue!;
+    expect(waiting.items).toHaveLength(3);
+    expect(add(holding, { needs: [MAP], addWaits: [{ kind: 'pr', pr: 'acme/game#7' }] }).queue).toBeDefined();
+    expect(add(holding, { needs: [MAP], repo: 'acme/other' }).queue).toBeDefined();
+    // the wait is what allows it
+    expect(() =>
+      runTool(waiting, { action: 'update', n: 3, clearWaits: [{ kind: 'item', item: 1 }] }, TODAY, []),
+    ).toThrow('#1 (Flame)');
+  });
+
+  test('takes it once the first item ended, and refuses to reopen the first', () => {
+    const ended = runTool(holding, { action: 'update', n: 1, state: 'done' }, TODAY, []).queue!;
+    const next = add(ended, { needs: [MAP] }).queue!;
+    expect(() => runTool(next, { action: 'update', n: 1, state: 'queued' }, TODAY, [])).toThrow('#3 (New)');
+  });
+
+  test('the gate goes with the work', () => {
+    const run = { action: 'update', n: 1, state: 'running', thread: { title: 'T' }, gate: 'waiting' } as const;
+    const running = runTool(holding, run, TODAY, []);
+    expect(running.queue!.items[0]!.gate).toBe('waiting');
+    expect(summaryText(running.queue!, TODAY)).toContain('waiting at the gate');
+    const passed = runTool(running.queue!, { action: 'update', n: 1, gate: 'passed' }, TODAY, []).queue!;
+    expect(passed.items[0]!.gate).toBe('passed');
+    expect(runTool(passed, { action: 'update', n: 1, state: 'done' }, TODAY, []).queue!.items[0]!.gate).toBeUndefined();
+  });
+
+  test('refuses malformed values', () => {
+    for (const bad of [{ needs: ['GPU'] }, { needs: ['file:'] }, { needs: ['file:a\\b'] }, { gate: 'open' }, { approval: 'yes' }])
+      expect(() => add(holding, bad)).toThrow(QueueError);
+    expect(add(holding, { approval: 'needed' }).text).toContain('Approval: needed');
+    expect(add(holding, { approval: 'https://claude.ai/code/project/x' }).queue).toBeDefined();
+  });
+
+  test('a file from before these fields reads and writes back unchanged', () => {
+    const text = JSON.stringify(QUEUE);
+    expect(JSON.stringify(parseQueue(text))).toBe(text);
+    expect(summaryText(QUEUE, TODAY)).not.toContain('needs');
+  });
+});
+
 describe('grouping', () => {
   test('sorts each item by what still holds it back', async () => {
     const grouped = groupItems(QUEUE, TODAY);

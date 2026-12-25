@@ -1,4 +1,5 @@
 import type {
+  Gate,
   Group,
   Item,
   ItemState,
@@ -29,6 +30,8 @@ export const GROUP_TITLE: Record<Group, string> = {
 
 const STATES: readonly ItemState[] = ['queued', 'running', 'done', 'dropped'];
 const PRIORITIES: readonly Priority[] = ['high', 'normal', 'low'];
+const GATES: readonly Gate[] = ['waiting', 'passed'];
+const NEED = /^(?:[a-z][a-z0-9-]*|file:[^\\/][^\\]*)$/;
 const PR_REF = /^[\w.-]+\/[\w.-]+#\d+$/;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -198,17 +201,20 @@ export function statusText(grouped: Grouped): string {
 export function summaryText(
   queue: Queue,
   today: string,
-  { withDone = false } = {},
+  { withDone = false, needs = [] as readonly string[] } = {},
 ): string {
   const byN = byNumber(queue);
   const grouped = groupItems(queue, today, byN);
+  if (needs.length)
+    for (const group of ALL_GROUPS)
+      grouped[group] = grouped[group].filter(item => needs.every(need => hasNeed(item, need)));
   const lines = [statusText(grouped)];
   for (const group of ALL_GROUPS) {
     const items = grouped[group];
     if (items.length === 0 || (group === 'done' && !withDone)) continue;
     lines.push('', `${GROUP_TITLE[group]} (${items.length})`);
     for (const item of items) {
-      const label = rowLabel(item, group, byN, today);
+      const label = [rowLabel(item, group, byN, today), needsLabel(item)].filter(Boolean).join(' · ');
       lines.push(`  #${item.n} ${item.title}${label ? ` [${label}]` : ''}`);
     }
   }
@@ -221,6 +227,22 @@ export function itemText(queue: Queue, n: number, today: string): string {
   const item = byN.get(n);
   return item ? itemLines(item, byN, today).join('\n') : `No item #${n}.`;
 }
+
+/** Two names for one need: paths differ only by case on the computers that hold them */
+const needKey = (need: string) => need.toLowerCase();
+
+const hasNeed = (item: Item, need: string) =>
+  item.needs?.some(own => needKey(own) === needKey(need)) ?? false;
+
+/** `needs gpu, waiting at the gate`; empty for an item that needs nothing limited */
+const needsLabel = (item: Item) =>
+  [
+    item.needs?.length && `needs ${item.needs.join(', ')}`,
+    item.gate === 'waiting' && 'waiting at the gate',
+    item.approval === 'needed' && 'needs approval',
+  ]
+    .filter(Boolean)
+    .join(', ');
 
 const threadText = (thread: NonNullable<Item['thread']>) =>
   `${thread.title}${thread.url ? ` (${thread.url})` : ''}`;
@@ -246,6 +268,9 @@ function itemLines(
   if (item.thread)
     lines.push(`Thread: ${threadText(item.thread)}`);
   if (item.prs?.length) lines.push(`PRs: ${item.prs.join(', ')}`);
+  if (item.needs?.length) lines.push(`Needs: ${item.needs.join(', ')}`);
+  if (item.gate) lines.push(`Gate: ${item.gate}`);
+  if (item.approval) lines.push(`Approval: ${item.approval}`);
   if (item.started) lines.push(`Started: ${item.started}`);
   if (item.ended)
     lines.push(`Ended: ${item.ended}${item.outcome ? `: ${item.outcome}` : ''}`);
@@ -365,6 +390,21 @@ function checkItem(item: unknown, where: string): asserts item is Item {
     `${where}: prs must look like owner/repo#123`,
   );
   assert(
+    it.needs === undefined ||
+      (Array.isArray(it.needs) && it.needs.every(need => typeof need === 'string' && NEED.test(need))),
+    `${where}: needs must be type names such as computer or gpu, or file:<path from the repository's root, with />`,
+  );
+  assert(
+    it.gate === undefined || GATES.includes(it.gate as Gate),
+    `${where}: gate must be ${GATES.join(' or ')}`,
+  );
+  assert(
+    it.approval === undefined ||
+      it.approval === 'needed' ||
+      (typeof it.approval === 'string' && /^(?:https:\/\/|#)\S+$/.test(it.approval)),
+    `${where}: approval must be needed, or a link to the person's message`,
+  );
+  assert(
     it.notes === undefined ||
       (Array.isArray(it.notes) &&
         it.notes.every(note => DATE.test(note?.date) && typeof note?.text === 'string')),
@@ -421,6 +461,48 @@ function checkNoCycle(queue: Queue, n: number) {
       }
   };
   for (const wait of byN.get(n)?.waits ?? []) if (wait.kind === 'item') visit(wait.item);
+}
+
+/** Whether `from` starts only after `to` ended, through open waits on items or on `to`'s PRs */
+function waitsFor(byN: ReadonlyMap<number, Item>, from: Item, to: Item): boolean {
+  const seen = new Set<number>();
+  const visit = (item: Item): boolean => {
+    if (seen.has(item.n)) return false;
+    seen.add(item.n);
+    return item.waits.some(wait => {
+      if (wait.kind === 'pr') return !wait.isMerged && (to.prs?.includes(wait.pr) ?? false);
+      if (wait.kind !== 'item') return false;
+      const target = byN.get(wait.item);
+      return target !== undefined && !isClosed(target) && (target === to || visit(target));
+    });
+  };
+  return visit(from);
+}
+
+/**
+ * Refuses `n` a file another open item needs: edits to it can't be merged, so of two items one
+ * waits for the other. Items that name different repositories never share a file.
+ */
+function checkFiles(queue: Queue, n: number) {
+  const byN = byNumber(queue);
+  const item = byN.get(n)!;
+  if (isClosed(item)) return;
+  for (const need of item.needs ?? []) {
+    if (!need.startsWith('file:')) continue;
+    const other = queue.items.find(
+      it =>
+        it !== item &&
+        !isClosed(it) &&
+        hasNeed(it, need) &&
+        (!it.repo || !item.repo || it.repo === item.repo) &&
+        !waitsFor(byN, item, it) &&
+        !waitsFor(byN, it, item),
+    );
+    assert(
+      !other,
+      `#${other?.n} (${other?.title}) already needs ${need}, which can't be merged: add the work to that item, or add a wait on item ${other?.n}`,
+    );
+  }
 }
 
 /** Parses and checks the queue file; throws QueueError saying what is wrong */
@@ -532,6 +614,20 @@ export const TOOL_SCHEMA = {
       items: { type: 'string' },
       description: 'PRs to add, owner/repo#123',
     },
+    needs: {
+      type: 'array',
+      items: { type: 'string' },
+      description:
+        'list: only items that need all of these. add, update: everything limited the work holds, replacing the old list: computer (it runs on the project\'s resource computer), a type that computer lists such as gpu, file:<path> for a file that can\'t be merged (refused while another open item needs it, unless one waits on the other)',
+    },
+    gate: {
+      enum: GATES,
+      description: 'For a running item that needs a place: waiting until it has it, then passed',
+    },
+    approval: {
+      type: 'string',
+      description: "For work the person didn't ask for: needed, then a link to their message that approves it",
+    },
     note: { type: 'string', description: 'A dated note to append' },
     outcome: { type: 'string', description: 'How a done or dropped item ended' },
   },
@@ -570,6 +666,9 @@ export function runTool(
   const ran = runAction(queue, input, today, archived);
   if (ran.queue) {
     checkQueue(ran.queue);
+    // a note on an item written into a clash by hand still goes through
+    if (input.action === 'add' || input.needs || input.repo || input.clearWaits || input.state)
+      checkFiles(ran.queue, input.action === 'add' ? highestN(ran.queue) : input.n!);
     for (const n of newItemWaits(queue, input))
       assert(archived.some(item => item.n === n), `no item #${n} in the queue or its archive`);
     // nothing waits on a new item yet, so only an update can close a loop
@@ -599,7 +698,7 @@ function runAction(
 ): { text: string; queue?: Queue } {
   switch (input.action) {
     case 'list':
-      return { text: summaryText(queue, today, { withDone: input.withDone }) };
+      return { text: summaryText(queue, today, { withDone: input.withDone, needs: input.needs }) };
     case 'get': {
       assert(input.n !== undefined, 'get needs n');
       const old = queue.items.some(item => item.n === input.n) ? undefined : archived.find(item => item.n === input.n);
@@ -657,11 +756,13 @@ function assertClaim(item: Item, input: ToolInput) {
 function patch(item: Item, input: ToolInput, today: string): Item {
   assertClaim(item, input);
   const next: Item = { ...item };
-  for (const key of ['title', 'brief', 'priority', 'repo', 'source', 'thread', 'outcome'] as const)
+  for (const key of ['title', 'brief', 'priority', 'repo', 'source', 'thread', 'outcome', 'needs', 'gate', 'approval'] as const)
     if (input[key] !== undefined) (next as Record<string, unknown>)[key] = input[key];
   if (input.state !== undefined && input.state !== item.state) {
     next.state = input.state;
     if (input.state === 'running') next.started ??= today;
+    // it left the work, and with it any place at the gate
+    else if (input.gate === undefined) delete next.gate;
     // from one ended state to the other, it keeps the day it ended, or none (which the archive reads as old)
     if (isClosed(next)) {
       if (!isClosed(item)) next.ended = today;
