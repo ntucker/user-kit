@@ -38,17 +38,20 @@ instructions.
    its types, the brief, the branch, and to follow this file and `AGENTS.md`.
 2. If the item needs a type, the session runs `computer gate <item> --needs <types>` as one background
    command and ends its turn; the command's end wakes it. When it reports that it passed, set
-   `gate: passed` and say so in one line in the thread, which wakes the coordinator.
+   `gate: passed` and say so in one line in the thread, which wakes the coordinator. A session that takes
+   over an item without a type runs it with `--needs computer`, so that what is open counts as its own.
 3. The session works in a worktree of its own, on the item's branch: the existing one when the item
    has one, else a new one from a freshly fetched `origin/main`. It runs each heavy command (a compile,
    a package, an engine, an editor, a measurement) with
-   `computer run --kind <kind> --item <item> -- <command>`, commits and pushes what it makes, and
-   reports the branch's commit before and after each push. For the review after a push, the thread
+   `computer run --kind <kind> --item <item> -- <command>` (an editor through its own launcher, which also
+   says how to close it), commits and pushes what it makes, and reports the branch's commit before and
+   after each push, or the commit it branched from before the first. An open editor saves before the last
+   push, since the PR lands without what comes later. For the review after a push, the thread
    fetches the branch and passes those two commits as the range, in a checkout of the second.
 4. Once the PR merges, closes, or waits only for the person, have the session close its editor, let its
-   other jobs in `computer status` end, push what is left, run `computer release <item>` and only then
-   remove its worktree, which a running or queued job still needs. Then end it with `stop_remote_control`. Later work
-   on the item starts again at step 1, as does a session that was away: `computer gate` returns at once
+   other jobs in `computer status` end, push what is left (or, after a merge, report it as new work),
+   run `computer release <item>` and only then remove its worktree, which a running or queued job still
+   needs. Then end it with `stop_remote_control`. Later work on the item starts again at step 1, as does a session that was away: `computer gate` returns at once
    if the place is still its own.
 
 If the computer can't be reached, tell the person which one and keep the item waiting. Never move its
@@ -62,7 +65,7 @@ on. If it can't, a new thread takes the item over, but only once the earlier ses
 ended, as two sessions in one worktree overwrite each other: the earlier thread ends it with
 `stop_remote_control`, or else the person does, in the app. The new thread first sets the item's thread to
 itself, since the item is still `running` for the old one, then works on from the item's branch and PR and starts at step 1, so the place, if still held, passes
-to its session. That session waits for the item's running jobs that end by themselves. An open editor
+to its session. That session waits for the item's running and queued jobs that end by themselves. An open editor
 doesn't: the session has it save its unsaved changes, and asks the person if it can't tell what they are.
 Then it reviews what the earlier one left in the worktree before it commits any of it.
 
