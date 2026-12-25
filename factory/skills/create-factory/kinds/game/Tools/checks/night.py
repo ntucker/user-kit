@@ -90,6 +90,22 @@ def drop_old(builds: Path, keep: set[str]) -> None:
             shutil.rmtree(package, ignore_errors=True)
 
 
+def play_and_compare(project: Path, builds: Path, out: Path, path: Path, before: str | None, commit: str) -> dict:
+    """What one scenario showed in tonight's package."""
+    name, scenario, package = path.stem, unreal.read_scenario(project, path.stem), builds / commit
+    try:
+        result = unreal.play([game_of(package)], scenario, name, package, out / "scenarios" / name, ["-RenderOffscreen"])
+    except unreal.Failed as error:
+        return {"played": False, "why": str(error)}
+    if not scenario.get("measure"):
+        return {"played": True}
+    if "frameMsP95" not in result:
+        return {"played": False, "why": "it has `measure`, but its result.json has no frameMsP95"}
+    if before in (None, commit):
+        return {"played": True}
+    return {"played": True, "speed": compare(project, builds, out, name, before, commit)}
+
+
 def look(project: Path, builds: Path, out: Path, report: dict) -> None:
     """Fill `report` step by step, so that what was found before a failure is in it."""
     commit = report["commit"] = unreal.commit_of(project)
@@ -109,17 +125,7 @@ def look(project: Path, builds: Path, out: Path, report: dict) -> None:
     before = read_commit(good, project, builds)
     report["since"], report["merges"] = before, newest_first(project, before)
     for path in sorted((project / "Scenarios").glob("*.json")):
-        name, scenario = path.stem, unreal.read_scenario(project, path.stem)
-        try:
-            result = unreal.play([game_of(package)], scenario, name, package, out / "scenarios" / name, ["-RenderOffscreen"])
-            if scenario.get("measure") and "frameMsP95" not in result:
-                raise unreal.Failed("it has `measure`, but its result.json has no frameMsP95")
-        except unreal.Failed as error:
-            report["scenarios"][name] = {"played": False, "why": str(error)}
-            continue
-        report["scenarios"][name] = {"played": True}
-        if before and before != commit and scenario.get("measure"):
-            report["scenarios"][name]["speed"] = compare(project, builds, out, name, before, commit)
+        report["scenarios"][path.stem] = play_and_compare(project, builds, out, path, before, commit)
     found = report["scenarios"].values()
     speeds = [each.get("speed", {}) for each in found]
     if all(each["played"] for each in found) and not any("unfinished" in speed for speed in speeds):
