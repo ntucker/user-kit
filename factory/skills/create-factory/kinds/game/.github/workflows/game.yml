@@ -27,6 +27,7 @@ jobs:
       rules: ${{ steps.plan.outputs.rules }}
       scenarios: ${{ steps.plan.outputs.scenarios }}
       reused: ${{ steps.plan.outputs.reused }}
+      checks: ${{ steps.plan.outputs.checks }}
     steps:
       - uses: actions/checkout@v6
         with:
@@ -88,7 +89,7 @@ jobs:
       # so that a later run of the same game, such as after a new description, can skip all this
       - uses: actions/upload-artifact@v6
         with:
-          name: passed-${{ needs.plan.outputs.game_target == 'true' && 'game' || 'editor' }}
+          name: passed-${{ needs.plan.outputs.game_target == 'true' && 'game' || 'editor' }}.${{ fromJSON(needs.plan.outputs.checks) }}
           path: ${{ runner.temp }}/results/tests/index.json
           retention-days: 30
           overwrite: true
@@ -116,7 +117,7 @@ jobs:
       - uses: actions/upload-artifact@v6
         if: needs.plan.outputs.scenarios != '[]'
         with:
-          name: evidence-${{ join(fromJSON(needs.plan.outputs.scenarios), '+') }}
+          name: evidence-${{ join(fromJSON(needs.plan.outputs.scenarios), '+') }}.${{ fromJSON(needs.plan.outputs.checks) }}
           path: ${{ runner.temp }}/results/evidence
           retention-days: 30
           overwrite: true

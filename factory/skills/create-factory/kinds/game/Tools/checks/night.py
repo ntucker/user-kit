@@ -58,7 +58,7 @@ def measure(old: Path, new: Path, scenario: dict, name: str, out: Path) -> dict:
     for i, which in enumerate(order(ROUNDS)):
         game = game_of(old if which == "old" else new)
         result = unreal.play([game], scenario, name, game.parent, out / "speed" / f"{name}-{i}-{which}", [])
-        if result.get("frameMsP95") is None:
+        if not result.get("frameMsP95"):
             return {"unfinished": f"{game.parent.parent.name[:9]} wrote no frameMsP95"}
         times[which].append(result["frameMsP95"])
     return verdict(times)
@@ -100,17 +100,17 @@ def build_package(project: Path, builds: Path, commit: str, log: Path) -> None:
     uproject = unreal.project_file(project)
     unreal.package(uproject, unreal.engine_of(uproject), unfinished, log)
     (unfinished / "built.json").write_text(json.dumps({"commit": commit}))
-    if (package / "built.json").exists():  # someone else was faster, and it may be played right now
-        return unreal.empty(unfinished)
-    unreal.empty(package)
     for left in range(30, -1, -1):
-        try:
+        try:  # a rename never replaces a folder with something in it
             unfinished.rename(package)
-            break
-        except PermissionError:  # on Windows, while a virus scanner still reads the new files
+            return
+        except OSError:
+            if (package / "built.json").exists():  # someone else was faster, and it may be played right now
+                return unreal.empty(unfinished)
             if not left:
                 raise
-            time.sleep(1)
+            unreal.empty(package)  # what is left of a deleted one
+            time.sleep(1)  # on Windows, a virus scanner may still read the new files
 
 
 def drop_old(builds: Path, keep: set[str | None]) -> None:
@@ -132,9 +132,10 @@ def play_and_compare(project: Path, builds: Path, out: Path, path: Path, before:
         return {"played": False, "why": str(error)}
     if not scenario.get("measure"):
         return {"played": True}
-    if result.get("frameMsP95") is None:
+    if not result.get("frameMsP95"):
         return {"played": False, "why": "it has `measure`, but its result.json has no frameMsP95"}
-    if before in (None, commit):
+    # the last good game can't play a scenario that is newer than it
+    if before in (None, commit) or not plan.git(project, "ls-tree", "--name-only", before, f"Scenarios/{path.name}"):
         return {"played": True}
     return {"played": True, "speed": compare(project, builds, out, name, before, commit)}
 

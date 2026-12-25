@@ -6,14 +6,15 @@
 Run from the default branch's copy, so a pull request can't change what it is judged by. Prints
 `name=value` lines for GITHUB_OUTPUT: `engine` (needs the workstation), `game_target` (compile the
 game too, not only the editor), `rules` (test the engine-free rules), `scenarios` (a JSON list to
-capture) and `reused` (scenario to run id, where an earlier capture still holds). Exits 1 with the
-reason when the pull request can't pass as it is. Needs `gh`, signed in through GH_TOKEN.
+capture), `reused` (scenario to run id, where an earlier capture still holds) and `checks` (the
+version of the checks, which the names of what a run leaves end with). Exits 1 with the reason when the pull request can't pass as it is. Needs `gh`, signed in through GH_TOKEN.
 """
 
 from __future__ import annotations
 
 import argparse
 import fnmatch
+import hashlib
 import json
 import re
 import subprocess
@@ -25,6 +26,7 @@ LINE = re.compile(r"^[*_]*Scenarios:[*_ \t]*(\S.*?)\s*$", re.M | re.I)
 NOT_SAID = re.compile(r"<!--.*?(?:-->|\Z)|^ {0,3}(`{3,}|~{3,}).*?(?:^ {0,3}\1|\Z)", re.M | re.S)  # comments and code
 NAME = re.compile(r"^[a-z0-9][a-z0-9-]*$")
 WORKFLOW = "game.yml"
+CHECKS = Path(__file__).parent
 NATIVE = ("Source/*", "Rules/*", "Plugins/*/Source/*", "*.uproject", "*.uplugin")
 
 
@@ -74,20 +76,26 @@ def api(path: str) -> list | dict:
     return json.loads(subprocess.run(["gh", "api", path], check=True, capture_output=True, text=True).stdout)
 
 
-def artifacts_at(repo: str, commit: str) -> dict[str, int]:
-    """What the workflow's runs at `commit` left, by name, with the run that holds each. `passed-editor` or
+def checks_version() -> str:
+    """What a run found holds only for the checks it ran, so each version of them looks anew."""
+    files = [CHECKS.parents[1] / ".github/workflows" / WORKFLOW, *sorted(p for p in CHECKS.iterdir() if p.is_file())]
+    return hashlib.sha256(b"\0".join(each.read_bytes() for each in files)).hexdigest()[:8]
+
+
+def artifacts_at(repo: str, commit: str, checks: str) -> dict[str, int]:
+    """What the workflow's runs at `commit` left under these checks, by name, with the run that holds each. `passed-editor` or
     `passed-game` means that this target compiled and the tests passed, and `evidence-<scenario>+<scenario>`
     that each of those was captured too."""
     runs = api(f"repos/{repo}/actions/workflows/{WORKFLOW}/runs?head_sha={commit}&event=pull_request_target&per_page=100")["workflow_runs"]
     return {
-        artifact["name"]: run["id"]
+        artifact["name"].removesuffix(f".{checks}"): run["id"]
         for run in runs
         for artifact in api(f"repos/{repo}/actions/runs/{run['id']}/artifacts?per_page=100")["artifacts"]
-        if not artifact["expired"]
+        if not artifact["expired"] and artifact["name"].endswith(f".{checks}")
     }
 
 
-def earlier_runs(repo: str, checkout: Path, base: str, scenarios: list[str], native: bool, reach: dict) -> tuple[dict[str, int], bool]:
+def earlier_runs(repo: str, checkout: Path, base: str, scenarios: list[str], native: bool, reach: dict, checks: str) -> tuple[dict[str, int], bool]:
     """Runs that captured a scenario at this commit, or at one since which nothing it shows could change;
     and whether one proves that this game compiles and passes its tests."""
     found, open_ones, proven = {}, set(scenarios), False
@@ -98,7 +106,7 @@ def earlier_runs(repo: str, checkout: Path, base: str, scenarios: list[str], nat
         may_prove = not proven and not affecting(since, reach)
         if not open_ones and not may_prove:  # then no older commit counts either
             break
-        artifacts = artifacts_at(repo, commit)
+        artifacts = artifacts_at(repo, commit, checks)
         proven = proven or (may_prove and not proofs.isdisjoint(artifacts))
         for artifact, run in artifacts.items():
             if artifact.startswith("evidence-"):
@@ -112,7 +120,7 @@ def plan(repo: str, number: int, checkout: Path) -> dict:
     pull = api(f"repos/{repo}/pulls/{number}")
     base = f"origin/{pull['base']['ref']}"
     paths = changed(checkout, base)
-    result = {"rules": any(matches(p, ("Rules/*",)) for p in paths), "engine": False, "game_target": False, "scenarios": [], "reused": {}}
+    result = {"rules": any(matches(p, ("Rules/*",)) for p in paths), "engine": False, "game_target": False, "scenarios": [], "reused": {}, "checks": checks_version()}
     if not affecting(paths, reach):
         return result
     names = named_scenarios(pull["body"])
@@ -120,7 +128,7 @@ def plan(repo: str, number: int, checkout: Path) -> dict:
         if not (checkout / "Scenarios" / f"{name}.json").is_file():
             raise Refused(f"there is no Scenarios/{name}.json")
     native = any(matches(p, NATIVE) for p in paths)
-    result["reused"], proven = earlier_runs(repo, checkout, base, names, native, reach)
+    result["reused"], proven = earlier_runs(repo, checkout, base, names, native, reach, result["checks"])
     result["scenarios"] = [name for name in names if name not in result["reused"]]
     result["engine"] = bool(result["scenarios"]) or not proven
     result["game_target"] = result["engine"] and native
