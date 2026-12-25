@@ -31,7 +31,7 @@ export const GROUP_TITLE: Record<Group, string> = {
 const STATES: readonly ItemState[] = ['queued', 'running', 'done', 'dropped'];
 const PRIORITIES: readonly Priority[] = ['high', 'normal', 'low'];
 const GATES: readonly Gate[] = ['waiting', 'passed'];
-const NEED = /^(?:[a-z][a-z0-9-]*|file:(?!\s|(?:.*\/)?\.{0,2}(?:\/|$))[^\\]*[^\\\s])$/;
+const NEED = /^(?:[a-z][a-z0-9-]*|file:(?!(?:.*\/)?\.{0,2}(?:\/|$))[^\\]+)$/;
 const PR_REF = /^[\w.-]+\/[\w.-]+#\d+$/;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -228,8 +228,9 @@ export function itemText(queue: Queue, n: number, today: string): string {
   return item ? itemLines(item, byN, today).join('\n') : `No item #${n}.`;
 }
 
-/** Two names for one need: the computers that hold the files ignore case and how an accent is encoded, and lowercasing can change the encoding */
-const needKey = (need: string) => need.normalize('NFC').toLowerCase().normalize('NFC');
+/** One key for every way to write a need: the computers that hold the files ignore case and how an accent is encoded, and lowercasing can change the encoding */
+const needKey = (need: string) =>
+  need.replace(/^file:\s+/, 'file:').trim().normalize('NFC').toLowerCase().normalize('NFC');
 
 /** Whether two needs can meet in one file: the same need, or a folder and something in it */
 const overlaps = (a: string, b: string) => {
@@ -237,9 +238,15 @@ const overlaps = (a: string, b: string) => {
   return one === other || one.startsWith(`${other}/`) || other.startsWith(`${one}/`);
 };
 
+/** An address starts with a host, which has a dot as no owner does, and may go on to a page of the repository */
+const REPO_ADDRESS = /^(?:[a-z+]+:\/\/)?(?:[^@/]+@)?[\w-]+(?:\.[\w-]+)+(?::\d+(?=\/))?[:/]([\w-]+\/[\w.-]+?)(?:\.git)?(?:[/?#].*)?$/;
+const REPO_NAME = /^([\w-]+\/[\w.-]+?)(?:\.git)?\/?$/;
+
 /** `owner/repo` in lower case, however it was written; undefined when that can't be told */
-const repoKey = (repo: string | undefined) =>
-  /^(?:.*[:/])?([\w.-]+\/[\w.-]+?)(?:\.git)?\/?$/.exec(repo?.toLowerCase().trim() ?? '')?.[1];
+function repoKey(repo: string | undefined) {
+  const text = repo?.toLowerCase().trim() ?? '';
+  return (REPO_NAME.exec(text) ?? REPO_ADDRESS.exec(text))?.[1];
+}
 
 /** Only two repositories that are both known and differ rule out a shared file */
 const sameRepo = (a: Item, b: Item) => {
@@ -529,8 +536,8 @@ function checkFiles(before: Queue, after: Queue) {
   const starts = (item: Item) => item.state === 'running' && was.get(item.n)?.state !== 'running';
   for (const [pair, { items, need }] of fileClashes(after)) {
     const [a, b] = items;
-    // a running item's waits don't count, so only the other one can wait
-    const later = items.find(item => item.state !== 'running' || starts(item));
+    // a running item's waits don't count, so the one that doesn't run waits
+    const later = items.find(item => item.state !== 'running') ?? items.find(starts);
     assert(
       known.has(pair) && !items.some(starts),
       `#${a.n} (${a.title}) and #${b.n} (${b.title}) would both change ${need} at once, which can't be merged: ${
@@ -720,15 +727,23 @@ export function runTool(
   assert(unknown.length === 0, `unknown field ${unknown.join(', ')}; waits go in addWaits`);
   input.clearWaits?.forEach((wait, i) => checkWait(wait, `clearWaits ${i}`));
   if (input.thread !== undefined) checkThread(input.thread, 'thread', { named: true });
+  if (input.action !== 'list')
+    for (const need of input.needs ?? [])
+      assert(!/^\s|:\s|\s$/.test(need), `needs: ${JSON.stringify(need)} has a space at its start or end`);
   const ran = runAction(queue, input, today, archived);
   if (ran.queue) {
     checkQueue(ran.queue);
     checkFiles(queue, ran.queue);
     for (const n of newItemWaits(queue, input))
       assert(archived.some(item => item.n === n), `no item #${n} in the queue or its archive`);
-    // nothing waits on a new item yet, so only an update can close a loop: a new wait, or a reopened item's old ones
-    const was = queue.items.find(item => item.n === input.n);
-    if (input.action === 'update' && (input.addWaits?.length || !was || isClosed(was))) checkNoCycle(ran.queue, input.n!);
+    // nothing waits on a new item yet, so only an update can close a loop
+    if (input.action === 'update') {
+      const was = queue.items.find(item => item.n === input.n);
+      const now = ran.queue.items.find(item => item.n === input.n)!;
+      const isBack = now.state === 'queued' && was?.state !== 'queued';
+      // waits hold a queued item only, so one that comes back brings its old ones with it
+      if (!isClosed(now) && (input.addWaits?.length || isBack)) checkNoCycle(ran.queue, now.n);
+    }
   }
   return ran;
 }
