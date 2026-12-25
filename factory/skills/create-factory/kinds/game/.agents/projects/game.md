@@ -33,8 +33,6 @@ The check reads the line again whenever the description changes.
   measured. It holds as long as a capture would; without it, such a change is blocked.
 - An earlier capture stays valid while nothing that could affect its scenario changed.
   `Tools/checks/reach.json` lists what can't affect one. Add a path only when you can say why.
-- A skipped test fails the check, unless `Tools/checks/skips.json` on `main` gives its full path and
-  why it may be skipped.
 - When an unmergeable file conflicts with `main`, merge `main`, make the file again from its script, and
   push.
 
@@ -59,9 +57,7 @@ an item, unless an open one covers it, for:
 - each scenario that broke, became slower, or shows a defect. The item names the merges since the last good
   package, and the worker who takes it finds which one did it;
 - a scenario whose speed was not compared two nights in a row;
-- a run that failed, or no report for the newest commit on `main`. If it failed because `good.txt` names no
-  package that is still there, the repair is to write in it the commit of a package to compare with. If no
-  package is left, delete `good.txt`, and the next night starts over. Either needs the person's yes.
+- a run that failed, or no report for the newest commit on `main`.
 
 These items repair approved work, so they are follow-ups ([Autoland](autoland.md)). The PR links the night
 run or, when there was none, the task's report that names the commit. Its contract is that of the merged
@@ -79,29 +75,19 @@ The coordinator does these once, where [Project setup](setup.md) says:
 
 1. Ask the person to allow the resource computer's folder for sessions without a prompt, and to allow
    `*.blob.core.windows.net` in the cloud environment, where GitHub keeps run artifacts.
-2. Start a worker for steps 2 to 6. It confirms that the `user-kit-gamedev:` skills load, or that none does
-   if the game turned that pack off.
-3. The worker starts a session on the resource computer, which:
-   - clones the repository into the folder `PROJECTS.md` names. This is the checkout that stays;
-   - confirms that the `factory` plugin loads there, and the same pack;
-   - runs `Tools/setup_game_computer.ps1` and goes through what is missing with the person;
-   - sets up the `computer` command and has the person confirm its places.
-
-   If a build needs a file that Git ignores, such as an installed plugin, name it in `Tools/checks/keep.txt`
-   and have that merged before step 4.
-4. Once the person is signed in to GitHub on that computer, set up the runners there
-   (`Tools/setup_game_computer.ps1 -Runner`). When one is online, set the repository variable `GAME_CHECK` to
-   `on`. Until then, `Game` fails every PR that needs the computer. If `keep.txt` names more than caches,
-   each runner's first job fails, because its checkout is new: put the files into that checkout and run
-   the job again.
-5. Queue the first scenario as an item and start it like any other. It shows a small level made from its
-   script or, for a game that already exists, what is there now. The game must play a scenario as the
-   docstring of `Tools/checks/unreal.py` says, and have an automation test whose path starts with the
-   project's name. When `Game` has passed on the PR's head and its evidence holds a picture, show the person
-   the picture and leave the merge to them, because this PR is the first proof that the check works.
-6. After that merge, start `Game night run` by hand and read its report. When every scenario played, set the
-   repository variable `GAME_NIGHT` to `on`, so that it runs every night. Offer the person the desktop shortcut:
-   `Tools/play_latest.ps1 -Shortcut`, run from the checkout that stays, not a worktree.
-7. Create a daily scheduled task, after the night run, that reads its report as "Every night" says. In the first
-   report after a later merge, each scenario with `measure` must have a speed comparison. If one has none, queue
-   an item, because that run is the first proof that comparing works on this computer.
+2. Start a worker for steps 2 to 6. It confirms that the `user-kit-gamedev:` skills load, unless the game
+   turned that pack off.
+3. In a session on the resource computer, clone the repository into the folder `PROJECTS.md` names, and confirm
+   that the `factory` plugin and the same pack load there. Run `Tools/setup_game_computer.ps1`, go through what
+   is missing with the person, then set up the `computer` command and have the person confirm its places.
+4. Set up the runners, once the person is signed in to GitHub there. When one is online, set the repository
+   variable `GAME_CHECK` to `on`; until then, `Game` fails every PR that needs the computer.
+5. Queue the first scenario as an item and start it like any other: a small level or, for a game that already
+   exists, what is there now. When `Game` has passed on the PR's head with a picture, show the person the
+   picture and leave the merge to them, because this PR is the first proof that the check works.
+6. After that merge, start `Game night run` by hand. When every scenario played, set the repository variable
+   `GAME_NIGHT` to `on`, so that it runs every night. Offer the person the desktop shortcut
+   (`Tools/play_latest.ps1 -Shortcut`), made from the checkout of step 3, not a worktree.
+7. Create a daily scheduled task, after the night run, that reads its report as "Every night" says. The first
+   report after a later merge must compare the speed of each scenario with `measure`: nothing has proven that
+   on this computer before.

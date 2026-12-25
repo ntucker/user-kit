@@ -215,7 +215,7 @@ def look(project: Path, builds: Path, out: Path, report: dict) -> None:
     before = read_commit(good, project, builds)
     # nothing to compare with is right only for the first package ever checked
     if before is None and (good.exists() or any(checked(p.parent) for p in builds.glob("*/built.json"))):
-        raise unreal.Failed(f"{good} names no package that is still here, so a slower game would go unnoticed: write the commit of the package to compare with into it")
+        raise unreal.Failed(f"{good} names no package that is still here, so a slower game would go unnoticed. With the person's yes, write the commit of the package to compare with into it or, if none is left, delete it")
     make_package(project, builds, commit, out / "package.log")
     seen = checked(package)
     if seen and before in (commit, seen["since"]):  # not when it was compared with another package

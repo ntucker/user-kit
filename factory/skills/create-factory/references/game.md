@@ -7,7 +7,7 @@ Ask with the rest in "Before starting":
 - The engine version, and which of the choices below they want otherwise. Unanswered, assume the latest Unreal release and all of them.
 - The computer that builds and draws the game: it needs the engine and a strong GPU. Check with `list_devices` that it can be reached, and ask which folder there the project goes in.
 - Where sound comes from, and a budget for paid generation. Assume ElevenLabs, without asking which, when its connector is there; still ask for the budget.
-- Whether Codex, when that computer or the repository has it, is the second reviewer. For its GitHub app, the value is: "Codex (`chatgpt-codex-connector`, with `[bot]` after it in the REST API). It reviews by itself when a PR is opened for review or marked ready; after a later push, comment `@codex review`. It has reviewed a head when the `codex-review-state:v1` line of its summary comment gives that commit with the status `completed`, or when its answer to the comment names that commit."
+- Whether Codex, when that computer or the repository has it, is the second reviewer. Its GitHub app, `chatgpt-codex-connector`, reviews a later push only when a comment asks: `@codex review`.
 - Which model reviews ideas that workers have on their own. Assume the latest Fable.
 
 If the GPU can't trace paths in real time, say so and propose another renderer before anything is built on it.
@@ -55,4 +55,4 @@ In the repository's own copies, since the shared text fits an app, and also wher
 
 ## In the pull request
 
-This pull request gets no `Game` check, because the workflow runs from `main` and is not there yet. Say that no picture exists yet: the first session on their computer compiles the game and makes the level in a pull request of its own, whose `Game` check captures the first scenario. The check and the night run start switched off, and Project setup in [the game process](../kinds/game/.agents/projects/game.md) switches them on in order.
+This pull request gets no `Game` check, because the workflow runs from `main` and is not there yet. Say that no picture exists yet: the first session on their computer compiles the game and makes the level in a pull request of its own, whose `Game` check captures the first scenario.

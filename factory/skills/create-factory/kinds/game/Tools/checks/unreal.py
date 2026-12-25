@@ -100,7 +100,7 @@ def judge_tests(report: Path, may_skip: dict[str, str]) -> str:
     passed = found.get("succeeded", 0) + found.get("succeededWithWarnings", 0)
     failed = [t.get("fullTestPath", "?") for t in found.get("tests", []) if not (t.get("state", "").startswith("Success") or (t.get("state", "").startswith("Skipped") and t.get("fullTestPath") in may_skip))]
     if found.get("failed") or failed:
-        raise Failed("tests failed, were skipped or did not run: " + (", ".join(failed) or "see index.json"))
+        raise Failed("tests failed, were skipped or did not run: " + (", ".join(failed) or "see index.json") + ". Tools/checks/skips.json on the default branch lists those that may be skipped")
     if not passed:
         raise Failed("the run found no tests")
     return f"{passed} tests passed"
