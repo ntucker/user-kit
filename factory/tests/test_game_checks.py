@@ -1,0 +1,208 @@
+"""The game kind's check scripts, without an engine or GitHub: a real git repository, and stand-ins for both."""
+
+import json
+import os
+import stat
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+CHECKS = Path(__file__).parents[1] / "skills/create-factory/kinds/game/Tools/checks"
+sys.path.insert(0, str(CHECKS))
+sys.dont_write_bytecode = True
+import night  # noqa: E402
+import plan  # noqa: E402
+import unreal  # noqa: E402
+
+REACH = json.loads((CHECKS / "reach.json").read_text())
+
+
+def git(cwd, *args):
+    return subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false", *args], cwd=cwd, check=True, capture_output=True, text=True).stdout.strip()
+
+
+class PlanTest(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.repo = Path(folder.name)
+        git(self.repo, "init", "-q", "-b", "main")
+        self.write(".gitattributes", "*.umap filter=lfs -text\n*.bin -merge\n")
+        self.write("Scenarios/flight.json", "{}")
+        self.write("Scenarios/start.json", "{}")
+        self.commit()
+        git(self.repo, "update-ref", "refs/remotes/origin/main", "HEAD")
+        self.body, self.pulls, self.captures = "Scenarios: flight", {}, {}
+        patch = mock.patch.object(plan, "api", self.api)
+        patch.start()
+        self.addCleanup(patch.stop)
+
+    def api(self, path):
+        """What GitHub would answer, for the calls the script makes."""
+        path = path.partition("?")[0].removeprefix("repos/o/g/") + ("?" + path.partition("?")[2])
+        if path.startswith("pulls?"):
+            return [{"number": n} for n in [*self.pulls, 9]]
+        if "/files" in path:
+            return [{"filename": f} for f in self.pulls[int(path.split("/")[1])]]
+        if path.startswith("pulls/9"):
+            return {"base": {"ref": "main"}, "body": self.body}
+        if path.startswith("actions/runs?"):
+            commit = path.partition("head_sha=")[2].partition("&")[0]
+            return {"workflow_runs": [{"id": commit}] if commit in self.captures else []}
+        run = path.split("/")[2]
+        return {"artifacts": [{"name": self.captures[run], "expired": False}]}
+
+    def write(self, name, text="x"):
+        path = self.repo / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text)
+
+    def commit(self, *names):
+        for name in names:
+            self.write(name, os.urandom(4).hex())
+        git(self.repo, "-c", "filter.lfs.clean=cat", "-c", "filter.lfs.smudge=cat", "add", "-A")
+        git(self.repo, "commit", "-qm", "x")
+        return git(self.repo, "rev-parse", "HEAD")
+
+    def plan(self):
+        return plan.plan("o/g", 9, self.repo)
+
+    def refused(self, words):
+        with self.assertRaises(plan.Refused) as caught:
+            self.plan()
+        self.assertIn(words, str(caught.exception))
+
+    def test_documentation_needs_no_workstation_and_no_scenarios(self):
+        self.body = ""
+        self.commit("README.md", "docs/plans/x.md", ".github/workflows/x.yml")
+        found = self.plan()
+        self.assertEqual((found["engine"], found["scenarios"]), (False, []))
+
+    def test_an_unknown_path_affects_the_game(self):
+        self.commit("Whatever/new.thing")
+        found = self.plan()
+        self.assertEqual((found["engine"], found["game_target"], found["scenarios"]), (True, False, ["flight"]))
+
+    def test_source_compiles_the_game_too_and_rules_are_tested(self):
+        self.commit("Source/Game/Ship.cpp", "Rules/score.cpp")
+        found = self.plan()
+        self.assertTrue(found["game_target"] and found["rules"])
+
+    def test_the_description_must_name_scenarios_that_exist(self):
+        self.commit("Content/a.uasset")
+        for body, words in (("", "needs a line"), ("Scenarios: nope", "no Scenarios/nope.json"), ("Scenarios: none", "reason"), ("Scenarios: ../../x", "not a scenario name")):
+            self.body = body
+            self.refused(words)
+        self.body = "text\n**Scenarios:** `flight`, start\r\nmore"
+        self.assertEqual(self.plan()["scenarios"], ["flight", "start"])
+        self.body = "Scenarios: none (only a log line changed)"
+        self.assertEqual(self.plan()["scenarios"], [])
+
+    def test_of_two_that_change_one_map_exactly_one_passes(self):
+        self.commit("Content/Main.umap")
+        self.pulls = {4: ["Content/Main.umap"], 5: ["Content/Other.umap"]}
+        self.refused("#4 also changes Content/Main.umap")
+        self.pulls = {12: ["Content/Main.umap"], 5: ["Content/Other.umap"]}
+        self.assertTrue(self.plan()["engine"])
+
+    def test_a_mergeable_file_never_clashes(self):
+        self.commit("Source/a.cpp")
+        self.pulls = {4: ["Source/a.cpp"]}
+        self.assertTrue(self.plan()["engine"])
+
+    def test_a_capture_outlives_only_changes_that_cannot_affect_it(self):
+        self.body = "Scenarios: flight, start"
+        first = self.commit("Content/a.uasset")
+        self.captures = {first: "evidence-flight+start"}
+        self.commit("README.md")
+        found = self.plan()
+        self.assertEqual((found["scenarios"], found["reused"]), ([], {"flight": first, "start": first}))
+        with mock.patch.object(plan, "REACH", self.repo / ".git" / "reach.json"):
+            (self.repo / ".git" / "reach.json").write_text(json.dumps({**REACH, "scenarios": {"start": ["Source/Audio/*"]}}))
+            self.commit("Source/Audio/x.cpp")
+            found = self.plan()
+        self.assertEqual((found["scenarios"], found["reused"]), (["flight"], {"start": first}))
+
+
+class UnrealTest(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.folder = Path(folder.name)
+
+    def test_a_run_without_tests_is_not_a_pass(self):
+        report = self.folder / "index.json"
+        for found, words in (
+            ({"succeeded": 0, "failed": 0, "tests": []}, "no tests"),
+            ({"succeeded": 3, "failed": 1, "tests": [{"state": "Fail", "fullTestPath": "Game.Flight"}]}, "Game.Flight"),
+            ({"succeeded": 3, "failed": 0, "notRun": 1, "tests": []}, "did not run"),
+        ):
+            report.write_text(json.dumps(found), encoding="utf-8-sig")
+            with self.assertRaisesRegex(unreal.Failed, words):
+                unreal.judge_tests(report)
+        report.write_text(json.dumps({"succeeded": 2, "succeededWithWarnings": 1, "failed": 0, "tests": []}))
+        self.assertEqual(unreal.judge_tests(report), "3 tests passed")
+
+    def test_a_capture_needs_a_picture_and_the_games_own_ok(self):
+        judge = lambda: unreal.judge_capture(self.folder, "flight")
+        with self.assertRaisesRegex(unreal.Failed, "no picture"):
+            judge()
+        (self.folder / "1.png").write_bytes(b"x")
+        with self.assertRaisesRegex(unreal.Failed, "did not reach its end"):
+            judge()
+        (self.folder / "result.json").write_text('{"ok": false, "why": "fell through the floor"}')
+        with self.assertRaisesRegex(unreal.Failed, "fell through the floor"):
+            judge()
+        (self.folder / "result.json").write_text('{"ok": true}')
+        self.assertEqual(judge()["pictures"], ["1.png"])
+
+    @unittest.skipIf(os.name == "nt", "the stand-in game is a Unix script")
+    def test_a_night_with_a_stand_in_game(self):
+        """Packages, plays and compares with a game that is a script and a `computer` that only runs."""
+        project, builds, out = self.folder / "p", self.folder / "b", self.folder / "o"
+        for each in (project / "Scenarios", builds, out):
+            each.mkdir(parents=True)
+        git(project, "init", "-q", "-b", "main")
+        (project / "Game.uproject").write_text("{}")
+        (project / "Scenarios/flight.json").write_text('{"size": [640, 360], "minutes": 1, "measure": true}')
+        computer = self.folder / "computer.py"
+        computer.write_text("import subprocess,sys; sys.exit(subprocess.run(sys.argv[sys.argv.index('--')+1:]).returncode)")
+        speed = {"ms": 10}
+
+        def package(uproject, engine, folder):
+            game = folder / "Windows" / "Game.exe"
+            game.parent.mkdir(parents=True)
+            game.write_text(f"#!{sys.executable}\nimport sys,json,pathlib\nd=pathlib.Path([a for a in sys.argv if a.startswith('-CaptureDir=')][0][12:])\n(d/'1.png').write_bytes(b'x')\n(d/'result.json').write_text(json.dumps(dict(ok=True,frameMsP95={speed['ms']})))\n")
+            game.chmod(game.stat().st_mode | stat.S_IEXEC)
+
+        def a_night(ms):
+            speed["ms"] = ms
+            (project / "a.txt").write_text(str(ms))
+            git(project, "add", "-A")
+            git(project, "commit", "-qm", f"now {ms}")
+            return night.look(project, builds, out)
+
+        run_child = subprocess.run
+        with mock.patch.multiple(unreal, COMPUTER=computer, package=package, engine_of=lambda _: None), mock.patch.dict(os.environ, {"COMPUTER_HOME": str(self.folder)}):
+            first = a_night(10)
+            self.assertTrue(first["packaged"] and first["scenarios"]["flight"]["played"])
+            again = night.look(project, builds, out)
+            self.assertFalse(again["packaged"])
+            slower = a_night(12)
+            self.assertTrue(slower["scenarios"]["flight"]["speed"]["slower"])
+            self.assertEqual((builds / "good.txt").read_text(), first["commit"])
+            fixed = a_night(10.1)
+        self.assertFalse(fixed["scenarios"]["flight"]["speed"]["slower"])
+        self.assertEqual(fixed["since"], first["commit"], "it compares with the last good build, not the slower one")
+        self.assertEqual(len(fixed["merges"]), 2)
+        self.assertIn("frame time 10.0 to 10.1 ms", night.as_text(fixed))
+
+    def test_builds_take_turns_going_first(self):
+        self.assertEqual(night.order(3), ["new", "old", "old", "new", "new", "old", "old", "new"])
+
+
+if __name__ == "__main__":
+    unittest.main()

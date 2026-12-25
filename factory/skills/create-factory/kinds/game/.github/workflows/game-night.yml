@@ -1,0 +1,52 @@
+name: Game night run
+
+on:
+  schedule:
+    - cron: "0 8 * * *" # UTC: set it to an hour the person is asleep
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency: game-night
+
+jobs:
+  # a runner on a person's computer is for private repositories only
+  private:
+    runs-on: ubuntu-latest
+    outputs:
+      private: ${{ steps.look.outputs.private }}
+    steps:
+      - id: look
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api "repos/$GITHUB_REPOSITORY" --jq '"private=\(.private)"' >> "$GITHUB_OUTPUT"
+
+  night:
+    needs: private
+    if: needs.private.outputs.private == 'true'
+    runs-on: [self-hosted, windows, unreal]
+    timeout-minutes: 720
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          lfs: true
+          fetch-depth: 0
+          path: game
+          clean: false
+          persist-credentials: false
+      - working-directory: game
+        run: git clean -ffdx -e Intermediate -e Binaries -e DerivedDataCache; exit $LASTEXITCODE
+      - run: python game/Tools/checks/night.py --project game --out night
+      - run: Get-Content night/report.md | Add-Content $env:GITHUB_STEP_SUMMARY
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: night-report
+          path: |
+            night/report.*
+            night/*/game.log
+          if-no-files-found: ignore

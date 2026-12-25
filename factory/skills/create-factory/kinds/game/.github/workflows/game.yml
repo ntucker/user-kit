@@ -1,0 +1,128 @@
+name: Game
+
+# One required check, `Game`, that always reports. What it asks for is decided by Tools/checks on the
+# default branch, never by the pull request's copy. The description is read when a run starts: after
+# changing only its `Scenarios:` line, re-run the checks.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+
+permissions:
+  contents: read
+  pull-requests: read
+  actions: read
+
+concurrency:
+  group: game-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      engine: ${{ steps.plan.outputs.engine }}
+      game_target: ${{ steps.plan.outputs.game_target }}
+      rules: ${{ steps.plan.outputs.rules }}
+      scenarios: ${{ steps.plan.outputs.scenarios }}
+      reused: ${{ steps.plan.outputs.reused }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+          path: game
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          path: judge
+      - id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 judge/Tools/checks/plan.py --repo "$GITHUB_REPOSITORY" --pr ${{ github.event.pull_request.number }} --checkout game > plan.txt
+          cat plan.txt | tee -a "$GITHUB_OUTPUT" "$GITHUB_STEP_SUMMARY"
+
+  rules:
+    needs: plan
+    if: needs.plan.outputs.rules == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+      - run: cmake -S Rules -B build/rules -DCMAKE_BUILD_TYPE=Release && cmake --build build/rules
+      - run: ctest --test-dir build/rules --output-on-failure --no-tests=error
+
+  workstation:
+    needs: plan
+    # a runner on a person's computer must never run a stranger's code, which a public repository invites
+    if: needs.plan.outputs.engine == 'true' && github.event.repository.private
+    runs-on: [self-hosted, windows, unreal]
+    timeout-minutes: 720
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          lfs: true
+          path: game
+          clean: false # keeps the compiler's and the engine's caches; the next step removes the rest
+          persist-credentials: false # the game that runs next is the pull request's code
+      - working-directory: game
+        run: git clean -ffdx -e Intermediate -e Binaries -e DerivedDataCache; exit $LASTEXITCODE
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          path: judge
+      - run: python judge/Tools/checks/unreal.py build --project game --out results ${{ needs.plan.outputs.game_target == 'true' && '--game-target' || '' }}
+      - run: python judge/Tools/checks/unreal.py test --project game --out results
+      # every scenario in one job, since another runner's folder would compile everything again
+      - if: needs.plan.outputs.scenarios != '[]'
+        env:
+          SCENARIOS: ${{ needs.plan.outputs.scenarios }}
+        run: |
+          $failed = @()
+          foreach ($name in ($env:SCENARIOS | ConvertFrom-Json)) {
+            python judge/Tools/checks/unreal.py capture $name --project game --out results/evidence
+            if ($LASTEXITCODE) { $failed += $name }
+          }
+          if ($failed) { "::error::no evidence for $($failed -join ', ')"; exit 1 }
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: logs-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            results/*.log
+            results/tests/index.json
+            results/evidence/*/game.log
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@v6
+        if: needs.plan.outputs.scenarios != '[]'
+        with:
+          name: evidence-${{ join(fromJSON(needs.plan.outputs.scenarios), '+') }}
+          path: results/evidence
+          overwrite: true
+
+  game:
+    name: Game
+    needs: [plan, rules, workstation]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - env:
+          PLAN: ${{ needs.plan.result }}
+          RULES: ${{ needs.plan.outputs.rules }} ${{ needs.rules.result }}
+          WORKSTATION: ${{ needs.plan.outputs.engine }} ${{ needs.workstation.result }}
+        run: |
+          [ "$PLAN" = success ] || { echo "::error::plan: $PLAN"; exit 1; }
+          for each in RULES WORKSTATION; do
+            case "${!each}" in
+              "true success" | "false skipped") echo "$each: ${!each}" ;;
+              *) echo "::error::$each (needed, result): ${!each}"; exit 1 ;;
+            esac
+          done
