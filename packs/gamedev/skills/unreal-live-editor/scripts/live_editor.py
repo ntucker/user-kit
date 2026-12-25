@@ -173,7 +173,7 @@ class Place:
         self.state_file, self.log = self.folder / "state.json", self.folder / "editor.log"
         self.used_file, self.busy_file = self.folder / "used", self.folder / "busy"  # busy: one file for each command at work
         self.keep_file, self.told = self.folder / "keep", self.folder / "ended.txt"
-        self.closing, self.turn = self.folder / "closing", self.folder / "turn"
+        self.closing, self.turn, self.starting = (self.folder / name for name in ("closing", "turn", "starting"))
 
     @staticmethod
     def here() -> Place:
@@ -383,17 +383,37 @@ def editor_command(place: Place, args: argparse.Namespace) -> list[str] | str:
     return " ".join([f'"{program}"', f'"{place.project}"', *quoted])
 
 
+def claim_start(place: Place) -> None:
+    """Let one `start` of this checkout go on. The mark then names the process it leaves running."""
+    place.folder.mkdir(parents=True, exist_ok=True)
+    mine = place.starting.with_name(f"starting-{os.getpid()}")
+    mine.write_text(MARK)
+    try:
+        for _ in range(10):
+            with contextlib.suppress(FileExistsError):
+                os.link(mine, place.starting)  # fails when there is one, so two can't both have it
+                return
+            if held_by(place.starting):
+                time.sleep(min(0.5, MINUTE))  # the last one may be about to end
+            else:
+                place.starting.unlink(missing_ok=True)
+    finally:
+        mine.unlink()
+    raise Failed(f"another `start` is at work in this checkout; see {place.folder / 'watcher.log'}")
+
+
 def start(place: Place, args: argparse.Namespace) -> str:
     state, until = place.state(), time.time() + 2 * MINUTE
     while alive(state.get("watcher"), state.get("watcherStarted")):
         if alive(state.get("pid"), state.get("started")):
             if state.get("ready"):
                 return "Already open."
-            raise Failed(f"already starting; see {place.folder / 'watcher.log'}")
+            break
         if time.time() > until:
             raise Failed(f"the last editor has ended, but process {state['watcher']}, which watched it, has not")
         time.sleep(min(0.5, MINUTE))  # it is writing down how the editor ended
         state = place.state()
+    claim_start(place)
     if alive(state.get("pid"), state.get("started")):  # nobody watches it any more: it may hold someone's work
         try:
             quit_editor(place, state)
@@ -403,7 +423,6 @@ def start(place: Place, args: argparse.Namespace) -> str:
     with socket.socket() as probe:
         if probe.connect_ex(("127.0.0.1", port)) == 0:
             raise Failed(f"port {port} is taken: pass --port")
-    place.folder.mkdir(parents=True, exist_ok=True)
     for old in (place.state_file, place.log, place.told, place.keep_file):
         old.unlink(missing_ok=True)
     watch = [sys.executable, str(Path(__file__).resolve()), "watch", "--view", args.view, "--port", str(port), "--max-fps", str(args.max_fps)]
@@ -424,6 +443,8 @@ def start(place: Place, args: argparse.Namespace) -> str:
                 holder = subprocess.Popen(watch, creationflags=hidden, **options)
         else:
             holder = subprocess.Popen(watch, start_new_session=True, **options)
+    began = times(holder.pid)
+    place.starting.write_text(f"{holder.pid} {began and began[0]}")
     told = ""
     while not place.state().get("ready"):
         log = (place.folder / "watcher.log").read_text(errors="replace").strip()

@@ -222,6 +222,17 @@ class LiveEditor(unittest.TestCase):
         self.start()
         self.assertNotEqual(json.loads((folder / "state.json").read_text())["pid"], state["pid"])
 
+    def test_two_starts_at_once_open_one_editor(self):
+        self.addCleanup(subprocess.run, [sys.executable, str(SCRIPT), "stop"], cwd=self.checkout, env=self.environment, capture_output=True)
+        first = 40000 + os.getpid() % 9000
+        both = [
+            subprocess.Popen([sys.executable, str(SCRIPT), "start", "--editor", str(self.editor), "--port", str(port)], cwd=self.checkout, env=self.environment, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+            for port in (first, first + 9000)
+        ]
+        said = [each.communicate(timeout=60)[0] for each in both]
+        self.assertEqual(sorted(each.returncode for each in both), [0, 1], said)
+        self.assertIn("another `start`", "".join(said))
+
     @unittest.skipUnless(COMPUTER.exists(), "the `computer` command is not in this checkout")
     def test_on_a_shared_computer_it_starts_while_nothing_compiles(self):
         shared = {"COMPUTER_POLL_SECONDS": "0.1", "COMPUTER_FAKE_GPU": "32000,30000,0"}
