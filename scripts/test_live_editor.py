@@ -229,6 +229,7 @@ class LiveEditor(unittest.TestCase):
         while not list((self.checkout / "Saved/LiveEditor/busy").glob("*")) and time.time() < until:
             time.sleep(0.02)
         self.assertIn("a command is at work", self.run_it("reclaim", fails=True))
+        self.assertIn("a command is at work", self.run_it("stop", fails=True))
         (self.root / "go").touch()
 
     def test_an_editor_called_without_the_script_is_not_taken_for_unused(self):
@@ -257,11 +258,14 @@ class LiveEditor(unittest.TestCase):
         script, place = load_script(), None
         with mock.patch.object(Path, "cwd", lambda: self.checkout):
             place = script.Place.here()
+        self.quiet()
         looked = []
 
         def why(*_):
             looked.append(place.closing.exists())
-            return "" if len(looked) == 1 else "it was used a moment ago"
+            if place.closing.exists():
+                place.used_file.touch()  # a command came, and now waits
+            return ""
 
         with mock.patch.object(script, "why_in_use", why), self.assertRaisesRegex(script.Failed, "used a moment ago"):
             script.reclaim(place)
@@ -389,6 +393,7 @@ class Watching(unittest.TestCase):
         self.assertIsNone(self.ends_after(["a", "w", "l", "w", "l", "", "a"]), "one quiet minute after work")
         self.assertIsNone(self.ends_after(["a", "", "", "", "", "w", "", "", "", "", "l"]))
         self.assertIsNone(self.ends_after(["a", "?", "a"]), "a log that can't be read ends nothing")
+        self.assertIsNone(self.ends_after(["a", "", "", "", "", "?", "a"]), "nor does it count as the last quiet minute")
 
     def test_thirty_minutes_without_an_answer_or_a_log_line_end_it_even_at_work(self):
         self.assertEqual(self.ends_after(["a"] + ["w"] * 40), 30)

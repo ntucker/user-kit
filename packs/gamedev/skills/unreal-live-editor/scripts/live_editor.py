@@ -372,13 +372,16 @@ def in_use(place: Place):
     try:
         mine.write_text(MARK)
         while held_by(place.closing):  # it may turn out to be in use, and stay
+            place.used_file.touch()  # which `reclaim` sees when the mark is gone
             mine.unlink()
             time.sleep(min(0.5, MINUTE))
             place.running()
             mine.write_text(MARK)
         place.used_file.touch()
-        yield
-        place.used_file.touch()
+        try:
+            yield
+        finally:
+            place.used_file.touch()
     finally:
         mine.unlink(missing_ok=True)
 
@@ -644,10 +647,11 @@ def follow(place: Place, url: str, process: subprocess.Popen) -> str:
         # while the computer slept nobody could answer, so one look never counts for more than two minutes
         passed, looked = min(2, (time.time() - looked) / MINUTE), time.time()
         try:
-            now_size = place.log.stat().st_size
-        except OSError:
-            now_size = size
-        now_used = processor_seconds(tree(process.pid))
+            now_size, now_used = place.log.stat().st_size, processor_seconds(tree(process.pid))
+        except OSError:  # what can't be seen may be work
+            silent = 0 if answered else silent + passed
+            still = quiet = 0
+            continue
         # a hung editor's idle threads still wake now and then: a hundredth of one core is not work,
         # and neither is one tick of the clock that counts it
         works = sum(max(0, now_used[pid] - used.get(pid, 0)) for pid in now_used) > max(MINUTE / 100, 0.03)
@@ -665,11 +669,12 @@ def follow(place: Place, url: str, process: subprocess.Popen) -> str:
 # --- closing it ------------------------------------------------------------------------------------------
 
 
-def quit_editor(place: Place, state: dict) -> str:
+def quit_editor(place: Place, whatever_runs: bool) -> str:
     """Save and close it, once the commands at work have ended or had a minute to."""
     with closing(place):
-        wait_while(lambda: command_at_work(place), MINUTE)
-        return save_and_quit(place, state)
+        if not wait_while(lambda: command_at_work(place), MINUTE) and not whatever_runs:
+            raise Failed("a command is at work, so it stays open. Try again after it, or use `stop --lose-unsaved`")
+        return save_and_quit(place, place.running())
 
 
 def save_and_quit(place: Place, state: dict) -> str:
@@ -683,18 +688,24 @@ def save_and_quit(place: Place, state: dict) -> str:
     return "Saved and closed."
 
 
-def kept(place: Place) -> bool:
+def kept(place: Place, for_minutes: float = 0) -> bool:
     with contextlib.suppress(OSError, ValueError):
-        return time.time() < float(place.keep_file.read_text())
+        return time.time() + for_minutes * MINUTE < float(place.keep_file.read_text())
     return False
 
 
-def why_in_use(place: Place, state: dict, editor: Editor) -> str:
-    """Why the editor must stay, by its own account; empty when nobody uses it."""
+def used_now(place: Place) -> str:
     if command_at_work(place):
         return "a command is at work"
     if minutes_since(place.used_file) < QUIET:
         return "it was used a moment ago"
+    return ""
+
+
+def why_in_use(place: Place, state: dict, editor: Editor) -> str:
+    """Why the editor must stay, by its own account; empty when nobody uses it."""
+    if why := used_now(place):
+        return why
     if kept(place):
         return "its worker asked to keep it, or calls it without this script"
     if playing(editor) and minutes_since(place.used_file) < PLAYING:
@@ -713,17 +724,18 @@ def why_in_use(place: Place, state: dict, editor: Editor) -> str:
 
 def reclaim(place: Place) -> str:
     """Another job needs the memory, or the editor's item is over. Closes it only when that loses nothing."""
-    state = place.running()
     if os.environ.get("COMPUTER_RECLAIM", "needed") != "needed":
-        return quit_editor(place, state)
+        return quit_editor(place, whatever_runs=True)  # `computer` ends it in a minute, so better saved than not
 
-    def must_be_unused() -> None:
-        if why := why_in_use(place, state, Editor(state["url"])):
+    def must_be_unused() -> dict:
+        state = place.running()
+        if why := why_in_use(place, state, Editor(state["url"])) or used_now(place):
             raise Failed(f"in use: {why}")
+        return state
 
     must_be_unused()
     with closing(place):
-        must_be_unused()  # someone may have used it since, and nobody can from here on
+        state = must_be_unused()  # someone may have used it since, and nobody can from here on
         said = save_and_quit(place, state)
         place.told.write_text("The last editor was closed, with everything saved: nobody used it, and another job needed its memory.")
         return said
@@ -856,8 +868,9 @@ def main() -> int:
         elif args.do == "address":
             state = place.running()
             # calls that don't come through this script can't be seen, so it must not close for being unused
-            keep(place, ADDRESS_KEEP)
-            said = f"{state['url']}\nIt counts as in use for {ADDRESS_KEEP} minutes; for longer, use `keep` in time. `stop` it when you are done."
+            if not kept(place, ADDRESS_KEEP):
+                keep(place, ADDRESS_KEEP)
+            said = f"{state['url']}\nIt counts as in use for at least {ADDRESS_KEEP} minutes; for longer, use `keep` in time. `stop` it when you are done."
         elif args.do == "opening":
             said = opening(place)
         elif args.do == "status":
@@ -870,7 +883,7 @@ def main() -> int:
                 end_tree(state["pid"])
                 said = "Ended without saving."
             else:
-                said = quit_editor(place, place.running())
+                said = quit_editor(place, whatever_runs=False)
         else:
             said = reclaim(place)
         if said:
