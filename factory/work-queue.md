@@ -52,7 +52,7 @@ Three optional fields serve projects that share something scarce, such as one co
 
 | Field | Example | What |
 | --- | --- | --- |
-| `needs` | `["gpu", "file:Content/Main.umap"]` | What the work holds: `computer` (it runs on the project's resource computer), a type that computer lists, or `file:<path>` for a file that can't be merged. A second open item for the same file is refused, unless one waits on the other. `list` with `needs` shows only the items that need all of it |
+| `needs` | `["gpu", "file:Content/Main.umap"]` | What the work holds: `computer` (it runs on the project's resource computer), a type that computer lists, or `file:<path>` for a file that can't be merged. Two open items that could change the same file at once are refused: one has to wait on the other. `list` with `needs` shows only the items that need all of it |
 | `gate` | `waiting` or `passed` | Whether a running item has its place on that computer yet |
 | `approval` | `needed`, or a link | Set only on work the person didn't ask for; the link is their message approving it |
 

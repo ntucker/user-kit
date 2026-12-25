@@ -78,7 +78,7 @@ describe('needs, gate and approval', () => {
   });
 
   test('refuses a second open item for a file that cannot be merged, and names the first', () => {
-    expect(() => add(holding, { needs: ['file:content/maps/main.umap'] })).toThrow('#1 (Flame) already needs');
+    expect(() => add(holding, { needs: ['file:content/maps/main.umap'] })).toThrow('#1 (Flame) and #3 (New) would both change');
     expect(() => runTool(holding, { action: 'update', n: 2, needs: [MAP] }, TODAY, [])).toThrow('#1 (Flame)');
   });
 
@@ -87,7 +87,11 @@ describe('needs, gate and approval', () => {
     expect(waiting.items).toHaveLength(3);
     expect(add(holding, { needs: [MAP], addWaits: [{ kind: 'pr', pr: 'acme/game#7' }] }).queue).toBeDefined();
     expect(add(holding, { needs: [MAP], repo: 'acme/other' }).queue).toBeDefined();
-    // the wait is what allows it
+    expect(() => add(holding, { needs: [MAP], repo: 'Acme/Game' })).toThrow('#1 (Flame)');
+    // the wait is what allows it, until the work starts anyway
+    expect(() =>
+      runTool(waiting, { action: 'update', n: 3, state: 'running', thread: { title: 'T' } }, TODAY, []),
+    ).toThrow('#1 (Flame)');
     expect(() =>
       runTool(waiting, { action: 'update', n: 3, clearWaits: [{ kind: 'item', item: 1 }] }, TODAY, []),
     ).toThrow('#1 (Flame)');
@@ -97,6 +101,23 @@ describe('needs, gate and approval', () => {
     const ended = runTool(holding, { action: 'update', n: 1, state: 'done' }, TODAY, []).queue!;
     const next = add(ended, { needs: [MAP] }).queue!;
     expect(() => runTool(next, { action: 'update', n: 1, state: 'queued' }, TODAY, [])).toThrow('#3 (New)');
+  });
+
+  test('refuses to end or free the item that kept two others apart', () => {
+    const chained: Queue = {
+      ...holding,
+      items: [
+        ...holding.items.slice(0, 1),
+        item(2, { waits: [{ kind: 'item', item: 1 }] }),
+        item(3, { needs: [MAP], waits: [{ kind: 'item', item: 2 }] }),
+      ],
+    };
+    const change = (rest: Record<string, unknown>) =>
+      runTool(chained, { action: 'update', n: 2, ...rest }, TODAY, []);
+    expect(() => change({ state: 'dropped' })).toThrow('#1 (Flame) and #3');
+    expect(() => change({ clearWaits: [{ kind: 'item', item: 1 }] })).toThrow('#1 (Flame) and #3');
+    expect(() => change({ state: 'running', thread: { title: 'T' } })).toThrow('#1 (Flame) and #3');
+    expect(change({ note: 'still going' }).queue).toBeDefined();
   });
 
   test('the gate goes with the work', () => {
@@ -110,7 +131,7 @@ describe('needs, gate and approval', () => {
   });
 
   test('refuses malformed values', () => {
-    for (const bad of [{ needs: ['GPU'] }, { needs: ['file:'] }, { needs: ['file:a\\b'] }, { gate: 'open' }, { approval: 'yes' }])
+    for (const bad of [{ needs: ['GPU'] }, { needs: ['file:'] }, { needs: ['file:./a'] }, { needs: ['file:a/../b'] }, { needs: ['file:a//b'] }, { needs: ['file:a\\b'] }, { gate: 'open' }, { approval: 'yes' }])
       expect(() => add(holding, bad)).toThrow(QueueError);
     expect(add(holding, { approval: 'needed' }).text).toContain('Approval: needed');
     expect(add(holding, { approval: 'https://claude.ai/code/project/x' }).queue).toBeDefined();

@@ -31,7 +31,7 @@ export const GROUP_TITLE: Record<Group, string> = {
 const STATES: readonly ItemState[] = ['queued', 'running', 'done', 'dropped'];
 const PRIORITIES: readonly Priority[] = ['high', 'normal', 'low'];
 const GATES: readonly Gate[] = ['waiting', 'passed'];
-const NEED = /^(?:[a-z][a-z0-9-]*|file:[^\\/][^\\]*)$/;
+const NEED = /^(?:[a-z][a-z0-9-]*|file:(?!(?:.*\/)?\.{0,2}(?:\/|$))[^\\]+)$/;
 const PR_REF = /^[\w.-]+\/[\w.-]+#\d+$/;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -463,11 +463,14 @@ function checkNoCycle(queue: Queue, n: number) {
   for (const wait of byN.get(n)?.waits ?? []) if (wait.kind === 'item') visit(wait.item);
 }
 
-/** Whether `from` starts only after `to` ended, through open waits on items or on `to`'s PRs */
+/**
+ * Whether `from` starts only after `to` ended, through open waits on items or on `to`'s PRs. An item
+ * that runs has started, whatever it still lists as a wait.
+ */
 function waitsFor(byN: ReadonlyMap<number, Item>, from: Item, to: Item): boolean {
   const seen = new Set<number>();
   const visit = (item: Item): boolean => {
-    if (seen.has(item.n)) return false;
+    if (item.state === 'running' || seen.has(item.n)) return false;
     seen.add(item.n);
     return item.waits.some(wait => {
       if (wait.kind === 'pr') return !wait.isMerged && (to.prs?.includes(wait.pr) ?? false);
@@ -480,29 +483,37 @@ function waitsFor(byN: ReadonlyMap<number, Item>, from: Item, to: Item): boolean
 }
 
 /**
- * Refuses `n` a file another open item needs: edits to it can't be merged, so of two items one
- * waits for the other. Items that name different repositories never share a file.
+ * Pairs of open items that need one file and could run at once, by a key for the pair. Edits to such
+ * a file can't be merged, so one item must wait for the other. Items that name different repositories
+ * never share a file.
  */
-function checkFiles(queue: Queue, n: number) {
+function fileClashes(queue: Queue): Map<string, string> {
   const byN = byNumber(queue);
-  const item = byN.get(n)!;
-  if (isClosed(item)) return;
-  for (const need of item.needs ?? []) {
-    if (!need.startsWith('file:')) continue;
-    const other = queue.items.find(
-      it =>
-        it !== item &&
-        !isClosed(it) &&
-        hasNeed(it, need) &&
-        (!it.repo || !item.repo || it.repo === item.repo) &&
-        !waitsFor(byN, item, it) &&
-        !waitsFor(byN, it, item),
-    );
-    assert(
-      !other,
-      `#${other?.n} (${other?.title}) already needs ${need}, which can't be merged: add the work to that item, or add a wait on item ${other?.n}`,
-    );
-  }
+  const open = queue.items.filter(item => !isClosed(item));
+  const clashes = new Map<string, string>();
+  open.forEach((item, i) => {
+    for (const need of item.needs ?? []) {
+      if (!need.startsWith('file:')) continue;
+      for (const other of open.slice(i + 1))
+        if (
+          hasNeed(other, need) &&
+          (!other.repo || !item.repo || other.repo.toLowerCase() === item.repo.toLowerCase()) &&
+          !waitsFor(byN, item, other) &&
+          !waitsFor(byN, other, item)
+        )
+          clashes.set(
+            `${item.n} ${other.n} ${needKey(need)}`,
+            `#${item.n} (${item.title}) and #${other.n} (${other.title}) would both change ${need} at once, which can't be merged: put the work in one item, or add a wait on one to the other`,
+          );
+    }
+  });
+  return clashes;
+}
+
+/** Refuses a change that makes a clash; one written into the file by hand stops nothing else */
+function checkFiles(before: Queue, after: Queue) {
+  const known = fileClashes(before);
+  for (const [pair, message] of fileClashes(after)) assert(known.has(pair), message);
 }
 
 /** Parses and checks the queue file; throws QueueError saying what is wrong */
@@ -666,9 +677,7 @@ export function runTool(
   const ran = runAction(queue, input, today, archived);
   if (ran.queue) {
     checkQueue(ran.queue);
-    // a note on an item written into a clash by hand still goes through
-    if (input.action === 'add' || input.needs || input.repo || input.clearWaits || input.state)
-      checkFiles(ran.queue, input.action === 'add' ? highestN(ran.queue) : input.n!);
+    checkFiles(queue, ran.queue);
     for (const n of newItemWaits(queue, input))
       assert(archived.some(item => item.n === n), `no item #${n} in the queue or its archive`);
     // nothing waits on a new item yet, so only an update can close a loop
