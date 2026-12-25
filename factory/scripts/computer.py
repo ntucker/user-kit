@@ -422,11 +422,16 @@ def sweep(now: dict, conf: dict) -> None:
     now["jobs"] = running
 
 
+def ending(job: dict) -> bool:
+    """Whether a command is closing it for good. The mark runs out, in case that command was cut off."""
+    return time.time() - job.get("ending", 0) < 300
+
+
 def claim_stale(now: dict, conf: dict) -> list[dict]:
     """Jobs to close whose session is gone. The caller must end them: others leave them alone for a while."""
     stale = [
         j for j in now["jobs"]
-        if j["reclaim"] and j["session"] and lost(j, "session", conf["graceMinutes"]) and time.time() - j.get("ending", 0) > 300
+        if j["reclaim"] and j["session"] and lost(j, "session", conf["graceMinutes"]) and not ending(j)
     ]
     for job in stale:
         job["ending"] = time.time()
@@ -758,11 +763,11 @@ def to_ask(job: dict, now: dict, why: dict[str, str]) -> list[dict]:
     if any(need.endswith("?") for need in why):
         return []
     clock = time.time()
-    can = [j for j in now["jobs"] if j["reclaim"] and "ending" not in j]
+    can = [j for j in now["jobs"] if j["reclaim"] and not ending(j)]
     due = sorted((j for j in can if clock - j.get("asked", 0) > ASK_AGAIN and not closing(j)), key=lambda j: j.get("asked", 0))
     if "whole" not in why:
         holders = [j for key in ("memoryMiB", "gpuMiB") if key in why or f"spare {key}" in why for j in sharers(job, key, now)]
-        if any("ending" in j or closing(j) for j in holders):
+        if any(ending(j) or closing(j) for j in holders):
             return []  # its room may be enough
         due = [j for j in due if j in holders][:1]
     for asked in due:
