@@ -402,6 +402,33 @@ def claim_start(place: Place) -> None:
     raise Failed(f"another `start` is at work in this checkout; see {place.folder / 'watcher.log'}")
 
 
+def watch_command(args: argparse.Namespace, port: int) -> list[str]:
+    """The command that opens the editor and stays with it, as a job of the shared computer where there is one."""
+    this = [sys.executable, str(Path(__file__).resolve())]
+    watch = [*this, "watch", "--view", args.view, "--port", str(port), "--max-fps", str(args.max_fps)]
+    watch += [*(["--editor", args.editor] if args.editor else []), "--", *args.flags]
+    if not (SHARED / "computer.json").exists():
+        return watch
+    _, _, memory, gpu = VIEWS[args.view]
+    job = [sys.executable, str(SHARED / "computer.py"), "run", "--kind", "editor", "--memory-mib", str(memory), "--gpu-mib", str(gpu)]
+    job += ["--reclaim", json.dumps([*this, "reclaim"]), *(["--item", args.item] if args.item else [])]
+    return [*job, "--", *watch]
+
+
+def leave_running(command: list[str], folder: Path, log: Path) -> subprocess.Popen:
+    """Start a hidden process that outlives this one."""
+    # its own output file: a hidden process that kept this command's pipes would keep it from ending
+    with open(log, "wb") as out:
+        options = {"cwd": folder, "stdin": subprocess.DEVNULL, "stdout": out, "stderr": out}
+        if not WINDOWS:
+            return subprocess.Popen(command, start_new_session=True, **options)
+        hidden = subprocess.CREATE_NO_WINDOW | subprocess.CREATE_NEW_PROCESS_GROUP
+        try:  # outside the job of the shell that runs this command, whose end would take it along
+            return subprocess.Popen(command, creationflags=hidden | subprocess.CREATE_BREAKAWAY_FROM_JOB, **options)
+        except PermissionError:
+            return subprocess.Popen(command, creationflags=hidden, **options)
+
+
 def start(place: Place, args: argparse.Namespace) -> str:
     state, until = place.state(), time.time() + 2 * MINUTE
     while alive(state.get("watcher"), state.get("watcherStarted")):
@@ -425,24 +452,7 @@ def start(place: Place, args: argparse.Namespace) -> str:
             raise Failed(f"port {port} is taken: pass --port")
     for old in (place.state_file, place.log, place.told, place.keep_file):
         old.unlink(missing_ok=True)
-    watch = [sys.executable, str(Path(__file__).resolve()), "watch", "--view", args.view, "--port", str(port), "--max-fps", str(args.max_fps)]
-    watch += [*(["--editor", args.editor] if args.editor else []), "--", *args.flags]
-    if (SHARED / "computer.json").exists():
-        _, _, memory, gpu = VIEWS[args.view]
-        reclaim = json.dumps([sys.executable, str(Path(__file__).resolve()), "reclaim"])
-        guard = [sys.executable, str(SHARED / "computer.py"), "run", "--kind", "editor", "--memory-mib", str(memory), "--gpu-mib", str(gpu), "--reclaim", reclaim]
-        watch = [*guard, *(["--item", args.item] if args.item else []), "--", *watch]
-    # its own output file: a hidden process that kept this command's pipes would keep it from ending
-    with open(place.folder / "watcher.log", "wb") as out:
-        options = {"cwd": place.project.parent, "stdin": subprocess.DEVNULL, "stdout": out, "stderr": out}
-        if WINDOWS:
-            hidden = subprocess.CREATE_NO_WINDOW | subprocess.CREATE_NEW_PROCESS_GROUP
-            try:  # outside the job of the shell that runs this command, whose end would take it along
-                holder = subprocess.Popen(watch, creationflags=hidden | subprocess.CREATE_BREAKAWAY_FROM_JOB, **options)
-            except PermissionError:
-                holder = subprocess.Popen(watch, creationflags=hidden, **options)
-        else:
-            holder = subprocess.Popen(watch, start_new_session=True, **options)
+    holder = leave_running(watch_command(args, port), place.project.parent, place.folder / "watcher.log")
     began = times(holder.pid)
     place.starting.write_text(f"{holder.pid} {began and began[0]}")
     told = ""
