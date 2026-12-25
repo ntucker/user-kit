@@ -4,7 +4,8 @@ For a worker's own idea, where `PROJECTS.md` names a model for the idea review: 
 nobody asked for, whoever would build it. A fix, a cleanup or the rest of approved work isn't one
 ("Follow-ups").
 
-1. The worker that has the idea queues it with `approval: needed` and an event wait "idea review".
+1. The worker that has the idea queues it with `approval: needed` and an event wait
+   "idea review: <the idea>", since two ideas can share an item.
    The brief says what the user of the product gains, what it costs, and how anyone could tell
    that it worked.
 2. The same worker has a subagent on that model argue against the idea from `GOALS.md`, the current

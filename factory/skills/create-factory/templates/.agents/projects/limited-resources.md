@@ -49,7 +49,7 @@ instructions.
    push, since the PR lands without what comes later. For the review after a push, the thread
    fetches the branch and passes those two commits as the range, in a checkout of the second.
 4. Once the PR merges, closes, or waits only for the person, have the session close its editor, let its
-   other jobs in `computer status` end (all but an editor that still waits, which the release cancels), push what is left (or, after a merge, report it as new work),
+   other jobs in `computer status` end (all but an editor that still waits, which the release cancels), push what is left (after a merge to a new branch, and report it as new work),
    run `computer release <item>` and only then remove its worktree, which a running or queued job still
    needs. Then end it with `stop_remote_control`. Later work on the item starts again at step 1, as does a session that was away: `computer gate` returns at once
    if the place is still its own.
@@ -65,9 +65,9 @@ on. If it can't, a new thread takes the item over, but only once the earlier ses
 ended, as two sessions in one worktree overwrite each other: the earlier thread ends it with
 `stop_remote_control`, or else the person does, in the app. The new thread first sets the item's thread to
 itself, since the item is still `running` for the old one, then works on from the item's branch and PR and starts at step 1, so the place, if still held, passes
-to its session. That session waits for the item's running and queued jobs that end by themselves. An open editor
-doesn't: the session has it save its unsaved changes, and asks the person if it can't tell what they are.
-Then it reviews what the earlier one left in the worktree before it commits any of it.
+to its session. That session has an open editor save its unsaved changes, or asks the person if it can't tell what
+they are, and closes it if a queued job needs its memory. It waits for the item's running and queued
+jobs that end by themselves. Then it reviews what the earlier one left in the worktree before it commits any of it.
 
 The same task compares the queue with `computer status`, read by a session on the computer, when an item
 that needs a type ended, or for an hour has waited at the gate or only for the person. If such an item
