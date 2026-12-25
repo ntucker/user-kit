@@ -30,12 +30,11 @@ class PlanTest(unittest.TestCase):
         self.addCleanup(folder.cleanup)
         self.repo = Path(folder.name)
         git(self.repo, "init", "-q", "-b", "main")
-        self.write(".gitattributes", "*.umap filter=lfs -text\n*.bin -merge\n")
         self.write("Scenarios/flight.json", "{}")
         self.write("Scenarios/start.json", "{}")
         self.commit()
         git(self.repo, "update-ref", "refs/remotes/origin/main", "HEAD")
-        self.body, self.pulls, self.captures = "Scenarios: flight", {}, {}
+        self.body, self.captures = "Scenarios: flight", {}
         patch = mock.patch.object(plan, "api", self.api)
         patch.start()
         self.addCleanup(patch.stop)
@@ -43,13 +42,10 @@ class PlanTest(unittest.TestCase):
     def api(self, path):
         """What GitHub would answer, for the calls the script makes."""
         path = path.partition("?")[0].removeprefix("repos/o/g/") + ("?" + path.partition("?")[2])
-        if path.startswith("pulls?"):
-            return [{"number": n} for n in [*self.pulls, 9]]
-        if "/files" in path:
-            return [{"filename": f} for f in self.pulls[int(path.split("/")[1])]]
         if path.startswith("pulls/9"):
             return {"base": {"ref": "main"}, "body": self.body}
-        if path.startswith("actions/runs?"):
+        if path.startswith("actions/workflows/game.yml/runs?"):
+            self.assertIn("event=pull_request_target", path)  # a run whose workflow the pull request could write proves nothing
             commit = path.partition("head_sha=")[2].partition("&")[0]
             return {"workflow_runs": [{"id": commit}] if commit in self.captures else []}
         run = path.split("/")[2]
@@ -63,7 +59,7 @@ class PlanTest(unittest.TestCase):
     def commit(self, *names):
         for name in names:
             self.write(name, os.urandom(4).hex())
-        git(self.repo, "-c", "filter.lfs.clean=cat", "-c", "filter.lfs.smudge=cat", "add", "-A")
+        git(self.repo, "add", "-A")
         git(self.repo, "commit", "-qm", "x")
         return git(self.repo, "rev-parse", "HEAD")
 
@@ -93,25 +89,13 @@ class PlanTest(unittest.TestCase):
 
     def test_the_description_must_name_scenarios_that_exist(self):
         self.commit("Content/a.uasset")
-        for body, words in (("", "needs a line"), ("Scenarios: nope", "no Scenarios/nope.json"), ("Scenarios: none", "reason"), ("Scenarios: ../../x", "not a scenario name")):
+        for body, words in (("", "needs a line"), ("Scenarios: nope", "no Scenarios/nope.json"), ("Scenarios: none", "reason"), ("Scenarios: none, flight", "stands alone"), ("Scenarios: none-flight", "no Scenarios/none-flight.json"), ("Scenarios: flight\nScenarios: start", "more than one"), ("Scenarios: ../../x", "not a scenario name")):
             self.body = body
             self.refused(words)
-        self.body = "text\n**Scenarios:** `flight`, start\r\nmore"
+        self.body = "<!-- Scenarios: none (an example) -->\n**Scenarios:** `flight`, start\r\nmore"
         self.assertEqual(self.plan()["scenarios"], ["flight", "start"])
         self.body = "Scenarios: none (only a log line changed)"
         self.assertEqual(self.plan()["scenarios"], [])
-
-    def test_of_two_that_change_one_map_exactly_one_passes(self):
-        self.commit("Content/Main.umap")
-        self.pulls = {4: ["Content/Main.umap"], 5: ["Content/Other.umap"]}
-        self.refused("#4 also changes Content/Main.umap")
-        self.pulls = {12: ["Content/Main.umap"], 5: ["Content/Other.umap"]}
-        self.assertTrue(self.plan()["engine"])
-
-    def test_a_mergeable_file_never_clashes(self):
-        self.commit("Source/a.cpp")
-        self.pulls = {4: ["Source/a.cpp"]}
-        self.assertTrue(self.plan()["engine"])
 
     def test_a_capture_outlives_only_changes_that_cannot_affect_it(self):
         self.body = "Scenarios: flight, start"
@@ -119,12 +103,16 @@ class PlanTest(unittest.TestCase):
         self.captures = {first: "evidence-flight+start"}
         self.commit("README.md")
         found = self.plan()
-        self.assertEqual((found["scenarios"], found["reused"]), ([], {"flight": first, "start": first}))
+        self.assertEqual((found["scenarios"], found["reused"], found["engine"]), ([], {"flight": first, "start": first}, False))
         with mock.patch.object(plan, "REACH", self.repo / ".git" / "reach.json"):
             (self.repo / ".git" / "reach.json").write_text(json.dumps({**REACH, "scenarios": {"start": ["Source/Audio/*"]}}))
             self.commit("Source/Audio/x.cpp")
+            self.body = "Scenarios: start"
+            self.assertTrue(self.plan()["engine"], "its picture still holds, but nothing has compiled this")
+            self.body = "Scenarios: flight, start"
             found = self.plan()
         self.assertEqual((found["scenarios"], found["reused"]), (["flight"], {"start": first}))
+        self.assertTrue(found["engine"] and found["game_target"])
 
 
 class UnrealTest(unittest.TestCase):
@@ -138,7 +126,7 @@ class UnrealTest(unittest.TestCase):
         for found, words in (
             ({"succeeded": 0, "failed": 0, "tests": []}, "no tests"),
             ({"succeeded": 3, "failed": 1, "tests": [{"state": "Fail", "fullTestPath": "Game.Flight"}]}, "Game.Flight"),
-            ({"succeeded": 3, "failed": 0, "notRun": 1, "tests": []}, "did not run"),
+            ({"succeeded": 3, "failed": 0, "tests": [{"state": "NotRun", "fullTestPath": "Game.Dock"}]}, "Game.Dock"),
         ):
             report.write_text(json.dumps(found), encoding="utf-8-sig")
             with self.assertRaisesRegex(unreal.Failed, words):
@@ -148,7 +136,7 @@ class UnrealTest(unittest.TestCase):
 
     def test_a_capture_needs_a_picture_and_the_games_own_ok(self):
         judge = lambda: unreal.judge_capture(self.folder, "flight")
-        with self.assertRaisesRegex(unreal.Failed, "no picture"):
+        with self.assertRaisesRegex(unreal.Failed, "no .png picture"):
             judge()
         (self.folder / "1.png").write_bytes(b"x")
         with self.assertRaisesRegex(unreal.Failed, "did not reach its end"):
@@ -162,7 +150,7 @@ class UnrealTest(unittest.TestCase):
     @unittest.skipIf(os.name == "nt", "the stand-in game is a Unix script")
     def test_a_night_with_a_stand_in_game(self):
         """Packages, plays and compares with a game that is a script and a `computer` that only runs."""
-        project, builds, out = self.folder / "p", self.folder / "b", self.folder / "o"
+        project, builds, out = self.folder / "p", self.folder / "b/Game", self.folder / "o"
         for each in (project / "Scenarios", builds, out):
             each.mkdir(parents=True)
         git(project, "init", "-q", "-b", "main")
@@ -172,33 +160,54 @@ class UnrealTest(unittest.TestCase):
         computer.write_text("import subprocess,sys; sys.exit(subprocess.run(sys.argv[sys.argv.index('--')+1:]).returncode)")
         speed = {"ms": 10}
 
-        def package(uproject, engine, folder):
+        def package(uproject, engine, folder, log):
             game = folder / "Windows" / "Game.exe"
             game.parent.mkdir(parents=True)
             game.write_text(f"#!{sys.executable}\nimport sys,json,pathlib\nd=pathlib.Path([a for a in sys.argv if a.startswith('-CaptureDir=')][0][12:])\n(d/'1.png').write_bytes(b'x')\n(d/'result.json').write_text(json.dumps(dict(ok=True,frameMsP95={speed['ms']})))\n")
             game.chmod(game.stat().st_mode | stat.S_IEXEC)
+
+        def look():
+            report = {"scenarios": {}}
+            night.look(project, builds, out, report)
+            return report
 
         def a_night(ms):
             speed["ms"] = ms
             (project / "a.txt").write_text(str(ms))
             git(project, "add", "-A")
             git(project, "commit", "-qm", f"now {ms}")
-            return night.look(project, builds, out)
+            return look()
 
         run_child = subprocess.run
         with mock.patch.multiple(unreal, COMPUTER=computer, package=package, engine_of=lambda _: None), mock.patch.dict(os.environ, {"COMPUTER_HOME": str(self.folder)}):
             first = a_night(10)
-            self.assertTrue(first["packaged"] and first["scenarios"]["flight"]["played"])
-            again = night.look(project, builds, out)
-            self.assertFalse(again["packaged"])
+            self.assertTrue(first["scenarios"]["flight"]["played"])
+            self.assertIn("nothing has merged", look()["note"])
+            with mock.patch.object(night, "compare", lambda *_: {"unfinished": "busy"}):
+                self.assertIn("not compared: busy", night.as_text({"commit": "x", **a_night(11)}))
+            self.assertEqual((builds / "good.txt").read_text(), first["commit"])
+            self.assertIn("ratio", look()["scenarios"]["flight"]["speed"], "the next night finishes what one left")
             slower = a_night(12)
             self.assertTrue(slower["scenarios"]["flight"]["speed"]["slower"])
             self.assertEqual((builds / "good.txt").read_text(), first["commit"])
             fixed = a_night(10.1)
         self.assertFalse(fixed["scenarios"]["flight"]["speed"]["slower"])
         self.assertEqual(fixed["since"], first["commit"], "it compares with the last good build, not the slower one")
-        self.assertEqual(len(fixed["merges"]), 2)
+        self.assertEqual(len(fixed["merges"]), 3)
         self.assertIn("frame time 10.0 to 10.1 ms", night.as_text(fixed))
+
+    def test_a_night_that_fails_still_reports(self):
+        project = self.folder / "p"
+        project.mkdir()
+        git(project, "init", "-q", "-b", "main")
+        (project / "Game.uproject").write_text("{}")
+        git(project, "add", "-A")
+        git(project, "commit", "-qm", "x")
+        done = subprocess.run([sys.executable, CHECKS / "night.py", "--project", project, "--builds", self.folder / "b", "--out", self.folder / "o"], capture_output=True, text=True)
+        self.assertEqual(done.returncode, 1, done.stderr)
+        report = json.loads((self.folder / "o/report.json").read_text())
+        self.assertEqual(report["commit"], git(project, "rev-parse", "HEAD"))
+        self.assertTrue(report["failed"])
 
     def test_builds_take_turns_going_first(self):
         self.assertEqual(night.order(3), ["new", "old", "old", "new", "new", "old", "old", "new"])

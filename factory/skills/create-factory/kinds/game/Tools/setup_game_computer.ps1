@@ -2,11 +2,13 @@
 #   powershell -ExecutionPolicy Bypass -File Tools\setup_game_computer.ps1            report only
 #   powershell -ExecutionPolicy Bypass -File Tools\setup_game_computer.ps1 -Install   ask, then install
 #   ... -Install -Yes git,python   install these without asking (the person has said yes)
-#   ... -Runner <count> -Repository <owner/name>   set up GitHub runners; needs `gh auth login` first
+#   ... -Runner <count> -Repository <owner/name> [-RunnerFolder <folder>]   set up GitHub runners, by
+#       default in actions-runners at the root of this drive, for short paths; needs `gh auth login` first
 # Works in the PowerShell that ships with Windows (5.1). It changes no global setting: what only the
 # person can do is printed as steps.
-param([switch]$Install, [string[]]$Yes = @(), [int]$Runner = 0, [string]$Repository = '')
+param([switch]$Install, [string[]]$Yes = @(), [int]$Runner = 0, [string]$Repository = '', [string]$RunnerFolder = '')
 $ErrorActionPreference = 'Stop'
+$Yes = @($Yes -split ',' | ForEach-Object { $_.Trim() }) # -File passes `a,b` as one text
 $project = Split-Path $PSScriptRoot
 $script:left = @()
 
@@ -102,13 +104,15 @@ if ($Runner -gt 0) {
     if (!$Repository) { throw 'Name the repository: -Repository owner/name' }
     if (!$signedIn) { throw 'Sign in first: gh auth login' }
     if ((& $gh api "repos/$Repository" --jq .private) -ne 'true') { throw "$Repository is not private. A runner here would run any stranger's pull request." }
-    $url = & $gh api "repos/$Repository/actions/runners/downloads" --jq '.[] | select(.os == "win" and .architecture == "x64") | .download_url'
-    $sum = & $gh api "repos/$Repository/actions/runners/downloads" --jq '.[] | select(.os == "win" and .architecture == "x64") | .sha256_checksum'
-    $base = Join-Path $HOME ('actions-runners\' + ($Repository -replace '/', '-'))
+    # read as objects: PowerShell 5.1 drops the quotes that a filter for gh would need
+    $download = (& $gh api "repos/$Repository/actions/runners/downloads" | Out-String | ConvertFrom-Json) | ForEach-Object { $_ } | Where-Object { $_.os -eq 'win' -and $_.architecture -eq 'x64' }
+    if (!$download) { throw 'GitHub named no runner for Windows. Your account needs admin rights on the repository.' }
+    if (!$RunnerFolder) { $RunnerFolder = Join-Path (Split-Path $project -Qualifier) '\actions-runners' }
+    $base = Join-Path $RunnerFolder ($Repository -replace '/', '-')
     New-Item -ItemType Directory $base -Force | Out-Null
-    $zip = Join-Path $base (Split-Path $url -Leaf)
-    if (!(Test-Path $zip)) { $ProgressPreference = 'SilentlyContinue'; Invoke-WebRequest $url -OutFile $zip -UseBasicParsing }
-    if ((Get-FileHash $zip -Algorithm SHA256).Hash -ne $sum) { Remove-Item $zip; throw 'The runner download does not match its checksum. Run this again.' }
+    $zip = Join-Path $base $download.filename
+    if (!(Test-Path $zip)) { $ProgressPreference = 'SilentlyContinue'; Invoke-WebRequest $download.download_url -OutFile $zip -UseBasicParsing }
+    if ((Get-FileHash $zip -Algorithm SHA256).Hash -ne $download.sha256_checksum) { Remove-Item $zip; throw 'The runner download does not match its checksum. Run this again.' }
     foreach ($i in 1..$Runner) {
         $folder = Join-Path $base "$i"
         if (!(Test-Path "$folder\.runner")) {

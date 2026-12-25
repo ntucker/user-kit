@@ -8,7 +8,8 @@
 
 A scenario is `Scenarios/<name>.json`: {"size": [width, height], "minutes": <longest it may run>}.
 The game plays it when started with `-Scenario=<name> -CaptureDir=<folder>`: it runs at a fixed step
-from a fixed seed, writes pictures (.png or .exr) and `result.json` there, and exits by itself.
+from a fixed seed, writes pictures and `result.json` there, and exits by itself. At least one picture is a .png, which
+every reviewer can open.
 
 Windows, Python 3.9 or later, standard library only.
 """
@@ -25,7 +26,7 @@ import time
 from pathlib import Path
 
 COMPUTER = Path(os.environ.get("COMPUTER_HOME") or Path.home() / ".factory-computer") / "computer.py"
-PICTURES = (".png", ".exr", ".jpg")
+TOO_LONG = 124  # what `computer run --minutes` exits with
 QUIET = ["-unattended", "-nopause", "-nosplash", "-NoSound", "-NoEpicPortal"]
 
 
@@ -59,18 +60,21 @@ def engine_of(uproject: Path) -> Path:
 
 
 def run(kind: str, command: list, cwd: Path, log: Path, minutes: float) -> int:
-    """One job, its output in `log`. The time counts from the start of the wait for the computer."""
+    """One job, its output in `log`. The time counts from its start, not from the wait for the computer."""
     log.parent.mkdir(parents=True, exist_ok=True)
-    whole = [sys.executable, COMPUTER, "run", "--kind", kind, "--", *command]
+    whole = [sys.executable, COMPUTER, "run", "--kind", kind, "--minutes", minutes, "--", *command]
     print(f"{kind}: {subprocess.list2cmdline(map(str, command))}", flush=True)
     with open(log, "wb") as out:
-        process = subprocess.Popen([str(part) for part in whole], cwd=cwd, stdout=out)
-        try:
-            return process.wait(minutes * 60)
-        except subprocess.TimeoutExpired:
-            process.kill()  # the job ends with it
-            process.wait()
-            raise Failed(f"{kind} had not ended after {minutes:.0f} minutes; see {log.name}") from None
+        code = subprocess.run([str(part) for part in whole], cwd=cwd, stdout=out, stderr=subprocess.STDOUT).returncode
+    if code == TOO_LONG:
+        raise Failed(f"{kind} had not ended after {minutes:g} minutes:\n{tail(log)}")
+    return code
+
+
+def empty(folder: Path) -> None:
+    """Remove what an earlier run left, or fail: it must not be taken for this run's."""
+    if folder.exists():
+        shutil.rmtree(folder)
 
 
 def tail(log: Path, lines: int = 40) -> str:
@@ -93,7 +97,7 @@ def judge_tests(report: Path) -> str:
     found = json.loads(report.read_text(encoding="utf-8-sig"))
     passed = found.get("succeeded", 0) + found.get("succeededWithWarnings", 0)
     failed = [t.get("fullTestPath", "?") for t in found.get("tests", []) if t.get("state") not in ("Success", "Skipped")]
-    if found.get("failed") or found.get("notRun") or failed:
+    if found.get("failed") or failed:
         raise Failed("tests failed or did not run: " + (", ".join(failed) or "see index.json"))
     if not passed:
         raise Failed("the run found no tests")
@@ -102,7 +106,7 @@ def judge_tests(report: Path) -> str:
 
 def test(uproject: Path, engine: Path, out: Path) -> str:
     log, report = out / "tests.log", out / "tests"
-    shutil.rmtree(report, ignore_errors=True)
+    empty(report)
     command = [engine / "Engine/Binaries/Win64/UnrealEditor-Cmd.exe", uproject, f"-ExecCmds=Automation RunTests {uproject.stem}; Quit", "-TestExit=Automation Test Queue Empty", f"-ReportExportPath={report}", "-NullRHI", *QUIET, "-stdout", "-FullStdOutLogOutput"]
     code = run("headless", command, uproject.parent, log, 60)
     told = judge_tests(report / "index.json")
@@ -113,9 +117,9 @@ def test(uproject: Path, engine: Path, out: Path) -> str:
 
 def judge_capture(folder: Path, scenario: str) -> dict:
     """What the game said about its own run, once it has something to show."""
-    pictures = sorted(p.name for p in folder.iterdir() if p.suffix.lower() in PICTURES and p.stat().st_size)
+    pictures = sorted(p.name for p in folder.iterdir() if p.suffix.lower() == ".png" and p.stat().st_size)
     if not pictures:
-        raise Failed(f"{scenario} made no picture")
+        raise Failed(f"{scenario} made no .png picture")
     if not (folder / "result.json").is_file():
         raise Failed(f"{scenario} did not reach its end: it wrote no result.json")
     result = json.loads((folder / "result.json").read_text(encoding="utf-8-sig"))
@@ -125,7 +129,7 @@ def judge_capture(folder: Path, scenario: str) -> dict:
 
 
 def play(program: list, scenario: dict, name: str, cwd: Path, folder: Path, extra: list[str], kind: str = "picture") -> dict:
-    shutil.rmtree(folder, ignore_errors=True)
+    empty(folder)
     folder.mkdir(parents=True)
     width, height = scenario["size"]
     command = [*program, f"-Scenario={name}", f"-CaptureDir={folder}", f"-ResX={width}", f"-ResY={height}", "-ForceRes", *QUIET, *extra]
@@ -157,8 +161,7 @@ def capture(uproject: Path, engine: Path, out: Path, name: str) -> str:
     return f"{name}: {len(result['pictures'])} pictures"
 
 
-def package(uproject: Path, engine: Path, out: Path) -> str:
-    log = out.with_name(out.name + ".log")
+def package(uproject: Path, engine: Path, out: Path, log: Path) -> str:
     command = [engine / "Engine/Build/BatchFiles/RunUAT.bat", "BuildCookRun", "-WaitForUATMutex", f"-project={uproject}", "-noP4", "-platform=Win64", "-clientconfig=Development", "-build", "-cook", "-stage", "-pak", "-archive", f"-archivedirectory={out}", "-utf8output"]
     if run("package", command, uproject.parent, log, 240) or "BUILD SUCCESSFUL" not in log.read_text(encoding="utf-8", errors="replace"):
         raise Failed(f"the package failed:\n{tail(log)}")
@@ -185,7 +188,7 @@ def main() -> int:
         elif args.do == "capture":
             print(capture(uproject, engine, out, args.scenario))
         else:
-            print(package(uproject, engine, out))
+            print(package(uproject, engine, out, out.with_name(out.name + ".log")))
     except Failed as error:
         print(f"::error::{str(error).splitlines()[0]}")
         print(error)

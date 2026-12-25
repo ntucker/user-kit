@@ -10,13 +10,13 @@ import sys
 from pathlib import Path
 
 
-def placeholders(project: Path) -> list[Path]:
-    return sorted(p for p in project.rglob("*.placeholder.txt") if not {"Intermediate", "Saved", "DerivedDataCache"} & set(p.parts))
+def lines(project: Path) -> list[str]:
+    """One line for each placeholder: its file, and what it stands for."""
+    found = sorted(p for p in project.rglob("*.placeholder.txt") if not {"Intermediate", "Saved", "DerivedDataCache"} & set(p.parts))
+    return [f"{p.relative_to(project).as_posix()}: {p.read_text(encoding='utf-8').strip()}" for p in found]
 
 
 if __name__ == "__main__":
-    root = Path(__file__).resolve().parents[2]
-    left = placeholders(root)
-    for path in left:
-        print(f"{path.relative_to(root).as_posix()}: {path.read_text(encoding='utf-8').strip()}")
+    left = lines(Path(__file__).resolve().parents[2])
+    print("\n".join(left))
     sys.exit(bool(left) and "--release" in sys.argv[1:])

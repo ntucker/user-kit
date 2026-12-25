@@ -2,17 +2,18 @@
 #   powershell -File Tools\play_latest.ps1            play it
 #   powershell -File Tools\play_latest.ps1 -Shortcut  put "Play latest" on the desktop
 # When the default branch has moved on, it offers to package that first. Packages come from the night
-# run (Tools\checks\night.py) and live in GAME_BUILDS, or in GameBuilds in the home folder.
+# run (Tools\checks\night.py) and live in a folder of this game's in GAME_BUILDS, or in GameBuilds in
+# the home folder.
 param([switch]$Shortcut)
 $ErrorActionPreference = 'Stop'
 $project = Split-Path $PSScriptRoot
-$builds = if ($env:GAME_BUILDS) { $env:GAME_BUILDS } else { Join-Path $HOME 'GameBuilds' }
+$name = [IO.Path]::GetFileNameWithoutExtension((Get-ChildItem $project -Filter *.uproject | Select-Object -First 1).Name)
+$builds = Join-Path $(if ($env:GAME_BUILDS) { $env:GAME_BUILDS } else { Join-Path $HOME 'GameBuilds' }) $name
 
 if ($Shortcut) {
-    $name = [IO.Path]::GetFileNameWithoutExtension((Get-ChildItem $project -Filter *.uproject | Select-Object -First 1).Name)
     $link = (New-Object -ComObject WScript.Shell).CreateShortcut((Join-Path ([Environment]::GetFolderPath('Desktop')) "Play latest $name.lnk"))
     $link.TargetPath = 'powershell.exe'
-    $link.Arguments = "-NoProfile -ExecutionPolicy Bypass -File `"$PSCommandPath`""
+    $link.Arguments = "-NoExit -NoProfile -ExecutionPolicy Bypass -File `"$PSCommandPath`""
     $link.WorkingDirectory = $project
     $link.Save()
     "Made $($link.FullName)"
@@ -29,6 +30,7 @@ if ($newest -ne $commit) {
     $behind = if ($commit) { "The newest package is $(git -C $project rev-list --count "$commit..$newest") changes behind." } else { 'There is no package yet.' }
     if ((Read-Host "$behind Make a fresh one first? [y/N]") -match '^y') {
         # its own checkout, so the one someone works in stays as it is
+        New-Item -ItemType Directory $builds -Force | Out-Null
         $fresh = Join-Path $builds 'source'
         if (!(Test-Path $fresh)) { git -C $project worktree add --detach $fresh $newest }
         git -C $fresh checkout --quiet --detach --force $newest

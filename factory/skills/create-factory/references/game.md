@@ -22,17 +22,17 @@ The scaffold is a small lit place with a camera, nothing more. `GOALS.md` also s
 - **Sound**: made or generated ahead of time and shipped with the game, which never needs a network to play.
 - **Files**: One File Per Actor, Git LFS for binary assets (marked `-merge` in `.gitattributes`), and a private repository, which runners on the person's own computer require.
 - **Baked files come from scripts**: the level is made by an editor Python script in the repository, so a thread without the engine can change it and nobody merges the result.
-- **Scenarios**: `Scenarios/<name>.json` gives `size`, `minutes`, and `measure` when its speed is watched. Started with `-Scenario=<name> -CaptureDir=<folder>`, the game plays it from a fixed seed at a fixed step, writes pictures and `result.json` (`ok`, `why` when not, `frameMsP95`), and exits.
+- **Scenarios**: `Scenarios/<name>.json` gives `size`, `minutes`, and `measure` when its speed is watched. Started with `-Scenario=<name> -CaptureDir=<folder>`, the game plays it from a fixed seed at a fixed step, writes pictures (one at least a `.png`) and `result.json` (`ok`, `why` when not, `frameMsP95`), and exits.
 
 ## Building it
 
-Without the engine, write the source, the rules module with its tests, the level's script and the first scenario, and run the rules' tests. The uncompiled rest is unproven until the first session on their computer compiles it: say so in the pull request. Then take the game's process files with the others:
+Without the engine, write the source, the rules module with its tests, the level's script, the first scenario, and one Unreal automation test whose path starts with the project's name (the check fails when it finds none), and run the rules' tests. The uncompiled rest is unproven until the first session on their computer compiles it: say so in the pull request. Then take the game's process files with the others:
 
 ```sh
 python3 <skill-dir>/scripts/sync_process.py <checkout> --kind game
 ```
 
-They bring the `Game` check and the night run, `Tools/checks/`, `Tools/setup_game_computer.ps1`, `Tools/play_latest.ps1` and [the game process](../kinds/game/.agents/projects/game.md).
+They need `computer run`, from the `factory` plugin on that computer. They bring the `Game` check and the night run, `Tools/checks/`, `Tools/setup_game_computer.ps1`, `Tools/play_latest.ps1` and [the game process](../kinds/game/.agents/projects/game.md).
 
 ## What the new `AGENTS.md` carries
 
@@ -47,7 +47,7 @@ Beyond what every factory's `AGENTS.md` has, it carries the choices above that l
 
 In the repository's own copies, since the shared text fits an app:
 
-- `PROJECTS.md`, "This repository": the required checks are `Game` and `Cursor Bugbot`; the PR preview is none; `Tools/checks/` waits for the person; the resource computer, second reviewer and idea review have the answers from above. Add the line `- Game work: read [Game process](.agents/projects/game.md).`
+- `PROJECTS.md`, "This repository": the required checks are `Game` and `Cursor Bugbot`; the PR preview is none; `Tools/checks/` waits for the person besides autoland's paths; the resource computer, second reviewer and idea review have the answers from above. Add the line `- Game work and its review: read [Game process](.agents/projects/game.md).`
 - `PROJECTS.md`, "PR descriptions": replace the line on visible UI changes with "A change that can be seen or heard names its scenarios ([Game process](.agents/projects/game.md))."
 - `PROJECTS.md`, "Roles and models", and `.agents/projects/setup.md`, steps 4 and 5: the game pack, `user-kit-gamedev`, in place of the web pack.
 - `.agents/projects/setup.md`: add a last step, "7. Finish with Project setup in [Game process](game.md)."
@@ -55,4 +55,4 @@ In the repository's own copies, since the shared text fits an app:
 
 ## In the pull request
 
-No picture yet: say that the first session on their computer compiles it, makes the level and captures the first scenario, once the project is set up.
+This pull request gets no `Game` check, because the workflow runs from `main` and is not there yet. No picture yet: say that the first session on their computer compiles it, makes the level and captures the first scenario, once the project is set up.

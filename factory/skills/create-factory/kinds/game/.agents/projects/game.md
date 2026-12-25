@@ -23,8 +23,8 @@ that its description names:
     Scenarios: start-line, night-flight
 
 Name each scenario that shows the change, and add one (`Scenarios/<name>.json`) when none does. When
-nothing could be seen or heard, write `Scenarios: none (<reason>)`. After changing only that line,
-re-run the check.
+nothing could be seen or heard, write `Scenarios: none (<reason>)`.
+The check reads the line again whenever the description changes.
 
 - Close your editor before you push: the check needs the memory.
 - The pictures are in the run's `evidence-…` artifact, or in the earlier run that the `plan` job lists
@@ -32,12 +32,11 @@ re-run the check.
   can't show motion, sound or feel: the PR says how the worker checked those.
 - An earlier capture stays valid while nothing that could affect its scenario changed.
   `Tools/checks/reach.json` lists what can't affect one. Add a path only when you can say why.
-- Of two open PRs that change one unmergeable file, the lower number may land. The other one's check
-  fails until it has merged `main` and made the file again. So just before landing, when any PR has merged since the
-  check ran, re-run it.
+- Git can't merge two versions of an unmergeable file. When it reports such a conflict with `main`, merge
+  `main`, make the file again from its script, and push.
 
-`Tools/checks/` decides what counts as passing. The check uses the copy on `main`, and a PR that
-changes that folder waits for the person.
+`Tools/checks/` and `.github/workflows/game.yml` decide what counts as passing. The check uses the copies
+on `main`, so a change to them is proven only after it lands, and a PR with one waits for the person.
 
 ## What lands without the person
 
@@ -48,10 +47,13 @@ changes that folder waits for the person.
 
 ## Every night
 
-The workflow `Game night run` packages `main` if the game changed, plays every scenario, and compares
-its speed with the last good package. The scheduled project task reads its report. It queues one item for
+The workflow `Game night run` packages `main`, plays every scenario, and compares its speed with the last
+good package. The scheduled project task reads its report and the pictures beside it. It queues one item for
 each scenario that broke, became slower, or shows a defect, naming the merges since the last good
-package; the worker who takes it finds which merge did it. These items land as follow-ups.
+package; the worker who takes it finds which merge did it. These items land as follow-ups. A run that
+failed, or no report for the newest commit on `main`, is an item too. The comparison stays with the last good
+package until the speed is back. If the person accepts the slower speed, a session on the resource computer
+writes the new commit into `good.txt`, beside the packages.
 
 `Tools/play_latest.ps1` starts the newest package and shows its commit. What the person says about it in the
 project chat becomes a queue item with that commit.
@@ -69,7 +71,4 @@ The coordinator does these once, after [Project setup](setup.md):
    runners last, once they are signed in to GitHub.
 4. Have that session make the level from its script, capture the first scenario, and open the PR with both.
    Then show the person the picture, and offer them the desktop shortcut (`Tools/play_latest.ps1 -Shortcut`).
-5. Create scheduled tasks: hourly, the check for silent threads that [Limited resources](limited-resources.md)
-   describes; daily, after the night run, reading its report as above.
-6. The weekly template task (setup.md, step 6) also compares `.agents/projects/template-version-game` with
-   `HEAD:factory/skills/create-factory/kinds/game`.
+5. Create a daily scheduled task, after the night run, that reads its report as above.

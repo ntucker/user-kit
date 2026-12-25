@@ -24,7 +24,8 @@ jobs:
 
   night:
     needs: private
-    if: needs.private.outputs.private == 'true'
+    # another branch would replace the packages that later nights compare with
+    if: needs.private.outputs.private == 'true' && github.ref_name == github.event.repository.default_branch
     runs-on: [self-hosted, windows, unreal]
     timeout-minutes: 720
     defaults:
@@ -37,16 +38,18 @@ jobs:
           fetch-depth: 0
           path: game
           clean: false
-          persist-credentials: false
       - working-directory: game
         run: git clean -ffdx -e Intermediate -e Binaries -e DerivedDataCache; exit $LASTEXITCODE
-      - run: python game/Tools/checks/night.py --project game --out night
-      - run: Get-Content night/report.md | Add-Content $env:GITHUB_STEP_SUMMARY
+      # RUNNER_TEMP is empty when a job starts, so a report is always this night's
+      - run: python game/Tools/checks/night.py --project game --out $env:RUNNER_TEMP/night
+      - if: always()
+        run: Get-Content $env:RUNNER_TEMP/night/report.md | Add-Content $env:GITHUB_STEP_SUMMARY
       - uses: actions/upload-artifact@v6
         if: always()
         with:
           name: night-report
           path: |
-            night/report.*
-            night/*/game.log
-          if-no-files-found: ignore
+            ${{ runner.temp }}/night/report.*
+            ${{ runner.temp }}/night/*.log
+            ${{ runner.temp }}/night/scenarios
+          retention-days: 14
