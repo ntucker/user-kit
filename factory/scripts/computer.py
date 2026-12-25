@@ -47,7 +47,7 @@ GAVE_UP, NOT_ALONE, TOO_LONG = 75, 76, 124
 # above this share of the GPU's time, another program is drawing something that would skew a timing
 GPU_BUSY = 10
 # how long others wait for the answer of a job that was asked to close, before they ask another one
-ANSWER_WAIT = 30
+ANSWER_WAIT = 180
 ITEM = re.compile(r"^(?:[\w.-]+/){1,2}[\w.-]+$")
 
 DEFAULTS = {
@@ -289,8 +289,9 @@ else:
             fcntl.flock(handle, fcntl.LOCK_UN)
 
 
-def gpu_state() -> tuple[int, int, int] | None:
-    """The first NVIDIA GPU: MiB of memory in all, MiB free, and percent of its time in use; None without one."""
+def gpu_state() -> tuple[int, int, int | None] | None:
+    """The first NVIDIA GPU: MiB of memory in all, MiB free, and percent of its time in use, which some
+    don't tell; None without one."""
     if fake := os.environ.get("COMPUTER_FAKE_GPU"):  # total,free,busy: for tests
         return tuple(map(int, fake.split(","))) if "," in fake else None
     try:
@@ -298,8 +299,8 @@ def gpu_state() -> tuple[int, int, int] | None:
             ["nvidia-smi", "--id=0", "--query-gpu=memory.total,memory.free,utilization.gpu", "--format=csv,noheader,nounits"],
             capture_output=True, text=True, timeout=30,
         )
-        total, free, busy = map(int, out.stdout.strip().split(","))
-        return total, free, busy
+        total, free, busy = (each.strip() for each in out.stdout.split(","))
+        return int(total), int(free), int(busy) if busy.isdigit() else None
     except (OSError, ValueError, subprocess.TimeoutExpired):
         return None
 
@@ -462,8 +463,8 @@ def limited(needs: list[str], conf: dict) -> list[str]:
 
 def must_wait(mine: dict, now: dict, conf: dict, here: bool) -> str:
     """Why the waiting item `mine` can't have its places yet; empty when it can."""
-    # a cut-off command keeps its turn while its session lives, which may ask again
-    ahead = [t for t in now["waiting"] if t["ticket"] < mine["ticket"] and (alive(t["waiter"]) or alive(t["session"]))]
+    # a cut-off command keeps its turn while its session lives, which may ask again; one without a session can't be served
+    ahead = [t for t in now["waiting"] if t["ticket"] < mine["ticket"] and alive(t["session"])]
     ahead = [t["item"] for t in ahead if not set(t["needs"]).isdisjoint(mine["needs"])]
     full = [t for t in mine["needs"] if sum(t in p["needs"] for p in now["places"]) >= places_of(conf, t, here)]
     why = []
@@ -560,7 +561,7 @@ def ask_to_close(job: dict, reason: str) -> bool:
     try:
         # no pipes: something it leaves running would keep them open, and this waiting
         done = subprocess.run(
-            job["reclaim"], cwd=job["folder"], env={**os.environ, "COMPUTER_RECLAIM": reason}, timeout=180,
+            job["reclaim"], cwd=job["folder"], env={**os.environ, "COMPUTER_RECLAIM": reason}, timeout=ANSWER_WAIT,
             stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
         )
         agreed = done.returncode == 0
@@ -642,7 +643,7 @@ def spare(job: dict, key: str, now: dict, conf: dict, measured: dict[str, tuple[
     return max((kind.get(key, 0) for name, kind in conf["kinds"].items() if name != job["kind"] and fits(kind)), default=0)
 
 
-def blocked_by(job: dict, now: dict, conf: dict, mem: tuple[int, int], gpu: tuple[int, int, int] | None) -> dict[str, str]:
+def blocked_by(job: dict, now: dict, conf: dict, mem: tuple[int, int], gpu: tuple[int, int, int | None] | None) -> dict[str, str]:
     """What keeps `job` from starting, by the thing it lacks. A `?` after the thing means that another job
     that closes would not help."""
     why = {}
@@ -652,8 +653,8 @@ def blocked_by(job: dict, now: dict, conf: dict, mem: tuple[int, int], gpu: tupl
         return {"whole?": "a job has the whole computer"}
     if job["whole"] and beside:
         why["whole"] = "other jobs run: " + ", ".join(j["kind"] for j in beside)
-    elif job["whole"] and not around and conf["watchGpu"] and (gpu is None or gpu[2] > GPU_BUSY):
-        why["whole?"] = f"another program uses {gpu[2]}% of the GPU" if gpu else "how busy the GPU is could not be read"
+    elif job["whole"] and not around and conf["watchGpu"] and ((busy := gpu and gpu[2]) is None or busy > GPU_BUSY):
+        why["whole?"] = "how busy the GPU is could not be read" if busy is None else f"another program uses {busy}% of the GPU"
     for name in job["takes"]:
         if any(name in j["takes"] for j in beside):
             why[name] = f"another job has the {name}"
@@ -689,8 +690,10 @@ def refused(job: dict) -> bool:
 
 
 def endless(job: dict, why: dict[str, str], now: dict) -> bool:
-    """Whether `job` waits for one that is in use for as long as its owner likes."""
+    """Whether `job` waits for what may stay in use for as long as someone likes."""
     beside = [j for j in now["jobs"] if j not in ancestors(job, now)]
+    if "whole?" in why:  # another program keeps the GPU busy
+        return True
     if "whole" in why and any(map(refused, beside)):
         return True
     holders = [[j for j in beside if j[key]] for key in ("memoryMiB", "gpuMiB") if key in why]
@@ -800,7 +803,8 @@ def run(args: argparse.Namespace) -> int:
         place_inside(job, now)
         job["ticket"] = ticket(now)
         now["queue"].append(job)
-    told, timed = None, False
+        timed = any(j["whole"] for j in now["jobs"] if j not in ancestors(job, now))
+    told = None
     try:
         while True:
             conf, mem = config(), memory()
@@ -946,7 +950,7 @@ def status(as_json: bool) -> None:
         print(f"queued: {j['kind']} {j['item'] or ''}: {j['command']}")
 
 
-def settings(types: list[str], gpu: tuple[int, int, int] | None) -> dict:
+def settings(types: list[str], gpu: tuple[int, int, int | None] | None) -> dict:
     """What setup writes: the settings there are, with what was measured and asked for added."""
     before = json.loads(CONFIG.read_text(encoding="utf-8")) if CONFIG.exists() else {}
     conf = {**{k: v for k, v in DEFAULTS.items() if k not in ("kinds", "watchGpu")}, **before, "version": VERSION}

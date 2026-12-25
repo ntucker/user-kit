@@ -416,10 +416,24 @@ class ComputerTest(unittest.TestCase):
         self.until(lambda: [j["kind"] for j in self.state()["jobs"]] == ["editor"])
         self.assertEqual(self.state()["jobs"][0]["session"]["pid"], new.pid)
 
+    def test_an_item_whose_session_ended_keeps_no_other_waiting(self):
+        self.configure(graceMinutes=30)
+        holder, gone, last = self.session(), self.session(), self.session()
+        self.gate("g/1", "gpu", holder).communicate(timeout=10)
+        self.gate("g/2", "gpu", gone)
+        self.until(lambda: self.state()["waiting"])
+        gone.kill(), gone.wait()
+        self.call("release", "g/1")
+        self.assertIn("holds gpu", self.gate("g/3", "gpu", last).communicate(timeout=10)[0])
+
     def test_a_measurement_waits_while_another_program_uses_the_gpu(self):
         self.env["COMPUTER_FAKE_GPU"] = "32000,30000,60"
         measure = self.job("measure", "pass", "--wait-minutes", 0.02)
         self.assertIn("another program uses 60%", measure.communicate(timeout=10)[1])
+        waiting = self.job("measure", "pass")
+        self.until(lambda: self.state()["queue"])
+        self.assertEqual(self.job("compile", "pass").wait(timeout=10), 0, "nobody knows when that program ends")
+        waiting.terminate(), waiting.wait()
         self.env["COMPUTER_FAKE_GPU"] = "unreadable"
         measure = self.job("measure", "pass", "--wait-minutes", 0.02)
         self.assertIn("could not be read", measure.communicate(timeout=10)[1])
