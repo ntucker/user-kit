@@ -142,8 +142,8 @@ class PlanTest(unittest.TestCase):
         self.assertFalse(self.plan()["engine"])
 
     def test_a_change_to_the_restore_compiles_the_game_too(self):
-        self.captures = {git(self.repo, "rev-parse", "HEAD"): self.left("passed-editor")}
-        self.commit("Tools/install_vendor.ps1")
+        self.body = "Scenarios: none (only the installer changed)"
+        self.captures = {self.commit("Tools/install_vendor.ps1"): self.left("passed-editor")}
         self.assertTrue(self.plan()["game_target"], "it can bring other source for a plugin")
         self.commit("Tools/checks/game.json", "Content/a.uasset")
         git(self.repo, "rm", "-q", "Tools/install_vendor.ps1")
