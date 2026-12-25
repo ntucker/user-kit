@@ -1,6 +1,6 @@
 ---
 name: physical-materials
-description: "Make game surfaces look and behave like what they are made of. Use when authoring, reviewing, or debugging a surface, texture set, shader, or material instance for a game, when choosing base colour, roughness, metal, or normal values, when something looks like plastic, chalk, or a video-game asset, when adding wear, dirt, wetness, coatings, or scratches, or when footsteps, impacts, friction, or breakage should match a surface."
+description: "Make game surfaces look and behave like what they are made of. Use when authoring, reviewing, or debugging a surface, texture set, shader, or material instance for a game, when choosing base colour, roughness, metal, or normal values, when something looks like plastic, chalk, or a video-game asset, when adding wear, dirt, wetness, coatings, or scratches, or when footsteps, impacts, friction, or breakage should match a surface. Not for the look of a whole effect or scene (skill \"look-development\")."
 ---
 
 # Physical materials

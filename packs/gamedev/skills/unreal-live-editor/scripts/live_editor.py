@@ -16,9 +16,9 @@ The editor draws to no window. A hidden process watches it: every minute it asks
 and it ends an editor that hangs, keeping its log. When the computer has the shared `computer`
 command set up (~/.factory-computer), the editor starts through it once its memory is free, and may
 close for another job that needs the memory, but only when nobody uses it. Its state and logs are in
-Saved/LiveEditor.
+Saved/LiveEditor. `watch`, `opening` and `reclaim` are for that process and for `computer`, not for you.
 
-For Unreal 5.9 on Windows. Python 3.9 or later, standard library only.
+Exits with 0, with 1 and the reason on stderr, or with 2 for wrong arguments. For Unreal 5.9 on Windows. Python 3.9 or later, standard library only.
 """
 
 from __future__ import annotations
@@ -55,7 +55,7 @@ LIVE = "LiveCodingToolset.LiveCodingToolset"
 STARTS_PLAY = re.compile(r"(?!Is|Stop|End|Get).*(?:PIE|PlayIn|Simulate)")
 ADDRESS_KEEP = 60  # minutes an editor stays after `address`, for calls this script can't see
 VIEW = "1280x540"
-NO_VIEW_MIB = 7168  # memory at its peak when it draws nothing; with a picture, the computer's own number for editors
+NO_VIEW_MIB = 4096  # reserved when it draws nothing, where 2.4 to 2.9 GiB was seen in use; with a picture, the computer's own number for editors
 # a server that every editor on the computer shares, though one of them started it
 FOR_ALL = ("zenserver.exe",)
 BUSY = "another `start` is at work in this checkout, or its editor is just closing"

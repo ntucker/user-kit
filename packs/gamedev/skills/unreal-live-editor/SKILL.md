@@ -1,6 +1,6 @@
 ---
 name: unreal-live-editor
-description: "Open, connect to, and close your own running Unreal editor from the command line. Use when an agent needs a running Unreal editor to work in, when starting one without a window, when Unreal's MCP server is unreachable or answers for the wrong project, when several editors or checkouts share a computer, when choosing between a live compile and a normal build, or when an editor hangs or won't close. Not for the work inside a connected editor (actors, Blueprints, materials), which Epic's Unreal skills or the editor's own tool descriptions cover."
+description: "Open, connect to, and close your own running Unreal editor from the command line, on Windows. Use when an agent needs a running Unreal editor to work in, when starting one without a window, when Unreal's MCP server is unreachable or answers for the wrong project, when several editors or checkouts share a computer, when choosing between a live compile and a normal build, or when an editor hangs or won't close. Not for the work inside a connected editor (actors, Blueprints, materials), which Epic's Unreal skills or the editor's own tool descriptions cover."
 ---
 
 # Your own live Unreal editor
@@ -25,7 +25,7 @@ Work inside an open editor costs seconds; a package for every look costs minutes
    - `--view none` for code and data, or a size such as `1280x540` (the default), which shows where things are. Whether a hidden editor draws a picture larger than the screen is not confirmed, so check the size of the first capture.
    - `--item <project>/<number>` when the editor serves a work item, so that it closes with the item.
    - After `--`, flags the project needs.
-3. Work through `call` and `python` of the same script. `call` alone lists the toolsets, and with a toolset's name describes it.
+3. Work through `call` and `python` of the same script. `call` alone lists the toolsets, and with a toolset's name describes it. From `python`, only a last expression comes back; what the code prints goes to the editor's log.
 
 An MCP client can instead call the editor at what `address` prints. The script can't see all such calls, so the editor then counts as in use for 60 minutes; `keep` extends that. `--help` lists the rest.
 
@@ -33,7 +33,7 @@ Each checkout's editor has an address of its own; the default port, 8000, may be
 
 ## What it holds
 
-Measured in the same game. `--memory-mib` and `--gpu-mib` tell the shared `computer` command what yours takes.
+Measured in the same game, once open. Peaks were not measured.
 
 | Picture | Commit memory | GPU memory |
 |---|---|---|
@@ -41,6 +41,8 @@ Measured in the same game. `--memory-mib` and `--gpu-mib` tell the shared `compu
 | 1280 × 540, game playing | about 15 GB | 4 to 5 GB |
 
 At that size the GPU was 41% busy without a frame cap, 16% at 30 frames a second, and 6% at 10, so GPU memory limits how many small editors fit side by side. With `--view none`, creating a new material failed.
+
+A computer that several agents share may have the factory plugin's `computer` command, set up in `~/.factory-computer`. The script then opens the editor through it, once there is memory. It reserves 4 GB for an editor with no picture, and the computer's own setting for one with a picture. Once you have measured your editor's peak, give that with `--memory-mib` and `--gpu-mib`.
 
 ## Compile into it
 
@@ -63,4 +65,4 @@ A command that gets no answer in time says so and returns, after some minutes, o
 
 `live_editor.py stop` saves and closes. Do it when you stop needing the editor: an idle one holds its memory all day. If something can't be saved, it stays open and names it.
 
-With the shared `computer` command, another job that needs the memory can close an unused editor: no command and no log line that shows work in the last five minutes, and nothing unsaved, compiling, or playing. A playing game counts as use for 30 minutes after your last command; `keep <minutes>` holds it longer, and `status` says what keeps it open. When the item given with `--item` is over, the editor closes soon, even while a command works or something can't be saved, and the next `start` says when not everything was saved.
+With the `computer` command, another job that needs the memory can close an unused editor: no command and no log line that shows work in the last five minutes, and nothing unsaved, compiling, or playing. A playing game counts as use for 30 minutes after your last command; `keep <minutes>` holds it longer, and `status` says what keeps it open. When the item given with `--item` is over, the editor closes soon, even while a command works or something can't be saved, and the next `start` says when not everything was saved.
