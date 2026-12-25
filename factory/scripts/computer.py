@@ -603,11 +603,13 @@ def room(key: str, now: dict, measured: tuple[int, ...], margin: int) -> int:
     return min(total - outside[key] - peak, free - young) - margin
 
 
-def spare(job: dict, key: str, now: dict, conf: dict) -> int:
+def spare(job: dict, key: str, now: dict, conf: dict, most: int) -> int:
     """MiB that must stay free beside one more job that stays open until its owner is done: the most a job
-    of another kind takes. Else a few busy editors would keep every render waiting for hours."""
-    others = any(j["reclaim"] and j[key] for j in now["jobs"])
-    return max(kind.get(key, 0) for name, kind in conf["kinds"].items() if name != job["kind"]) if job["reclaim"] and others else 0
+    of another kind takes, of those that can run here at all (`most`). Else a few busy editors would keep
+    every render waiting for hours."""
+    if not job["reclaim"] or not any(j["reclaim"] and j[key] for j in now["jobs"]):
+        return 0
+    return max((each.get(key, 0) for name, each in conf["kinds"].items() if name != job["kind"] and each.get(key, 0) <= most), default=0)
 
 
 def blocked_by(job: dict, now: dict, conf: dict, mem: tuple[int, int], gpu: tuple[int, int, int] | None) -> dict[str, str]:
@@ -639,7 +641,7 @@ def blocked_by(job: dict, now: dict, conf: dict, mem: tuple[int, int], gpu: tupl
             why[key + "?"] = f"the {label} could not be read"
         elif job[key] > (left := room(key, now, measured, conf["marginMiB"])):
             why[key] = f"needs {job[key]} MiB of {label} and {max(left, 0)} is left"
-        elif job[key] > left - (kept := spare(job, key, now, conf)):
+        elif job[key] > left - (kept := spare(job, key, now, conf, measured[0] - conf["marginMiB"])):
             why["spare"] = f"needs {job[key]} MiB of {label}, and of the {left} left {kept} is kept for shorter jobs"
     return why
 

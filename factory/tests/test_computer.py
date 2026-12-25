@@ -23,11 +23,15 @@ class ComputerTest(unittest.TestCase):
         self.env.pop("COMPUTER_JOB", None)
         done = subprocess.run([PY, SOURCE, "setup", "--yes", "--type", "gpu=1/1", "--type", "phone=1/1"], env=self.env, capture_output=True, text=True)
         self.assertEqual(done.returncode, 0, done.stderr)
-        self.configure(graceMinutes=0.02)
+        # the machine that runs the tests may have little memory: only the GPU, which is pretended, is scarce
+        self.configure(graceMinutes=0.02, kinds={kind: {"memoryMiB": 1} for kind in ("headless", "picture", "editor")})
 
-    def configure(self, **values):
+    def configure(self, kinds=None, **values):
         path = self.home / "computer.json"
-        path.write_text(json.dumps({**json.loads(path.read_text()), **values}))
+        now = json.loads(path.read_text())
+        for kind, each in (kinds or {}).items():
+            now.setdefault("kinds", {}).setdefault(kind, {}).update(each)
+        path.write_text(json.dumps({**now, **values}))
 
     def start(self, *args):
         process = subprocess.Popen([PY, self.home / "computer.py", *map(str, args)], env=self.env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
@@ -334,7 +338,7 @@ class ComputerTest(unittest.TestCase):
         self.assertEqual(inside.wait(timeout=10), 0)
 
     def test_what_a_measurement_runs_still_has_to_fit_in_memory(self):
-        picture = [PY, str(self.home / "computer.py"), "run", "--kind", "picture", "--memory-mib", "1", "--gpu-mib", "20000", "--", PY, "-c", "import time; time.sleep(1)"]
+        picture = [PY, str(self.home / "computer.py"), "run", "--kind", "picture", "--memory-mib", "1", "--gpu-mib", "20000", "--", PY, "-c", "import time; time.sleep(5)"]
         self.job("measure", f"import subprocess; ps=[subprocess.Popen({picture!r}) for _ in range(2)]; [p.wait() for p in ps]")
         self.until(lambda: len(self.state()["jobs"]) == 2)
         self.assertEqual([j["kind"] for j in self.state()["queue"]], ["picture"])
