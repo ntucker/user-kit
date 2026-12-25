@@ -372,8 +372,10 @@ def admit_items(now: dict, conf: dict, here: bool) -> None:
     free = {t: places_of(conf, t, here) - sum(t in p["needs"] for p in now["places"]) for t in conf["types"]}
     passed: set[str] = set()
     for item in sorted(now["waiting"], key=lambda t: t["ticket"]):
-        if not alive(item["waiter"]):
-            continue  # nobody would hear that it passed
+        if not alive(item["waiter"]):  # nobody would hear that it passed
+            if alive(item["session"]):  # which may ask again, so its turn is kept
+                passed.update(item["needs"])
+            continue
         if passed.isdisjoint(item["needs"]) and all(free[t] > 0 for t in item["needs"]):
             for t in item["needs"]:
                 free[t] -= 1
@@ -533,7 +535,7 @@ def inside(job: dict) -> bool:
         parent = next((j for j in now["jobs"] if str(j["ticket"]) == outer and alive(j["runner"])), None)
     if parent is None:
         return False
-    if parent["whole"] or set(job["takes"]) <= set(parent["takes"]) and all(job[k] <= parent[k] for k in ("memoryMiB", "gpuMiB")):
+    if parent["whole"] or not job["whole"] and set(job["takes"]) <= set(parent["takes"]) and all(job[k] <= parent[k] for k in ("memoryMiB", "gpuMiB")):
         return True
     raise Refused(f"a {job['kind']} job inside a {parent['kind']} job would wait for itself: start it after, or give the outer job what both need")
 
@@ -622,7 +624,11 @@ def status(as_json: bool) -> None:
     conf = config()
     here = person_is_here(conf)
     with state() as now:
-        sweep(now, conf)
+        stale = sweep(now, conf)
+    if stale:
+        end_jobs(stale)
+        with state() as now:
+            sweep(now, conf)
     mem, gpu = memory(), gpu_memory()
     if as_json:
         print(json.dumps({**now, "personIsHere": here, "memoryMiB": mem, "gpuMiB": gpu, "types": conf["types"]}, indent=1))

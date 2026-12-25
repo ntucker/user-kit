@@ -54,7 +54,7 @@ class ComputerTest(unittest.TestCase):
         return self.start("gate", item, "--needs", needs, "--session-pid", session.pid)
 
     def state(self):
-        return json.loads(self.call("status", "--json"))
+        return json.loads(self.start("status", "--json").communicate(timeout=30)[0])
 
     def until(self, check, seconds=10):
         end = time.time() + seconds
@@ -131,9 +131,10 @@ class ComputerTest(unittest.TestCase):
         later = self.gate("g/3", "gpu", self.session())
         self.until(lambda: self.waiting() == ["g/2", "g/3"])
         cut.kill(), cut.wait()
-        again = self.gate("g/2", "gpu", session)
-        time.sleep(0.5)
         self.call("release", "g/1")
+        time.sleep(0.5)
+        self.assertEqual(self.held(), [], "the later item took the turn")
+        again = self.gate("g/2", "gpu", session)
         again.communicate(timeout=10)
         self.assertEqual(self.held(), ["g/2"])
         self.assertIsNone(later.poll())
@@ -210,6 +211,15 @@ class ComputerTest(unittest.TestCase):
         busy.unlink()
         self.assertEqual(capture.wait(timeout=10), 0)
 
+    def test_status_ends_the_editor_of_a_dead_session(self):
+        session = self.session()
+        process = self.job("editor", "import time; time.sleep(60)", "--memory-mib", 1, "--gpu-mib", 1, "--session-pid", session.pid, "--reclaim", json.dumps([PY, "-c", "raise SystemExit(1)"]))
+        self.until(lambda: len(self.state()["jobs"]) == 1)
+        self.edit_installed("time.time() + 60", "time.time() + 1")
+        session.kill(), session.wait()
+        self.until(lambda: not self.state()["jobs"], 20)
+        process.wait(timeout=10)
+
     def test_release_ends_the_items_editor(self):
         process = self.job("editor", "import time; time.sleep(60)", "--memory-mib", 1, "--gpu-mib", 1, "--item", "g/1", "--reclaim", json.dumps([PY, "-c", "raise SystemExit(1)"]))
         self.until(lambda: len(self.state()["jobs"]) == 1)
@@ -222,6 +232,8 @@ class ComputerTest(unittest.TestCase):
         inner = lambda kind: f"import subprocess,sys; sys.exit(subprocess.run({nested + [kind, '--', PY, '-c', 'pass']!r}).returncode)"
         self.assertEqual(self.job("package", inner("compile")).wait(timeout=10), 0)
         self.assertEqual(self.job("compile", inner("package")).wait(timeout=10), 2)
+        self.assertEqual(self.job("other", inner("measure")).wait(timeout=10), 2)
+        self.assertEqual(self.job("measure", inner("compile")).wait(timeout=10), 0)
 
     def test_many_at_once_never_hold_more_than_there_is(self):
         sessions = [self.session() for _ in range(6)]
