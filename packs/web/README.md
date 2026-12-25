@@ -20,6 +20,8 @@ Claude Code, in the project's `.claude/settings.json`:
 }
 ```
 
+Add `"user-kit-web@synced": false` too if the pack is also synced from your claude.ai account. Cloud threads in a Claude project ignore these settings; [turn it off in the environment's setup script](https://github.com/ntucker/user-kit#turn-a-pack-off-in-a-claude-projects-cloud-threads) instead.
+
 Grok Build terminal, in the project's `.grok/config.toml`:
 
 ```toml

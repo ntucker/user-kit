@@ -246,6 +246,8 @@ def pack_readme(plugin: str, pack: dict, skills: dict[str, dict]) -> str:
         f"It is on wherever it is installed. A project that doesn't need it turns it off in its own settings.\n\n"
         f"Claude Code, in the project's `.claude/settings.json`:\n\n"
         f"```json\n{{\n  \"enabledPlugins\": {{ \"{plugin}@user-kit\": false }}\n}}\n```\n\n"
+        f"Add `\"{plugin}@synced\": false` too if the pack is also synced from your claude.ai account. Cloud threads in a "
+        f"Claude project ignore these settings; [turn it off in the environment's setup script](https://github.com/ntucker/user-kit#turn-a-pack-off-in-a-claude-projects-cloud-threads) instead.\n\n"
         f"Grok Build terminal, in the project's `.grok/config.toml`:\n\n"
         f"```toml\n[plugins]\ndisabled = [\"{plugin}\"]\n```\n\n"
         f"| Skill | Description |\n| --- | --- |\n{rows}"
