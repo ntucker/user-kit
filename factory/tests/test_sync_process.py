@@ -104,9 +104,12 @@ class SyncTest(unittest.TestCase):
         self.set_up()
         (self.repo / RECORDS / "game.md").write_text("mine\n")
         self.commit(self.repo)
-        self.assertIn("rerun with --record --kind game", self.sync("--kind", "game", code=1))
-        self.sync("--kind", "game", "--record")
+        said = self.sync("--kind", "game", code=1)
+        self.kit_file("kinds/game/build.md", "came after the comparison\n")
+        self.sync(*said.split("rerun with ")[1].strip().rstrip(".").split())
         self.assertTrue((self.repo / RECORDS / "template-version-game").exists())
+        self.commit(self.repo)
+        self.assertIn("added     build.md", self.sync())
 
     def test_recording_never_moves_a_version_or_records_files_that_are_not_there(self):
         self.kit_file("kinds/game/.agents/projects/game.md", "one\n")
