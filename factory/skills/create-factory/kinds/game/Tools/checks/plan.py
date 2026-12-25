@@ -22,13 +22,15 @@ import subprocess
 import sys
 from pathlib import Path
 
+import unreal
+
 REACH = Path(__file__).with_name("reach.json")
 LINE = re.compile(r"^[*_]*Scenarios:[*_ \t]*(\S.*?)\s*$", re.M | re.I)
 NOT_SAID = re.compile(r"<!--.*?(?:-->|\Z)|^ {0,3}(`{3,}|~{3,}).*?(?:^ {0,3}\1|\Z)", re.M | re.S)  # comments and code
 NAME = re.compile(r"^[a-z0-9][a-z0-9-]*$")
 WORKFLOW = "game.yml"
 CHECKS = Path(__file__).parent
-NOT_COMPILED = ("Content/*", "Scenarios/*")  # all else may be, such as a header in a folder of the game's own; a build with nothing to do is quick
+NOT_COMPILED = ("Content/*", "Scenarios/*", unreal.GAME)  # all else may be, such as a header in a folder of the game's own; a build with nothing to do is quick
 
 
 class Refused(Exception):
@@ -79,7 +81,7 @@ def api(path: str) -> list | dict:
 
 def checks_version() -> str:
     """What a run found holds only for the checks it ran, so each version of them looks anew."""
-    files = [CHECKS.parents[1] / ".github/workflows" / WORKFLOW, *sorted(p for p in CHECKS.iterdir() if p.is_file())]
+    files = [CHECKS.parents[1] / ".github/workflows" / WORKFLOW, *sorted(CHECKS.glob("*.py"))]
     return hashlib.sha256(b"\0".join(each.read_bytes() for each in files)).hexdigest()[:8]
 
 
@@ -128,6 +130,7 @@ def plan(repo: str, number: int, checkout: Path) -> dict:
     reaching = affecting(paths, reach)
     if not reaching:
         return result
+    unreal.read_game(checkout)  # tells of a mistake before anything is built
     names = named_scenarios(pull["body"])
     for name in names:
         if not (checkout / "Scenarios" / f"{name}.json").is_file():
@@ -151,7 +154,7 @@ def main() -> int:
     args = parser.parse_args()
     try:
         result = plan(args.repo, args.pr, args.checkout.resolve())
-    except Refused as error:
+    except (Refused, unreal.Failed) as error:
         print(f"::error::{error}", file=sys.stderr)
         return 1
     for name, value in result.items():

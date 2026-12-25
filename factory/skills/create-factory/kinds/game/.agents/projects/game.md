@@ -33,15 +33,15 @@ The check reads the line again whenever the description changes.
   measured. It holds as long as a capture would; without it, such a change is blocked.
 - An earlier capture stays valid while nothing that could affect its scenario changed.
   `Tools/checks/reach.json` lists what can't affect one. Add a path only when you can say why.
-- A skipped test fails the check. A test that needs a picture or the running game runs only when
-  `Tools/checks/game.json` names it in a launch that has one. Name a new test there once it has
-  landed, and take a name out before its test is renamed or removed. A passing check can carry warnings
-  about tests it did not run: read them.
+- A skipped test fails the check, and so does a test that no launch in `Tools/checks/game.json` runs. One
+  that needs a picture or the running game runs only when that file names it in a launch that has one.
+  Change that file together with the test.
 - When an unmergeable file conflicts with `main`, merge `main`, make the file again from its script, and
   push.
 
-`Tools/checks/` and `.github/workflows/game.yml` decide what counts as passing. The check uses the copies
-on `main`, so a change to them is proven only after it lands, and a PR with one waits for the person.
+`Tools/checks/` and `.github/workflows/game.yml` decide what counts as passing, so a PR that changes them
+waits for the person. Except for `game.json`, the check uses the copies on `main`, so such a change is
+proven only after it lands.
 The PR's own code still runs on that computer and makes the evidence, so reviewers refuse code that acts
 differently when it is checked.
 

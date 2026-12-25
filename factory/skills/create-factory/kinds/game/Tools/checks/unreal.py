@@ -8,7 +8,7 @@
 
 `clean` deletes everything in the checkout that git does not track, except caches, and then runs the game's own
 `Tools/restore.py`, if there is one: it makes what the game needs that is not in git, such as a licensed plugin.
-`game.json` beside this file says how the game's tests are started.
+`Tools/checks/game.json` in the checkout says how the game's tests are started.
 
 A scenario is `Scenarios/<name>.json`: {"size": [width, height], "minutes": <longest it may run>}.
 The game plays it when started with `-Scenario=<name> -CaptureDir=<folder>`: it runs at a fixed step
@@ -31,7 +31,7 @@ import sys
 import time
 from pathlib import Path, PurePosixPath
 
-GAME = Path(__file__).with_name("game.json")
+GAME = "Tools/checks/game.json"
 COMPUTER = Path(os.environ.get("COMPUTER_HOME") or Path.home() / ".factory-computer") / "computer.py"
 START_UP = 60  # minutes a game may need before its scenario begins: the first run compiles all shaders
 TEST_MINUTES = 60
@@ -135,7 +135,7 @@ def read_object(path: Path, writer: str) -> dict:
     """What the engine, the game or a person wrote, which may be cut off or have a mistake."""
     try:
         found = json.loads(path.read_text(encoding="utf-8-sig"))
-    except ValueError as error:
+    except (OSError, ValueError) as error:
         raise Failed(f"the {path.name} of {writer} can't be read: {error}") from None
     if not isinstance(found, dict):
         raise Failed(f"the {path.name} of {writer} is not an object")
@@ -171,6 +171,15 @@ def judge_log(log: Path, launch: dict) -> None:
     problems += [f"its log has {text!r}" for text in launch["neverLogs"] if text in said]
     if problems:
         raise Failed("the tests passed but " + ", ".join(problems))
+
+
+def read_game(project: Path) -> tuple[list[dict], dict]:
+    """The launches of the game's tests, and `leftOut`."""
+    game = read_object(project / GAME, "this checkout")
+    left_out = game.pop("leftOut", {})
+    if not isinstance(left_out, dict):
+        raise Failed("game.json: `leftOut` is not an object")
+    return launches(game), left_out
 
 
 def launches(entry: dict, where: str = "game.json", shared: dict = {}) -> list[dict]:
@@ -250,12 +259,9 @@ def test(uproject: Path, engine: Path, out: Path) -> str:
     hangs ends it, since the others would most likely hang too."""
     empty(out / "tests")
     empty(out / "folders")
-    game = read_object(GAME, "the default branch")
-    left_out = game.pop("leftOut", {})
-    if not isinstance(left_out, dict):
-        raise Failed("game.json: `leftOut` is not an object")
+    started, left_out = read_game(uproject.parent)
     passed, problems = [], []
-    for number, launch in enumerate(launches(game), 1):
+    for number, launch in enumerate(started, 1):
         try:
             passed += launch_tests(uproject, engine, launch, out, number)
         except TooLong as error:
@@ -265,9 +271,8 @@ def test(uproject: Path, engine: Path, out: Path) -> str:
             problems.append(f"test launch {number}: {error}")
     if problems:
         raise Failed("\n".join(problems))
-    # no failure: game.json is the default branch's, so a pull request that adds a test can't name it yet
-    for name in forgotten_tests(uproject.parent, passed, left_out):
-        print(f"::warning::{name} ran in no launch: name it in game.json, or in its `leftOut` with the reason")
+    if forgotten := forgotten_tests(uproject.parent, passed, left_out):
+        raise Failed(f"no launch ran {', '.join(forgotten)}: name each in game.json for a launch that can run it, or in its `leftOut` with the reason")
     return f"{len(passed)} tests passed"
 
 
