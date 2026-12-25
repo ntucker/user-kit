@@ -254,7 +254,7 @@ class UnrealTest(unittest.TestCase):
             git(project, "commit", "-qam", "times it again")
             git(project, "checkout", "-q", slower["commit"])
             (builds / "good.txt").write_text(slower["commit"][:9] + "\n", encoding="utf-16")
-            self.assertEqual(look()["scenarios"], slower["scenarios"], "the person accepted it")
+            self.assertEqual(look()["scenarios"], {"flight": {"played": True}}, "the person accepted it")
             back = slower["commit"]
             git(project, "checkout", "-q", "main")
             self.assertFalse(a_night(12.1)["scenarios"]["flight"]["speed"]["slower"])
@@ -275,10 +275,16 @@ class UnrealTest(unittest.TestCase):
             git(project, "checkout", "-q", "main")
             speed["result"] = None
             fixed = a_night(10.1)
+            with mock.patch.object(night, "compare", lambda *_: {"untimed": True}):
+                self.assertEqual(a_night(10.05)["scenarios"]["flight"], {"played": True, "new": True}, "the good package is from before a time was asked for")
+            self.assertEqual((builds / "good.txt").read_text(), git(project, "rev-parse", "HEAD"))
+            old = lambda _, __, ___, ____, folder, *_____: {"frameMsP95": 9.0} if folder.name.endswith("old") else {"frameMsP95": 9.0, "frameMsMedian": 9.0}
+            with mock.patch.object(unreal, "play", old):
+                self.assertEqual(night.measure(builds / fixed["commit"], builds / fixed["commit"], {}, "flight", out), {"untimed": True})
             with mock.patch.object(unreal, "play", lambda *_: {"frameMsP95": None}):
-                self.assertIn("did not write", night.measure(builds / first["commit"], builds / first["commit"], {}, "flight", out)["unfinished"])
+                self.assertIn("did not write", night.measure(builds / fixed["commit"], builds / fixed["commit"], {}, "flight", out)["unfinished"])
             with mock.patch.object(unreal, "play", side_effect=unreal.Failed("flight ended with 3:\nlog")):
-                self.assertIn("broke in it: flight ended with 3:", night.measure(builds / first["commit"], builds / first["commit"], {}, "flight", out)["unfinished"])
+                self.assertIn("broke in it: flight ended with 3:", night.measure(builds / fixed["commit"], builds / fixed["commit"], {}, "flight", out)["unfinished"])
             self.assertEqual(list(builds.glob("unfinished-*")), [])
             (project / "Scenarios/dock.json").write_text('{"size": [640, 360], "minutes": 1, "measure": true}')
             self.assertEqual(a_night(10)["scenarios"]["dock"], {"played": True, "new": True}, "the good game from before has no such scenario")
@@ -328,7 +334,7 @@ class UnrealTest(unittest.TestCase):
             Path(next(each for each in command if str(each).startswith("-AbsLog="))[8:]).write_text("Fatal error: no default map")
             return 3
 
-        with mock.patch.object(unreal, "run", crash), self.assertRaisesRegex(unreal.Failed, "(?s)ended with 3.*SDK.*no default map"):
+        with mock.patch.object(unreal, "run", crash), self.assertRaisesRegex(unreal.Failed, "^flight ended with 3: Fatal error: no default map\n(?s:.*)SDK"):
             unreal.play(["game"], {"size": [1, 1], "minutes": 1}, "flight", self.folder, self.folder / "x", [])
 
     def test_builds_take_turns_going_first(self):

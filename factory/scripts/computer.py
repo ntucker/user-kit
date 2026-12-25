@@ -910,7 +910,7 @@ def launch(command: list[str], env: dict, record) -> subprocess.Popen:
 
 
 class Inputs:
-    """When someone used the computer during a job, apart from what programs do as they close."""
+    """When someone used the computer during a job, apart from what a game does as it closes."""
 
     def __init__(self, since: float) -> None:
         self.since, self.moments, self.known = since, [], True
@@ -931,13 +931,13 @@ class Inputs:
 def wait_for(child: subprocess.Popen, minutes: float | None, inputs: Inputs | None) -> int:
     """The command's exit code. Looks at the input all the while, since the computer only knows the last one."""
     if not inputs:
-        return child.wait(minutes and minutes * 60)
-    until = time.time() + minutes * 60 if minutes else None
+        return child.wait(None if minutes is None else minutes * 60)
+    until = None if minutes is None else time.time() + minutes * 60
     while True:
         with contextlib.suppress(subprocess.TimeoutExpired):
             return child.wait(0.5)
         inputs.look()
-        if until and time.time() > until:
+        if until is not None and time.time() > until:
             raise subprocess.TimeoutExpired(child.args, minutes * 60)
 
 
@@ -984,12 +984,12 @@ def start(job: dict, command: list[str], args: argparse.Namespace) -> int:
         for entry in now["jobs"]:
             if entry["ticket"] == job["ticket"]:
                 closings = [*entry.get("closings", []), ended]
-            elif any(entry["ticket"] == outer["ticket"] and outer["whole"] for outer in ancestors(job, now)):
+            elif job["kind"] == "picture" and any(entry["ticket"] == outer["ticket"] and outer["whole"] for outer in ancestors(job, now)):
                 entry.setdefault("closings", []).append(ended)
     if inputs:
         inputs.look()
     disturbed = bool(inputs) and inputs.from_a_person(closings)
-    if args.alone and not (inputs and inputs.known):
+    if args.alone and not (inputs.known if inputs else idle_minutes() is not None):
         say("whether someone used this computer during the job could not be told")
     if disturbed:
         say("someone used this computer during the job, so its timings may be off")

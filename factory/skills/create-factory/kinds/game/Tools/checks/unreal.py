@@ -7,7 +7,8 @@
 
 A scenario is `Scenarios/<name>.json`: {"size": [width, height], "minutes": <longest it may run>}.
 The game plays it when started with `-Scenario=<name> -CaptureDir=<folder>`: it runs at a fixed step
-from a fixed seed, writes pictures and `result.json` there, and exits by itself. At least one picture is a .png, which
+from a fixed seed, writes pictures and `result.json` there ({"ok": true}, or false with "why"; for a scenario with
+"measure": true also "frameMsMedian" and "frameMsP95"), and exits by itself. At least one picture is a .png, which
 every reviewer can open.
 
 Windows, Python 3.9 or later, standard library only.
@@ -141,8 +142,9 @@ def play(program: list, scenario: dict, name: str, cwd: Path, folder: Path, extr
     command = [*program, f"-Scenario={name}", f"-CaptureDir={folder}", f"-ResX={width}", f"-ResY={height}", "-ForceRes", f"-AbsLog={folder / 'unreal.log'}", *QUIET, *extra]
     code = run("picture", command, cwd, folder / "game.log", start_up + scenario["minutes"])
     if code:
-        # the reason of a crash is only in the engine's own log
-        raise Failed(f"{name} ended with {code}:\n" + "\n".join(tail(log) for log in (folder / "game.log", folder / "unreal.log") if log.exists()))
+        logs = [log for log in (folder / "unreal.log", folder / "game.log") if log.exists()]  # only the first tells why it crashed
+        why = next((line[:300] for log in logs for line in tail(log, 1000).splitlines() if "Fatal error" in line or "Assertion failed" in line), "")
+        raise Failed(f"{name} ended with {code}: {why}\n" + "\n".join(map(tail, logs)))
     return judge_capture(folder, name)
 
 
@@ -150,7 +152,10 @@ def read_scenario(project: Path, name: str) -> dict:
     file = project / "Scenarios" / f"{name}.json"
     if not file.is_file():
         raise Failed(f"there is no Scenarios/{name}.json")
-    return json.loads(file.read_text(encoding="utf-8-sig"))
+    try:
+        return json.loads(file.read_text(encoding="utf-8-sig"))
+    except ValueError as error:
+        raise Failed(f"Scenarios/{name}.json can't be read: {error}") from None
 
 
 def commit_of(project: Path) -> str:

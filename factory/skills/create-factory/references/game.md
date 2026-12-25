@@ -55,4 +55,4 @@ In the repository's own copies, since the shared text fits an app, and also wher
 
 ## In the pull request
 
-This pull request gets no `Game` check, because the workflow runs from `main` and is not there yet. Say that no picture exists yet: the first session on their computer compiles the game and makes the level, and the `Game` check of that pull request captures the first scenario. The check and the night run start switched off, and Project setup in [the game process](../kinds/game/.agents/projects/game.md) switches them on in order.
+This pull request gets no `Game` check, because the workflow runs from `main` and is not there yet. Say that no picture exists yet: the first session on their computer compiles the game and makes the level in a pull request of its own, whose `Game` check captures the first scenario. The check and the night run start switched off, and Project setup in [the game process](../kinds/game/.agents/projects/game.md) switches them on in order.

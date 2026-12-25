@@ -28,6 +28,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh api "repos/$GITHUB_REPOSITORY" --jq '"private=\(.private)\nbranch=\(.default_branch)"' >> "$GITHUB_OUTPUT"
+      - if: github.ref_name != steps.look.outputs.branch
+        run: |
+          echo "::error::the night run plays only the default branch: another one would replace the packages that later nights compare with"; exit 1
 
   night:
     needs: private
@@ -46,7 +49,7 @@ jobs:
           path: game
           clean: false
       - run: |
-          $keep = @(Get-Content game/Tools/checks/keep.txt | Where-Object { $_ -match '^[^#]' } | ForEach-Object { '-e', $_ })
+          $keep = @(Get-Content game/Tools/checks/keep.txt | Where-Object { $_ -match '^[^#]' } | ForEach-Object { '-e', $_.Trim() })
           git -C game clean -ffdx @keep; exit $LASTEXITCODE
       # RUNNER_TEMP is empty when a job starts, so a report is always this night's
       - run: python game/Tools/checks/night.py --project game --out $env:RUNNER_TEMP/night

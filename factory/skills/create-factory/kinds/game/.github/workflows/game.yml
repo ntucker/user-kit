@@ -88,7 +88,7 @@ jobs:
           persist-credentials: false
           path: judge
       - run: |
-          $keep = @(Get-Content judge/Tools/checks/keep.txt | Where-Object { $_ -match '^[^#]' } | ForEach-Object { '-e', $_ })
+          $keep = @(Get-Content judge/Tools/checks/keep.txt | Where-Object { $_ -match '^[^#]' } | ForEach-Object { '-e', $_.Trim() })
           git -C game clean -ffdx @keep; exit $LASTEXITCODE
       # RUNNER_TEMP is empty when a job starts, so nothing here comes from another pull request
       - run: python judge/Tools/checks/unreal.py build --project game --out $env:RUNNER_TEMP/results ${{ needs.plan.outputs.game_target == 'true' && '--game-target' || '' }}

@@ -85,8 +85,9 @@ def checks_version() -> str:
 
 
 def runs_by_commit(repo: str) -> dict[str, list[int]]:
-    """The check's newest runs, by the commit each tested. The workflow puts it in the run's name, since GitHub may
-    file such a run under a commit of the base branch."""
+    """The check's newest runs, by the commit each tested. The workflow puts it in the run's name, since GitHub files
+    such a run under a commit of the default branch. It also always takes the workflow from there, so no other
+    branch can put a commit in the name of a run listed here."""
     found: dict[str, list[int]] = {}
     for page in range(1, PAGES + 1):
         runs = api(f"repos/{repo}/actions/workflows/{WORKFLOW}/runs?event=pull_request_target&per_page=100&page={page}")["workflow_runs"]

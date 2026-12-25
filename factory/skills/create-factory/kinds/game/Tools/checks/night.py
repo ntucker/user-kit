@@ -85,6 +85,8 @@ def measure(old: Path, new: Path, scenario: dict, name: str, out: Path) -> dict:
         except unreal.Failed as error:
             return {"unfinished": f"{package.name[:9]} broke in it: {str(error).splitlines()[0]}"}
         if (took := frame_times(result)) is None:
+            if which == "old":  # it was good when fewer times were asked for
+                return {"untimed": True}
             return {"unfinished": f"{package.name[:9]} did not write {' and '.join(TIMES)}"}
         times[which].append(took)
     return verdict(times)
@@ -187,7 +189,8 @@ def play_and_compare(project: Path, builds: Path, out: Path, path: Path, before:
     earlier = plan.git(project, "ls-tree", "--name-only", before, f"Scenarios/{path.name}")
     if not earlier or not json.loads(plan.git(project, "show", f"{before}:Scenarios/{path.name}").lstrip("\ufeff")).get("measure"):
         return {"played": True, "new": True}  # the last good game can't play it, or doesn't time it
-    return {"played": True, "speed": compare(project, builds, out, name, scenario["minutes"], before, commit)}
+    speed = compare(project, builds, out, name, scenario["minutes"], before, commit)
+    return {"played": True, "new": True} if speed.get("untimed") else {"played": True, "speed": speed}
 
 
 def accept_unless_slower(good: Path, commit: str, report: dict) -> None:
@@ -217,7 +220,10 @@ def look(project: Path, builds: Path, out: Path, report: dict) -> None:
     seen = checked(package)
     if seen and before in (commit, seen["since"]):  # not when it was compared with another package
         report.update(seen)
-        report["note"] = "Nothing has merged since the run that played and compared everything" + (f", which has the pictures: {seen['run']}" if seen.get("run") else "")
+        report["note"] = "Nothing has merged since the run that played and compared everything" + (f", which kept its pictures for 14 days: {seen['run']}" if seen.get("run") else "")
+        if before == commit:  # it is the good one now, so a person accepted what was slower in it
+            for each in report["scenarios"].values():
+                each.pop("speed", None)
         accept_unless_slower(good, commit, report)  # the branch may have gone back to it
         return
     report["since"], report["merges"], report["run"] = before, newest_first(project, before), this_run()
