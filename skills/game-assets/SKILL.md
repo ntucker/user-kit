@@ -5,6 +5,8 @@ description: "Get models, textures, and other art into a game in good order: cho
 
 # Game assets
 
+The closest view a player gets decides how much detail an asset needs.
+
 ## Choose the source
 
 | Source | Suits | Watch for |
@@ -16,8 +18,6 @@ description: "Get models, textures, and other art into a game in good order: cho
 | AI-generated meshes | Concepts, background shapes, a base to rebuild | Dense shapeless topology, melted details, fused parts, no real back side |
 | AI-generated textures | Variation, decals, a starting point | Baked shading, seams, invented lettering or marks that read as a logo |
 
-The closest view a player gets decides how much detail an asset needs.
-
 Judge a generated mesh by its wireframe and its back before the render: are moving parts separate, and are straight edges straight? Rebuilding over its shape is often faster than repairing it.
 
 ## Record where it came from
@@ -28,21 +28,17 @@ Only a licence for the exact file counts, and "free" isn't one: a marketplace pa
 
 ## Build by script
 
-A model made by a script is reviewed, merged, and changed as text. `blender --background --factory-startup --python make.py -- <arguments>` runs Blender without a window and without one person's add-ons.
+A model made by a script is reviewed, merged, and changed as text. Commit the script and its inputs; the exported file is their product. `blender --background --factory-startup --python make.py -- <arguments>` runs Blender without a window and without one person's add-ons.
 
 - Work in metres at true size, and apply all transforms before export.
 - Fix every random seed, so that making it twice gives the same file.
 - Prefer mesh data to operators, which depend on selection and context that differ without a window.
-- Commit the script and its inputs. The exported file is their product.
 
 ## Check what arrives
 
-View it beside a 100 cm cube and a person-sized figure, as several instances at different angles, in the game's light. Common faults:
+View it beside a 100 cm cube and a person-sized figure, at different angles, in the game's light. Look for a pivot where the object neither turns nor stands, dark triangles or seams in the shading, and collision that closes a doorway or is missing. Bumps that look like dents need the normal map's green channel flipped.
 
-- **Pivot** not where the object turns or stands.
-- **Normals**: faceted curves, dark triangles, or black seams, from lost smoothing, flipped faces, or another tool's tangents. Bumps that look like dents need the normal map's green channel flipped.
-- **Collision** that closes a doorway or is missing. Walk into it.
-- **Colour space**: only colour maps are sRGB, not normal, roughness, metal, or mask maps. A script can check this and other settings across all assets. Whether an asset looks right, it can't.
+A script can check import settings across all assets, such as that only colour maps are sRGB. Whether an asset looks right, it can't.
 
 ## Nanite and rays
 

@@ -5,11 +5,11 @@ description: "Light, lay out, and speed up scenes for real-time path tracing, an
 
 # Real-time path tracing
 
-One set of rays, about one sample per pixel, produces direct light, bounce light, reflections, and shadows, and a reconstruction pass turns the noise into a picture. So many raster tricks have nothing left to fake, and light that is hard for a ray to find costs stability rather than time.
+About one sample per pixel produces all light, reflections, and shadows, and a reconstruction pass turns the noise into a picture. So many raster tricks have nothing left to fake, and light that is hard for a ray to find costs stability rather than time.
 
 ## Light from sources that exist
 
-Give every light a physical source the player could find: sun, sky, lamp, screen, fire, hot metal. Shape the scene by moving, sizing, and choosing those sources and the surfaces they bounce from. When a place is too dark, use a larger or closer source, a real opening, a brighter surface to bounce from, or exposure.
+Give every light a physical source the player could find. When a place is too dark, use a larger or closer source, a real opening, a brighter surface to bounce from, or exposure.
 
 A light with no source (a fill, a rim light, one that follows the camera) shows itself more than in raster: it appears in reflections, throws its own shadows, and takes rays from the real lights. Whether a project allows one is that project's rule.
 

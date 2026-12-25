@@ -11,9 +11,7 @@ The picture passes through the scene, the tone mapper, the output encoding, the 
 
 **Paper white** is the brightness of a white page, for UI and a lit matte wall, often 100 to 300 nits by taste and room. **Peak** is the most the screen can do, for glints and sparks. HDR adds room above white: most pixels should sit where they would in SDR. A scene whose average got brighter lost the effect.
 
-It needs all of these: a screen in HDR mode, Windows HDR on for that screen, the game window on it, a swap chain in an HDR format and colour space, and a frame that holds values above paper white.
-
-Evidence comes in three kinds, and each can be right while the next is wrong: what the swap chain was created as, what the viewport says it uses, and the pixel values of a captured frame. A setting that reads "on" proves only the setting.
+It needs all of these: a screen in HDR mode, Windows HDR on for that screen, the game window on it, a swap chain in an HDR format and colour space, and a frame that holds values above paper white. Each can be right while the next is wrong, and a setting that reads "on" proves only the setting: check the swap chain as created, and the pixel values of a captured frame.
 
 In Unreal 5.9:
 
@@ -32,7 +30,7 @@ In Unreal 5.9:
 
 **Calibration**: start from what Windows reports for the screen, which is sometimes wrong, and let the player set paper white, peak, and then black level on the game's own scene. Save them per screen.
 
-**UI**: place its white at paper white. A see-through panel looks different blended over PQ, linear, and sRGB values. `r.HDR.UI.CompositeMode=1` draws the UI apart and composes it with a 2.4 gamma, which comes closer to its SDR look but not equal. Check dark translucent panels and soft shadows over a bright scene.
+**UI**: a see-through panel looks different blended over PQ, linear, and sRGB values. `r.HDR.UI.CompositeMode=1` draws the UI apart and composes it with a 2.4 gamma, which comes closer to its SDR look but not equal. Check dark translucent panels and soft shadows over a bright scene.
 
 ## What a capture can show
 

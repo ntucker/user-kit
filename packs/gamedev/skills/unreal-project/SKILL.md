@@ -18,13 +18,13 @@ Assumes Unreal Engine 5. Facts marked 5.9 were read or measured there; check the
 
 Two edits of a Blueprint, map, or material can't be merged. Keep logic out of them and keep them small. When an asset will be rebuilt often, build it with a script or commandlet, and the script is what merges. Turn on One File Per Actor for maps.
 
-Fixed-step simulation belongs in your own accumulator or in the physics async tick, not in `Tick(DeltaTime)`. Render state interpolates between steps.
+Fixed-step simulation belongs in your own accumulator or in the physics async tick, not in `Tick(DeltaTime)`.
 
 Follow the project's names, else the common prefixes (`BP_`, `M_`, `MI_`, `SM_`, `DA_`). Fix up the redirector that a rename or move leaves, or the next cook and the next merge find it.
 
 ## Repository
 
-Track `.uasset`, `.umap`, and source art with Git LFS. It doesn't prevent two people from editing one file; locks do, if the remote supports them.
+Track `.uasset`, `.umap`, and source art with Git LFS, with locks where the remote supports them.
 
 A worktree or CI checkout can hold LFS pointer files instead of content, and the error doesn't say so: `Package is unloadable ... Invalid value for PACKAGE_FILE_TAG`. `git lfs ls-files` marks real content with `*` and a pointer with `-`; `git lfs checkout` fills them from the local store.
 

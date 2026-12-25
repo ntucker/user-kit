@@ -7,18 +7,18 @@ description: "Physically based materials for games: plausible base colour, rough
 
 ## One identity, three consumers
 
-Give each surface one identity (steel plate, wet concrete, glass) and a current state (wet, hot, worn), and let rendering, sound, and physics each read their own parameters from it. A data asset or table row can link the visual material, the physical material, and the sound set.
+Give each surface one identity (steel plate, concrete, glass) and a current state (wet, hot, worn), and let rendering, sound, and physics each read their own parameters from it, for example through a data asset that links the visual material, the physical material, and the sound set.
 
 - Keep the parameters independent. Shader roughness doesn't tell you friction, and metallic doesn't tell you hardness.
 - At a contact, resolve **both** materials at the point of impact, including the region of a mesh with several, and pass their state at that moment to the simulation and the audio event.
 - A change of state reaches all three. A wet steel plate gets a visible film, a different sound under a sliding boot, and less grip, and keeps its mass.
 - Give a missing mapping a safe fallback that is loud in development, or gaps ship silently.
 
-To check a mapping, repeat one action with the same object, speed, and angle on two surfaces. Compare a lit capture, the contact sound, and a measured outcome such as stopping distance, and log which pair and state were resolved. Whether it feels right still needs a person.
+To check a mapping, repeat one action on two surfaces, log which pair and state were resolved, and compare the picture, the contact sound, and a measured outcome such as stopping distance. Whether it feels right still needs a person.
 
 ## Values that hold up under any light
 
-Base colour carries no baked light, shadow, or occlusion. Start from measured values for the real substance and depart from them on purpose.
+Start from measured values for the real substance and depart from them on purpose.
 
 | | Linear value |
 |---|---|
@@ -27,7 +27,7 @@ Base colour carries no baked light, shadow, or occlusion. Start from measured va
 | Most dielectrics | reflectance at normal incidence about 0.04 (Unreal `Specular` 0.5); water about 0.02 |
 | Iron, aluminium, copper, gold | base colour is the reflectance: about (0.56, 0.57, 0.58), (0.91, 0.92, 0.92), (0.95, 0.64, 0.54), (1.0, 0.77, 0.34) |
 
-- Metallic is 0 or 1; in-between only in a texel that covers both. Paint, rust, dirt, and oxide on metal are dielectric.
+- Paint, rust, dirt, and oxide on metal are dielectric.
 - Variation in roughness is what reads as handled, cleaned, rained on. One constant value reads as plastic.
 - Know the depth of normals and height in millimetres, or every surface looks embossed.
 - Layers are physical: a clear coat has its own roughness over the paint's, and dust sits on top of both where nothing wipes it.

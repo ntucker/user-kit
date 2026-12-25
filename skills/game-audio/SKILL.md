@@ -11,7 +11,7 @@ A sound tells the player what happened, how hard, to what, where, and whether it
 
 Processing can't rescue a dull source. For each important action, make about four dry, short alternatives, play each in the same few seconds of the game at matched loudness, and choose by ear without knowing which is which.
 
-- **Recordings** of ordinary mechanisms (motors, latches, sheet metal, gravel) carry detail that synthesis lacks. Record parts separately and close, without the room.
+- **Recordings** of ordinary mechanisms (motors, latches, sheet metal, gravel) carry detail that synthesis lacks.
 - **Generated effects** are quick to vary. ElevenLabs is the recommended service. Describe material, action, perspective, onset, and tail of one event, for example: "One heavy ceramic relay closing against a metal stop. Two tight contacts 35 milliseconds apart. Close and dry, short decay, no ambience or music." Generate parts, not scenes: a baked room, music bed, or fly-by fights the game's own.
 - **Synthesis** suits what must answer the simulation at once: tones, pressure, wind, resonance.
 
@@ -21,16 +21,15 @@ Record each source as skill "game-assets" describes. Some libraries forbid use w
 
 ## Follow the game
 
-- **Continuous sounds** (engines, wind, crowds): crossfade several loops of real states, such as idle, load, and coasting, by what the simulation knows. One loop bent in pitch sounds like one loop.
-- **Events**: an attack that says what was hit, a body that says how big, a tail that says where. Choose each by material and strength, so that force changes the character and not only the volume.
-- **Repetition**: several takes, no immediate repeat, small changes of pitch and level. Large random pitch makes objects change size.
-- **One cause, one voice.** A scrape restarted every frame, or an impact played by both objects, doubles. Start, update, and end a contact as one voice.
+- **Continuous sounds** (engines, wind, crowds): crossfade loops of real states, such as idle, load, and coasting, by what the simulation knows. One loop bent in pitch sounds like one loop.
+- **Events**: layer an attack that says what was hit, a body that says how big, and a tail that says where. Choose each by material and strength, so that force changes the character and not only the volume.
+- **Repetition**: several takes, no immediate repeat. Large random pitch makes objects change size.
+- **One cause, one voice.** A scrape restarted every frame, or an impact played by both objects, doubles.
 - **Too many voices**: drop the quiet and the far, never a warning.
-- **Loops** must join in phase, level, and character. Listen to ten rounds, on the imported asset: lossy formats can add silence at the ends, and a feature that stands out once becomes a rhythm.
+- **Loops**: listen to ten rounds of the imported asset. Lossy formats can add silence at the ends, and a feature that stands out once becomes a rhythm.
 
 ## Where it is
 
-- Position mono sources. Music and the player's own machine stay stereo.
 - Exactly one stage makes sound binaural or virtual surround. When the game, the operating system, and the headset each do it, direction turns to mush.
 - Apply distance loss and Doppler once, from the real positions. Fake emitter positions break any system that computes reflections from them.
 - A long reverb tail adds scale and takes away direction: in one measured render it halved the level difference between the ears for a passing vehicle.
@@ -39,7 +38,7 @@ Record each source as skill "game-assets" describes. Some libraries forbid use w
 
 - Measure loudness over a real stretch of play, and hold every scene to one target for the platform and genre, with true peak below about −1 dBTP. Console guidance is often near −24 LUFS integrated; many PC games are louder.
 - Duck 2 to 4 dB for 100 to 250 ms under a warning or a hit: enough to make room without pumping.
-- Give separate volumes for music, effects, and voice, and give a cue that matters a visual or haptic second channel.
+- Give a cue that matters a visual or haptic second channel.
 
 In Unreal, MetaSounds build layers from game parameters, submixes and Audio Modulation do the ducking, and Audio Insights shows which voices play.
 

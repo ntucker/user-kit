@@ -17,12 +17,10 @@ Give the target as milliseconds per frame, on named hardware, at a named resolut
 ## Find what the frame waits for
 
 1. Name the slowest of the three. `stat unit` shows game, draw, and GPU times; a CPU that waits for the GPU shows as a long wait, not as work. A frame time that barely moves at a quarter of the pixels isn't limited by pixels.
-2. Look inside it. Unreal Insights (`-trace=cpu,gpu,frame,bookmark`) shows both sides on one timeline; `ProfileGPU` splits the GPU's frame into passes.
+2. Look inside it. Unreal Insights (`-trace=cpu,gpu,frame,bookmark`) shows both sides on one timeline; `ProfileGPU` splits the GPU's frame into passes. An editor's times aren't the game's, but they can still rank passes.
 3. Follow the largest item down to one thing you can change: a pass, a system's tick, an asset.
 
-For a hitch, look at the one long frame for a shader or pipeline compile, a synchronous load, garbage collection, or many objects made at once. Skill "unreal-project" has Unreal's log lines and cold caches, under "Pipelines and first-use hitches" in its build traps.
-
-An editor's times aren't the game's. They can still rank passes.
+For a hitch, look at the one long frame instead. Skill "unreal-project" has Unreal's log lines for shader and pipeline compiles, under "Pipelines and first-use hitches" in its build traps.
 
 ## Try ideas on the slow part alone
 
@@ -38,7 +36,7 @@ Numbers from two sessions can't be subtracted. In one game (UE 5.9, RTX 5090 cla
 
 - Measure both builds in one session, on a computer doing nothing else, with the same scene, camera path, input, and seed at a fixed step.
 - Play each once uncounted, to fill caches. Then alternate them and swap which goes first each round, so that a computer that warms up slows both.
-- Fix the number of rounds and the rule beforehand. In that game, 6 rounds were enough when all agreed on a difference of 1% or more; otherwise 12. Adding rounds until the answer looks right makes noise look like a result.
+- Fix the number of rounds and the rule beforehand; adding rounds until the answer looks right makes noise look like a result. In that game, 6 rounds were enough when all agreed on a difference of 1% or more; otherwise 12.
 - Drop a round, for both builds, only for a reason you can name without seeing its times.
 - Don't claim a difference under 1%. Compare with a kept reference, not with the previous build: ten steps "within noise" can add up to 10%.
 

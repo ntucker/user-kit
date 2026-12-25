@@ -20,7 +20,7 @@ Say which kind of check a claim rests on.
 
 Put what decides the game in plain code with no engine types: a state and an input go in, the next state and events come out. Its tests need no editor and run on any computer.
 
-Over many random inputs, also check what must always hold, such as no NaN position, or a loaded save that equals the saved state. Print the seed of any that fails.
+Over many random inputs, also check what must always hold, such as a loaded save that equals the saved state. Print the seed of any that fails.
 
 ## Make it replay exactly
 
@@ -47,7 +47,7 @@ A scenario is a named situation that starts itself at the moment that matters, p
 Drawing is what makes a scenario slow and keeps the GPU from other work. In one game (UE 5.9, RTX 5090 class) a 14-second flight took about 5 seconds without a picture and a whole race about 80, and several could run side by side. One at 5120 × 2160 filled the GPU.
 
 - "Does it end?" needs no picture. "Is it there?" needs a small one. "Does it look right?" needs the player's size, since noise, thin lines, and upscaling change with resolution.
-- For how something moves, use a strip of frames or a clip. A good still can hide a pop, a flicker, or a slide.
+- How something moves needs a strip of frames or a clip. A good still can hide a pop, a flicker, or a slide.
 - A model gets a shrunken copy of a wide capture. Cut the area in question out at full size, and look at the whole frame separately for composition.
 - Look at the picture before calling it a pass. A black frame, a loading screen, and an old file all save without errors.
 - Pixel comparison suits still, noise-free views. With path tracing, temporal upscaling, or particles, the same scene differs in every run.

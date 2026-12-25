@@ -21,15 +21,15 @@ Work inside an open editor costs seconds; a package for every look costs minutes
 ## Open
 
 1. Build this checkout's editor target. An unattended editor loads stale modules without a warning.
-2. Inside the checkout, run `python3 <skill-dir>/scripts/live_editor.py start`. Unreal's own Python works too: `Engine/Binaries/ThirdParty/Python3/Win64/python.exe`. It returns once the editor answers.
+2. Inside the checkout, run `python3 <skill-dir>/scripts/live_editor.py start`, which returns once the editor answers. Unreal's own Python works too: `Engine/Binaries/ThirdParty/Python3/Win64/python.exe`.
    - `--view none` for code and data, or a size such as `1280x540` (the default), which shows where things are. Whether a hidden editor draws a picture larger than the screen is not confirmed, so check the size of the first capture.
    - `--item <project>/<number>` when the editor serves a work item, so that it closes with the item.
    - After `--`, flags the project needs.
 3. Work through `call` and `python` of the same script. `call` alone lists the toolsets, and with a toolset's name describes it.
 
-An MCP client can instead call the editor at what `address` prints. The editor then counts as in use for 60 minutes, because the script can't see all such calls; `keep` extends that. `--help` lists the rest.
+An MCP client can instead call the editor at what `address` prints. The script can't see all such calls, so the editor then counts as in use for 60 minutes; `keep` extends that. `--help` lists the rest.
 
-Each checkout's editor has an address of its own, the same every time. The default port, 8000, may be another project's editor. Never drive an editor someone else opened, and never build a checkout while its own editor is open.
+Each checkout's editor has an address of its own; the default port, 8000, may be another project's. Never drive an editor someone else opened, and never build a checkout while its own editor is open.
 
 ## What it holds
 
@@ -40,7 +40,7 @@ Measured in the same game. `--memory-mib` and `--gpu-mib` tell the shared `compu
 | None | about 2.4 GB | none |
 | 1280 × 540, game playing | about 15 GB | 4 to 5 GB |
 
-At that size the GPU was 41% busy without a frame cap, 16% at 30 frames a second, and 6% at 10. So GPU memory limits how many small editors fit side by side. With `--view none`, creating a new material failed.
+At that size the GPU was 41% busy without a frame cap, 16% at 30 frames a second, and 6% at 10, so GPU memory limits how many small editors fit side by side. With `--view none`, creating a new material failed.
 
 ## Compile into it
 
@@ -54,15 +54,13 @@ At that size the GPU was 41% busy without a frame cap, 16% at 30 frames a second
 
 ## When it stops answering
 
-A hidden process asks for a sign of life every minute and tells silence apart:
+A command that gets no answer in time says so and returns, after some minutes, or after more than half an hour for `compile`. The answer is then lost, so work that keeps the editor silent for five minutes should write its result to a file.
 
-- **Hung**: five minutes with no answer, almost no processor use, and no new log line. The process keeps the log and ends the editor, and your command says so. Start a new one.
-- **Silent but working**, such as a long shader build: your command returns after some minutes, `compile` after more than half an hour, and says so. Read the log, then wait or end it with `stop --lose-unsaved`. After 30 minutes with no answer and no new log line it is ended, unless `keep` asks for longer.
-
-If the same command hangs it twice, the command is the problem. An answer that comes after your command returned is lost, so work that keeps the editor silent for five minutes should write its result to a file.
+- **Hung** (five minutes with no answer, almost no processor use, and no new log line): the editor is ended for you and its log kept. Start a new one. If the same command hangs it twice, the command is the problem.
+- **Silent but working**, such as a long shader build: read the log, then wait or end it with `stop --lose-unsaved`. After 30 minutes with no answer and no new log line it is ended, unless `keep` asks for longer.
 
 ## Close
 
 `live_editor.py stop` saves and closes. Do it when you stop needing the editor: an idle one holds its memory all day. If something can't be saved, it stays open and names it.
 
-With the shared `computer` command, another job that needs the memory can close your editor, but only an unused one: no command and no log line that shows work in the last five minutes, and nothing unsaved, compiling, or playing. A playing game counts for 30 minutes after your last command; `keep <minutes>` holds it longer. `status` says what keeps it open. When the item given with `--item` is over, the editor closes soon, even while a command works or something can't be saved, and the next `start` says when not everything was saved.
+With the shared `computer` command, another job that needs the memory can close an unused editor: no command and no log line that shows work in the last five minutes, and nothing unsaved, compiling, or playing. A playing game counts as use for 30 minutes after your last command; `keep <minutes>` holds it longer, and `status` says what keeps it open. When the item given with `--item` is over, the editor closes soon, even while a command works or something can't be saved, and the next `start` says when not everything was saved.
