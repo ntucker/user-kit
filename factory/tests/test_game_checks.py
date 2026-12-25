@@ -205,7 +205,9 @@ class UnrealTest(unittest.TestCase):
             slower = a_night(12)
             self.assertTrue(slower["scenarios"]["flight"]["speed"]["slower"])
             self.assertEqual(look()["scenarios"], slower["scenarios"], "a slowdown is told until it is fixed or accepted")
-            (builds / "good.txt").write_text(slower["commit"])
+            (builds / "good.txt").unlink()
+            self.assertEqual(look()["scenarios"], slower["scenarios"], "a lost file accepts nothing")
+            (builds / "good.txt").write_text(slower["commit"][:9])
             self.assertEqual(look()["scenarios"], {})
             back = slower["commit"]
             self.assertFalse(a_night(12.1)["scenarios"]["flight"]["speed"]["slower"])

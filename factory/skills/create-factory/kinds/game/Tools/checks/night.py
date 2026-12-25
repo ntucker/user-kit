@@ -73,9 +73,13 @@ def newest_first(project: Path, since: str | None) -> list[str]:
 
 def read_commit(file: Path, project: Path, builds: Path) -> str | None:
     """The commit a file names, if its package and its place in the history are still there."""
-    commit = file.read_text().strip() if file.exists() else ""
-    known = commit and subprocess.run(["git", "cat-file", "-e", f"{commit}^{{commit}}"], cwd=project, capture_output=True).returncode == 0
-    return commit if known and (builds / commit / "built.json").exists() else None
+    named = file.read_text().strip() if file.exists() else ""
+    if not named:
+        return None
+    # a person may have written a short one
+    found = subprocess.run(["git", "rev-parse", "--verify", "--quiet", f"{named}^{{commit}}"], cwd=project, capture_output=True, text=True)
+    commit = found.stdout.strip()
+    return commit if commit and (builds / commit / "built.json").exists() else None
 
 
 def compare(project: Path, builds: Path, out: Path, name: str, before: str, commit: str) -> dict:
@@ -152,7 +156,9 @@ def look(project: Path, builds: Path, out: Path, report: dict) -> None:
     # `checked` says that a night saw everything play: until then, each night plays the package again
     before = read_commit(good, project, builds)
     seen = json.loads((package / "built.json").read_text()).get("checked")
-    if seen and (before == commit or before == seen["since"]):  # else it was compared with another package
+    # Not when it was compared with another package. Without a last good package the verdict stays:
+    # playing this one alone would make a slower one the good one.
+    if seen and before in (None, commit, seen["since"]):
         report["note"] = "nothing has merged since the last run, which played and compared everything"
         if before != commit:  # it was slower, which stays true until it is fixed or accepted
             report.update(seen)

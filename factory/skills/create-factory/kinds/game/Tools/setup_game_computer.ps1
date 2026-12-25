@@ -75,7 +75,9 @@ else {
 $uproject = Get-ChildItem $project -Filter *.uproject | Select-Object -First 1
 if ($uproject) {
     $wanted = (Get-Content $uproject.FullName -Raw | ConvertFrom-Json).EngineAssociation
-    $engine = (Get-ItemProperty "HKLM:\SOFTWARE\EpicGames\Unreal Engine\$wanted" -ErrorAction SilentlyContinue).InstalledDirectory
+    # the same places as `engine_of` in checks\unreal.py
+    $engine = if ($env:UNREAL_ENGINE_DIR) { $env:UNREAL_ENGINE_DIR } else { (Get-ItemProperty "HKLM:\SOFTWARE\EpicGames\Unreal Engine\$wanted" -ErrorAction SilentlyContinue).InstalledDirectory }
+    if (!$engine) { $engine = (Get-ItemProperty 'HKCU:\Software\Epic Games\Unreal Engine\Builds' -ErrorAction SilentlyContinue).$wanted }
     if ($engine -and (Test-Path $engine)) { Show 'found' "Unreal $wanted" $engine }
     else {
         Show 'recommended' "Unreal $wanted" 'missing'
