@@ -306,12 +306,10 @@ class ComputerTest(unittest.TestCase):
         process.wait(timeout=10)
 
     def test_a_job_inside_its_own_kind_does_not_wait_for_itself(self):
-        nested = [PY, str(self.home / "computer.py"), "run", "--kind"]
-        inner = lambda kind: f"import subprocess,sys; sys.exit(subprocess.run({nested + [kind, '--', PY, '-c', 'pass']!r}).returncode)"
-        self.assertEqual(self.job("package", inner("compile")).wait(timeout=10), 0)
-        self.assertEqual(self.job("compile", inner("package")).wait(timeout=10), 2)
-        self.assertEqual(self.job("other", inner("measure")).wait(timeout=10), 2)
-        self.assertEqual(self.job("measure", inner("compile")).wait(timeout=10), 0)
+        self.assertEqual(self.job("package", self.nested("compile", "pass")).wait(timeout=10), 0)
+        self.assertEqual(self.job("compile", self.nested("package", "pass")).wait(timeout=10), 2)
+        self.assertEqual(self.job("other", self.nested("measure", "pass")).wait(timeout=10), 2)
+        self.assertEqual(self.job("measure", self.nested("compile", "pass")).wait(timeout=10), 0)
 
     def nested(self, kind, code, *options):
         """Code for a job that runs another job."""
@@ -360,10 +358,35 @@ class ComputerTest(unittest.TestCase):
         self.assertEqual(measure.wait(timeout=10), 75)
         self.assertEqual(self.job("other", "pass").wait(timeout=10), 0)
 
+    def test_a_job_that_waited_too_long_does_not_start(self):
+        self.env["COMPUTER_POLL_SECONDS"] = "0.5"
+        reclaim = json.dumps([PY, "-c", "import time; time.sleep(3)"])  # it agrees after the wait's end
+        self.job("editor", "import time; time.sleep(1.5)", "--gpu-mib", 25000, "--reclaim", reclaim)
+        self.until(lambda: len(self.state()["jobs"]) == 1)
+        mark = Path(self.home) / "started"
+        late = self.job("picture", f"open({str(mark)!r}, 'w')", "--gpu-mib", 9000, "--wait-minutes", 0.02)
+        self.assertEqual(late.wait(timeout=20), 75)
+        self.assertFalse(mark.exists())
+
+    def test_a_waiting_editor_goes_to_the_session_that_took_its_item_over(self):
+        old, new = self.session(), self.session()
+        self.gate("g/1", "gpu", old).communicate(timeout=10)
+        block = self.job("other", "import time; time.sleep(60)", "--gpu-mib", 25000)
+        self.until(lambda: len(self.state()["jobs"]) == 1)
+        self.job("editor", "import time; time.sleep(60)", "--gpu-mib", 9000, "--item", "g/1", "--session-pid", old.pid, "--reclaim", json.dumps([PY, "-c", "raise SystemExit(1)"]))
+        self.until(lambda: len(self.state()["queue"]) == 1)
+        self.gate("g/1", "gpu", new).communicate(timeout=10)
+        block.terminate(), block.wait()
+        self.until(lambda: [j["kind"] for j in self.state()["jobs"]] == ["editor"])
+        self.assertEqual(self.state()["jobs"][0]["session"]["pid"], new.pid)
+
     def test_a_measurement_waits_while_another_program_uses_the_gpu(self):
         self.env["COMPUTER_FAKE_GPU"] = "32000,30000,60"
         measure = self.job("measure", "pass", "--wait-minutes", 0.02)
         self.assertIn("another program uses 60%", measure.communicate(timeout=10)[1])
+        self.env["COMPUTER_FAKE_GPU"] = "unreadable"
+        measure = self.job("measure", "pass", "--wait-minutes", 0.02)
+        self.assertIn("could not be read", measure.communicate(timeout=10)[1])
         self.env["COMPUTER_FAKE_GPU"] = "32000,30000,2"
         self.assertEqual(self.job("measure", "pass").wait(timeout=10), 0)
 

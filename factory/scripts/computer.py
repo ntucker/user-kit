@@ -26,6 +26,7 @@ import shutil
 import signal
 import subprocess
 import sys
+import threading
 import time
 from pathlib import Path
 
@@ -234,18 +235,13 @@ if WINDOWS:
 else:
     import fcntl
 
-    def _stat(pid: int) -> list[str] | None:
-        try:
-            text = Path(f"/proc/{pid}/stat").read_text()
-        except OSError:
-            return None
-        name = text[text.index("(") + 1 : text.rindex(")")]
-        return [name, *text[text.rindex(")") + 2 :].split()]
-
     def started(pid: int) -> int | None:
         if Path("/proc/self/stat").exists():
-            stat = _stat(pid)
-            return None if stat is None or stat[1] == "Z" else int(stat[20])
+            try:
+                fields = Path(f"/proc/{pid}/stat").read_text().rpartition(")")[2].split()
+            except OSError:
+                return None
+            return None if fields[0] == "Z" else int(fields[19])
         shown = ["ps", "-o", "stat=,lstart=", "-p", str(pid)]
         found = subprocess.run(shown, env={**os.environ, "LC_ALL": "C"}, capture_output=True, text=True).stdout.split(None, 1)
         if not found or found[0].startswith("Z"):
@@ -434,6 +430,10 @@ def claim_stale(now: dict, conf: dict) -> list[dict]:
     return stale
 
 
+def session_of(args: argparse.Namespace) -> dict | None:
+    return me(args.session_pid) if args.session_pid else session_above()
+
+
 def person_is_here(conf: dict) -> bool:
     """Input in the last minutes. Unknown counts as here, which opens fewer places."""
     idle = idle_minutes()
@@ -571,16 +571,29 @@ def ask_to_close(job: dict, reason: str) -> bool:
     return agreed
 
 
+def together(work, jobs: list[dict]) -> None:
+    """`work(job)` for all of them at once, as each may take minutes."""
+    threads = [threading.Thread(target=work, args=(job,), daemon=True) for job in jobs]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join()
+
+
 def end_jobs(jobs: list[dict], reason: str = "session-gone") -> None:
     """End jobs nobody owns any more: ask first, so they can save, then end what is left."""
-    for job in jobs:
+
+    def end(job: dict) -> None:
         ask_to_close(job, reason)
         until = time.time() + CLOSE_WAIT
         while alive(job["runner"]) and time.time() < until:
             time.sleep(min(1, CLOSE_WAIT))
         if alive(job["runner"]):
             say(f"{job['kind']} of {job['item'] or 'no item'} did not close when asked, so it was ended")
-            os.kill(job["runner"]["pid"], signal.SIGTERM)
+            with contextlib.suppress(ProcessLookupError):  # it ended just now
+                os.kill(job["runner"]["pid"], signal.SIGTERM)
+
+    together(end, jobs)
 
 
 def ancestors(job: dict, now: dict) -> list[dict]:
@@ -605,19 +618,20 @@ def room(key: str, now: dict, measured: tuple[int, ...], margin: int) -> int:
     total, free = measured[:2]
     reserved = [(j[key], j["since"]) for j in now["jobs"] if j[key] and not lender(j, now)]
     peak, used = sum(size for size, _ in reserved), total - free
-    outside = now.setdefault("outside", {})
+    outside = now["outside"]
     outside[key] = max(min(outside.get(key, used), used), used - peak)
     young = sum(size for size, since in reserved if time.time() - since < WARM_UP)
     return min(total - outside[key] - peak, free - young) - margin
 
 
-def spare(job: dict, key: str, now: dict, conf: dict, most: int) -> int:
+def spare(job: dict, key: str, now: dict, conf: dict, measured: dict[str, tuple[int, ...] | None]) -> int:
     """MiB that must stay free beside one more job that stays open until its owner is done: the most a job
-    of another kind takes, of those that can run here at all (`most`). Else a few busy editors would keep
-    every render waiting for hours."""
+    of another kind takes, of those that can run here at all. Else a few busy editors would keep every
+    render waiting for hours."""
     if not job["reclaim"] or not any(j["reclaim"] and j[key] for j in now["jobs"]):
         return 0
-    return max((each.get(key, 0) for name, each in conf["kinds"].items() if name != job["kind"] and each.get(key, 0) <= most), default=0)
+    fits = lambda kind: all(kind.get(k, 0) <= found[0] - conf["marginMiB"] for k, found in measured.items() if found)  # noqa: E731
+    return max((kind.get(key, 0) for name, kind in conf["kinds"].items() if name != job["kind"] and fits(kind)), default=0)
 
 
 def blocked_by(job: dict, now: dict, conf: dict, mem: tuple[int, int], gpu: tuple[int, int, int] | None) -> dict[str, str]:
@@ -626,17 +640,19 @@ def blocked_by(job: dict, now: dict, conf: dict, mem: tuple[int, int], gpu: tupl
     why = {}
     around = ancestors(job, now)
     beside = [j for j in now["jobs"] if j not in around]
+    if any(j["whole"] for j in beside):  # nothing else matters until it ends, and `run` measures nothing then
+        return {"whole": "a job has the whole computer"}
     if job["whole"] and beside:
         why["whole"] = "other jobs run: " + ", ".join(j["kind"] for j in beside)
-    elif job["whole"] and not around and conf["watchGpu"] and gpu and gpu[2] > GPU_BUSY:
-        why["whole?"] = f"another program uses {gpu[2]}% of the GPU"
-    if any(j["whole"] for j in beside):
-        why["whole"] = "a job has the whole computer"
+    elif job["whole"] and not around and conf["watchGpu"] and (gpu is None or gpu[2] > GPU_BUSY):
+        why["whole?"] = f"another program uses {gpu[2]}% of the GPU" if gpu else "how busy the GPU is could not be read"
     for name in job["takes"]:
         if any(name in j["takes"] for j in beside):
             why[name] = f"another job has the {name}"
     lends = lender(job, now)
-    for key, measured, label in (("memoryMiB", mem, "memory"), ("gpuMiB", gpu, "GPU memory")):
+    sizes = {"memoryMiB": mem, "gpuMiB": gpu}
+    for key, label in (("memoryMiB", "memory"), ("gpuMiB", "GPU memory")):
+        measured = sizes[key]
         if not job[key]:
             continue
         if lends:
@@ -649,7 +665,7 @@ def blocked_by(job: dict, now: dict, conf: dict, mem: tuple[int, int], gpu: tupl
             why[key + "?"] = f"the {label} could not be read"
         elif job[key] > (left := room(key, now, measured, conf["marginMiB"])):
             why[key] = f"needs {job[key]} MiB of {label} and {max(left, 0)} is left"
-        elif job[key] > left - (kept := spare(job, key, now, conf, measured[0] - conf["marginMiB"])):
+        elif job[key] > left - (kept := spare(job, key, now, conf, sizes)):
             why[f"spare {key}"] = f"needs {job[key]} MiB of {label}, and of the {left} left {kept} is kept for shorter jobs"
     return why
 
@@ -736,7 +752,7 @@ def make_job(args: argparse.Namespace, conf: dict) -> dict:
         "gpuMiB": kind.get("gpuMiB", 0) if args.gpu_mib is None else args.gpu_mib,
         "reclaim": reclaim,
         "folder": os.getcwd(),
-        "session": me(args.session_pid) if args.session_pid else session_above(),
+        "session": session_of(args),
         "runner": me(),
         "parent": None,
         "command": " ".join(args.command)[:200],
@@ -771,34 +787,40 @@ def run(args: argparse.Namespace) -> int:
         place_inside(job, now)
         job["ticket"] = ticket(now)
         now["queue"].append(job)
-    told = None
+    told, timed = None, False
     try:
         while True:
             conf, mem = config(), memory()
-            gpu = gpu_state() if conf["watchGpu"] else None
+            # reading the GPU could skew the timings of a job that has the computer to itself
+            gpu = gpu_state() if conf["watchGpu"] and not timed else None
             with state() as now:
                 sweep(now, conf)
-                if all(t["ticket"] != job["ticket"] for t in now["queue"]):
+                queued = next((t for t in now["queue"] if t["ticket"] == job["ticket"]), None)
+                if queued is None:
                     raise Refused(f"{job['item']} was released while its {job['kind']} waited")
-                why = reasons(job, now, conf, mem, gpu)
+                skipped, timed = timed, any(j["whole"] for j in now["jobs"] if j not in ancestors(queued, now))
+                if skipped and not timed:
+                    continue  # it ended: look again, now at the GPU too
+                why = reasons(queued, now, conf, mem, gpu)
+                # before others are asked to close, and also when it could start by now but too late
+                if until and time.time() >= until and (why or told):
+                    raise GaveUp(f"{job['kind']} did not start within {limit:g} minutes: {'; '.join(why.values()) or told}")
                 if not why:
-                    now["queue"] = [t for t in now["queue"] if t["ticket"] != job["ticket"]]
+                    job = queued  # another session may have taken it over
                     job["since"] = time.time()
+                    now["queue"].remove(job)
                     now["jobs"].append(job)
                     break
                 stale = claim_stale(now, conf)
                 asked = to_ask(now, why)
             text = "; ".join(why.values())
-            if until and time.time() >= until:
-                raise GaveUp(f"{job['kind']} did not start within {limit:g} minutes: {text}")
             end_jobs(stale)
-            for other in asked:
-                ask_to_close(other, "needed")
+            together(lambda other: ask_to_close(other, "needed"), asked)
             if text != told:
                 say(f"{job['kind']} waits: {text}")
                 told = text
-            time.sleep(POLL)
-        return start(job, [program, *args.command[1:]], conf, args)
+            time.sleep(POLL if until is None else min(POLL, max(0, until - time.time())))
+        return start(job, [program, *args.command[1:]], args)
     finally:
         with state() as now:
             for name in ("queue", "jobs"):
@@ -827,9 +849,8 @@ def launch(command: list[str], env: dict, record) -> subprocess.Popen:
         os.close(go)
 
 
-def start(job: dict, command: list[str], conf: dict, args: argparse.Namespace) -> int:
+def start(job: dict, command: list[str], args: argparse.Namespace) -> int:
     bind_children(True)
-    was_here = person_is_here(conf)
     child = None
 
     def end_all() -> None:
@@ -865,7 +886,8 @@ def start(job: dict, command: list[str], conf: dict, args: argparse.Namespace) -
         bind_children(False)
     else:  # it failed, crashed or was killed, which look alike on Windows: what it started has no owner
         end_all()
-    disturbed = job["whole"] and idle_minutes() is not None and (was_here or person_is_here(conf))
+    idle = idle_minutes()
+    disturbed = job["whole"] and idle is not None and idle * 60 < time.time() - job["since"]
     if disturbed:
         say("someone used this computer during the job, so its timings may be off")
     line = {k: job[k] for k in ("kind", "item", "memoryMiB", "gpuMiB", "command")}
@@ -1002,7 +1024,7 @@ def main(argv: list[str]) -> int:
         elif args.do == "status":
             status(args.json)
         elif args.do == "gate":
-            gate(args.item, [n.strip() for n in args.needs.split(",") if n.strip()], me(args.session_pid) if args.session_pid else session_above())
+            gate(args.item, [n.strip() for n in args.needs.split(",") if n.strip()], session_of(args))
         elif args.do == "release":
             release(args.item)
         else:
