@@ -350,7 +350,7 @@ class LiveEditor(unittest.TestCase):
         subprocess.run([sys.executable, str(COMPUTER), "setup", "--yes"], env=self.environment, check=True, capture_output=True)
         settings = self.root / "computer/computer.json"
         conf = {**json.loads(settings.read_text()), "marginMiB": 0}
-        conf["kinds"] = {"compile": {"memoryMiB": 200}}  # more than the editor takes here, whose start holds the compiler
+        conf["kinds"] = {"compile": {"memoryMiB": 200, "gpuMiB": 1}}  # more than the editor takes here, whose start holds the compiler
         settings.write_text(json.dumps(conf))
         computer = [sys.executable, str(self.root / "computer/computer.py")]
         busy = subprocess.Popen([*computer, "run", "--kind", "compile", "--", sys.executable, "-c", "import time; time.sleep(3)"], env=self.environment)
@@ -365,6 +365,8 @@ class LiveEditor(unittest.TestCase):
         before = done.read_text().count("live_editor.py compile")
         self.run_it("compile")
         self.assertEqual(done.read_text().count("live_editor.py compile"), before + 1, "it took no turn")
+        took = {job["command"].split()[-1]: (job["memoryMiB"], job["gpuMiB"]) for job in map(json.loads, done.read_text().splitlines()) if "live_editor.py" in job["command"]}
+        self.assertEqual((took["opening"], took["compile"]), ((0, 0), (200, 1)), "only a real compile takes what this computer sets for one")
         subprocess.run([*computer, "release", "game/1"], env=self.environment, check=True, capture_output=True)
         self.assertIn("no live editor", self.run_it("status", fails=True))
         self.assertEqual(state()["jobs"], [])

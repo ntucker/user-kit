@@ -55,6 +55,6 @@ Drawing is what makes a scenario slow and keeps the GPU from other work. In one 
 ## When a pass is empty
 
 - The run found no tests. Unreal's automation report can say zero failures out of zero.
-- Some engines load no mesh data in a packaged game run without a picture. Code that asks a mesh whether it is solid can then change the result without an error.
+- In some engines, a packaged game run without a picture skips the data that draws a mesh. Code that uses it to tell whether something is solid can then change the result without an error.
 - The build was old, or came from another checkout. Print the commit from inside the game.
 - The test times out quietly, or catches the error it should report. Break the code on purpose once and see it fail.

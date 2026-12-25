@@ -7,7 +7,7 @@ Seen in UE 5.9 on Windows unless noted.
 ## Compiler
 
 - **One UnrealBuildTool per engine install.** Its mutex is named after its own path, so builds of different projects on one install exclude each other. Pass `-WaitMutex` to queue instead of failing. A second engine install has its own.
-- **Live Coding blocks every checkout.** Once any editor has live-compiled, a normal editor build of any project on that install fails with `Unable to build while Live Coding is active`. `-NoHotReloadFromIDE` lets one build through. `bAllowHotReloadFromIDE` set to `false` under `<UEBuildConfiguration>` in the user's `BuildConfiguration.xml` does it for all, including packages, which take no such flag. That is a setting of the whole computer, so it is the owner's choice. With it, nothing stops you from building a checkout whose own editor is open: don't, because the build replaces modules that editor has loaded.
+- **Live Coding blocks every checkout.** Once any editor has live-compiled, a normal build of the editor target of any project on that install fails with `Unable to build while Live Coding is active`. So does a package, unless `-nocompileeditor` skips that target; a build of the game target alone passes. `-NoHotReloadFromIDE` lets one build through. `bAllowHotReloadFromIDE` set to `false` under `<UEBuildConfiguration>` in the user's `BuildConfiguration.xml` does it for all, including packages, which take no such flag. That is a setting of the whole computer, so it is the owner's choice. With it, nothing stops you from building a checkout whose own editor is open: don't, because the build replaces modules that editor has loaded.
 - **Copying a built folder saves nothing.** Build files hold absolute paths, so a copied worktree rebuilds in full.
 - **Cost is in the header.** In one game a changed `.cpp` was 4 build steps, a widely included header 28 s, and a clean editor build 75 to 87 s. A build with nothing changed took 2 s.
 - **Full editors and commandlets can start the build tool** at launch to query targets and platform SDKs. An editor started with `-game -unattended` compiles nothing, needs only the SDK query, and skips that with `UE_SKIP_UBT_SDK_SETUP=1`. `-unattended` also skips the check for stale modules, so it runs old binaries without a word: build first.
@@ -19,6 +19,7 @@ Seen in UE 5.9 on Windows unless noted.
 - **A full disk looks like a server fault.** The compile succeeds, then the cook fails with `Failed to commit oplog entry ... Insufficient Storage (507)` and exit code 25. The drive that matters is the one with the derived data cache.
 - The first `Error:` in the cook log is the cause. The summary at the end names only the stage.
 - Give parallel cooks their own checkout, archive directory, user directory, and logs.
+- **A package run can change the project.** One added an Android file server section with a security token to `Config/DefaultEngine.ini`. Look at the diff before you commit.
 - Record the commit, whether the tree was clean, and the command line beside each package, or a later result can't be tied to it.
 
 ## Automation tests
