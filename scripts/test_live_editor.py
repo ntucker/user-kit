@@ -222,6 +222,9 @@ class LiveEditor(unittest.TestCase):
         self.assertIn("a game plays", self.run_it("reclaim", fails=True))
         self.python("import unreal\nunreal.did.playing = False")
         self.quiet()
+        self.start()
+        self.assertIn("used a moment ago", self.run_it("reclaim", fails=True), "a worker was just told that it is open")
+        self.quiet()
         self.assertIn("Saved and closed", self.run_it("reclaim"))
 
     def test_a_command_at_work_keeps_it_open(self):

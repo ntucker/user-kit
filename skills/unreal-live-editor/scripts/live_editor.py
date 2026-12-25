@@ -526,6 +526,8 @@ def start_alone(place: Place, args: argparse.Namespace) -> str:
                     raise Failed(f"already open, with --view {state['view']}: `stop` it first, or use it as it is")
                 if args.item and state.get("item") != args.item:
                     raise Failed(f"already open for {state.get('item') or 'no item'}, so it would not close with {args.item}: `stop` it first")
+                with in_use(place):  # counts as use, and fails if the editor closes just now
+                    place.running()
                 return "Already open."
             break
         if time.time() > until:
