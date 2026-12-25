@@ -1,6 +1,6 @@
 ---
 name: path-tracing
-description: "Light, lay out, and speed up scenes for real-time path tracing. Use when a game renders with a real-time path tracer or full ray tracing (Unreal's path tracer with DLSS Ray Reconstruction, RTX path tracing) and the task places lights, lamps, emissive surfaces, glass, foliage, or smoke, or the picture is noisy, flickers, shimmers, drops frames, or shows an object black. Also when choosing between path tracing and Lumen or raster. Not for offline renders or raster-only games."
+description: "Light, lay out, and speed up scenes for real-time path tracing. Use when working on any scene of a game that renders with a real-time path tracer or full ray tracing (Unreal's path tracer with DLSS Ray Reconstruction, RTX path tracing), such as placing lights, emissive surfaces, glass, foliage, or smoke, or when the picture is noisy, flickers, shimmers, drops frames, or shows an object black. Also when choosing between path tracing and Lumen or raster. Not for offline renders or raster-only games."
 ---
 
 # Real-time path tracing
