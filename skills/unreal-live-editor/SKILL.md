@@ -27,7 +27,7 @@ Assumes Unreal 5.9 on Windows with the `ModelContextProtocol` and toolset plugin
    - After `--`, flags the project needs.
 3. It returns once the editor answers a real call, usually within a minute. Work through `call` and `python` of the same script: `call` alone lists the toolsets, and with a toolset's name describes it. An MCP client can call the editor itself at what `address` prints. The script can't see such calls, so the editor then counts as in use for 60 minutes, and `keep` extends that.
 
-`--help` lists the rest. The script has run against a stand-in editor only, not yet against Unreal: if it fails there, its flags and calls are in one short file to correct.
+`--help` lists the rest.
 
 It opens at an address of its own for each checkout, the same every time, because the default port, 8000, may be another project's editor. It is hidden and draws to no window, so it can't take the mouse from someone at the computer.
 
@@ -51,6 +51,7 @@ Never drive an editor someone else opened, and never build a checkout while its 
 - The first one turns Live Coding on. From then until the editor closes, normal builds of **every** checkout on that engine install are refused unless the computer is set up to allow them. Skill "unreal-project" has the setting.
 - It suits function bodies, and headers in most cases. Constructors, default values of objects that already exist, new modules, and build-rule changes need a restart. New source files are untested here.
 - Unreal warns that a package can fail if an asset was saved with a type changed this way. A normal build and a reload of the asset settle it.
+- The change lives only in the running editor. Build normally after closing it, or the next editor opens with the old code and no warning.
 - What live-compiled code shows is the editor's behaviour. A game-target compile is separate evidence.
 
 ## When it stops answering
@@ -66,4 +67,4 @@ If the same command hangs it twice, the command is the problem.
 
 `live_editor.py stop` saves and closes. Do it when you stop needing the editor: an idle one holds its memory all day. If something can't be saved, it stays open and names it.
 
-On a computer with the shared `computer` command, another job that needs the memory can close your editor, but only one that nobody uses: no command at work or in the last five minutes, nothing unsaved, no compile or shader build, and no game playing. A playing game counts for 30 minutes after your last command. `live_editor.py keep <minutes>` holds it longer, for a long watch. When the item given with `--item` is over, the editor saves and closes even while a command works.
+On a computer with the shared `computer` command, another job that needs the memory can close your editor, but only one that nobody uses: no command at work or in the last five minutes, nothing unsaved, no compile or shader build, no game playing, and no new log line that shows work. `status` says what keeps it open. A playing game counts for 30 minutes after your last command. `live_editor.py keep <minutes>` holds it longer, for a long watch. When the item given with `--item` is over, the editor saves and closes even while a command works.

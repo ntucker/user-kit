@@ -4,9 +4,10 @@
     live_editor.py start [--view none|1280x540] [--item game/41] [-- <more editor flags>]
                                                                       open it, wait until it answers
     live_editor.py call [<toolset> [<tool> [<arguments as JSON>]]]    use a tool; without one, list them
-    live_editor.py python <file, or - for stdin>                      run Python inside the editor
+    live_editor.py python <file, or - for stdin>                      run Python inside the editor; a last expression comes
+                                                                      back, and what it prints goes to the editor's log
     live_editor.py compile                                            save, then compile C++ into it
-    live_editor.py keep <minutes>                                     count it as in use for longer
+    live_editor.py keep <minutes>                                     count it as in use at least that long; 0 lets go
     live_editor.py address                                            for an MCP client that calls it itself
     live_editor.py status                                             state, unsaved assets
     live_editor.py stop [--lose-unsaved]                              save, then close it; or just end it
@@ -37,6 +38,7 @@ import sys
 import time
 import urllib.error
 import urllib.request
+from datetime import datetime
 from pathlib import Path
 
 WINDOWS = os.name == "nt"
@@ -46,6 +48,7 @@ QUIET = 5  # minutes without use before it may close for another job
 SILENT = 5  # minutes without a sign of life before the watcher looks closer
 LOST = 30  # minutes without an answer or a new log line before it is ended whatever it does
 PLAYING = 30  # minutes a running game counts as in use
+WORKING = 0.03  # share of one core; a hung editor's idle threads were seen to use up to 0.014
 APP = "EditorToolset.EditorAppToolset"
 PYTHON = "editor_toolset.toolsets.python_scripting.PythonScriptingTools"
 LIVE = "LiveCodingToolset.LiveCodingToolset"
@@ -338,14 +341,16 @@ SAVE = "import unreal\nunreal.EditorLoadingAndSavingUtils.save_dirty_packages(Tr
 DIRTY = """import json, unreal
 found = unreal.EditorLoadingAndSavingUtils
 names = [p.get_name() for p in [*found.get_dirty_content_packages(), *found.get_dirty_map_packages()]]
-open({path!r}, "w").write(json.dumps(names))"""
+open({path!r}, "w").write(json.dumps(names))
+unreal.log({looked!r})"""
+LOOKED = "live_editor.py looked for unsaved assets"  # tells this call from a worker's own, for `last_work`
 
 
 def unsaved(editor: Editor, place: Place) -> list[str]:
     """Assets with changes no file holds. Asked through a file, since a tool's text can hold more."""
     answer = place.folder / f"unsaved-{os.getpid()}.json"
     try:
-        editor.python(DIRTY.format(path=answer.as_posix()))
+        editor.python(DIRTY.format(path=answer.as_posix(), looked=LOOKED))
         return json.loads(answer.read_text())
     except (OSError, ValueError) as error:
         raise Failed(f"the editor did not say what is unsaved: {error}") from None
@@ -361,6 +366,37 @@ def save_all(editor: Editor, place: Place, otherwise: str, timeout: float = 2 * 
 
 def playing(editor: Editor, timeout: float = 20) -> bool:
     return "true" in editor.tool(APP, "IsPIERunning", timeout=timeout).lower()
+
+
+LOG_LINE = re.compile(r"\[(\d{4}\.\d\d\.\d\d-\d\d\.\d\d\.\d\d:\d{3})\]\[[ \d]+\](\w+): ?(.*)")
+CALLED = re.compile(r"Dispatching tool: '(?:.*\.)?(\w+)'")
+
+
+def last_work(log: Path) -> tuple[float, str]:
+    """The last log line that shows work: how many minutes old it is, and what it says. Asking whether the
+    editor lives and what is unsaved writes lines too, and those must not keep it open."""
+    newest = python = ""
+    work = ("", "")
+    for line in log.read_text(errors="replace").splitlines():
+        if not (found := LOG_LINE.match(line)):
+            continue  # more of the line before
+        newest, category, said = found.groups()
+        if LOOKED in said:
+            python = ""  # so that call was this script's
+        elif category == "LogModelContextProtocol":
+            tool = (called := CALLED.search(said)) and called[1]
+            if tool == "execute_python":
+                work, python = max(work, (python, "a Python call")), newest
+            elif tool and tool != "IsPIERunning":
+                work = (newest, said)
+        elif category != "LogEOSSDK":  # writes every few minutes for as long as an editor is open
+            work = (newest, f"{category}: {said}")
+    at, said = max(work, (python, "a Python call"))
+    if not at:
+        return minutes_since(log), "its log"
+    # by the log's own clock, which may not be this computer's local time
+    newest_at, work_at = (datetime.strptime(each, "%Y.%m.%d-%H.%M.%S:%f") for each in (newest, at))
+    return (newest_at - work_at).total_seconds() / MINUTE + minutes_since(log), said
 
 
 @contextlib.contextmanager
@@ -543,6 +579,8 @@ def start_alone(place: Place, args: argparse.Namespace) -> str:
             quit_editor(place, whatever_runs=False)
         except NoAnswer:
             raise Failed("the last editor is still open and doesn't answer. `stop --lose-unsaved` ends it") from None
+    elif state.get("ready"):  # a watcher that ends by itself takes this back
+        print("The last editor and its watcher were ended from outside. Unsaved work since its last save is lost.", file=sys.stderr, flush=True)
     args.view = args.view or VIEW
     port = args.port or place.port()
     with socket.socket() as probe:
@@ -636,7 +674,7 @@ def watch_alone(place: Place, args: argparse.Namespace) -> None:
 def opened(place: Place, url: str) -> bool:
     """Whether the last editor started here opened that address: another checkout's may answer there."""
     port = url.rsplit(":", 1)[1].split("/")[0]
-    return f"Starting MCP server on port {port}" in (place.log.read_text(errors="replace") if place.log.exists() else "")
+    return place.log.exists() and bool(re.search(rf"Starting MCP server on port {port}\b", place.log.read_text(errors="replace")))
 
 
 def answers(url: str, an_error_counts: bool = False) -> bool:
@@ -672,9 +710,8 @@ def follow(place: Place, url: str, process: subprocess.Popen) -> str:
             silent = 0 if answered else silent + passed
             still = quiet = 0
             continue
-        # a hung editor's idle threads still wake now and then: a hundredth of one core is not work,
-        # and neither is one tick of the clock that counts it
-        works = sum(max(0, now_used[pid] - used.get(pid, 0)) for pid in now_used) > max(MINUTE / 100, 0.03)
+        # a hung editor's idle threads still wake now and then, and one tick of the clock that counts is no work either
+        works = sum(max(0, now_used[pid] - used.get(pid, 0)) for pid in now_used) > max(WORKING * passed * MINUTE, 0.03)
         silent = 0 if answered else silent + passed
         still = 0 if now_size != size else still + passed
         quiet = 0 if answered or works or now_size != size else quiet + passed
@@ -738,8 +775,9 @@ def why_in_use(place: Place, state: dict, editor: Editor) -> str:
         return "a game plays in it"
     if left := unsaved(editor, place):
         return f"unsaved: {', '.join(left)}"
-    if minutes_since(place.log) < QUIET:
-        return "its log still grows"
+    age, said = last_work(place.log)
+    if age < QUIET:
+        return f"its log still grows: {said[:200]}"
     helpers = lambda: processor_seconds([pid for pid in tree(state["pid"]) if pid != state["pid"]])  # noqa: E731
     before = helpers()
     time.sleep(min(5, MINUTE))
@@ -898,8 +936,9 @@ def main() -> int:
         elif args.do == "compile":
             said = compile_live(place)
         elif args.do == "keep":
-            keep(place, args.minutes)
-            said = f"It counts as in use for {args.minutes:g} minutes."
+            if not args.minutes or not kept(place, args.minutes):  # `address` or an earlier `keep` may hold it longer
+                keep(place, args.minutes)
+            said = f"It counts as in use for at least {args.minutes:g} minutes."
         elif args.do == "address":
             state = place.running()
             # calls that don't come through this script can't be seen, so it must not close for being unused

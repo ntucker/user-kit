@@ -28,6 +28,11 @@ MINUTE = 0.5
 def pretend_to_be_unreal(arguments: list[str]) -> None:
     flags = dict(a.lstrip("-").replace('"', "").split("=", 1) for a in arguments if "=" in a)
     log = open(flags["abslog"], "a", buffering=1)
+
+    def note(category: str, said: str) -> None:
+        now = time.time()
+        log.write(time.strftime("[%Y.%m.%d-%H.%M.%S:", time.gmtime(now)) + f"{int(now % 1 * 1000):03d}][  0]{category}: {said}\n")
+
     if "-Mute" in arguments:
         log = open(os.devnull, "w")
     if "FailToStart" in "".join(arguments):
@@ -45,13 +50,15 @@ def pretend_to_be_unreal(arguments: list[str]) -> None:
     )
     unreal.SystemLibrary = types.SimpleNamespace(execute_console_command=lambda _, c: setattr(did, "live", c == "LiveCoding"))
     unreal.did = did
+    unreal.log = lambda said: note("LogPython", said)
     sys.modules["unreal"] = unreal
 
     def run(tool: str, given: dict) -> str:
+        note("LogModelContextProtocol", f"Dispatching tool: 'Some.Toolset.{tool}'")
         if tool == "IsPIERunning":
             return json.dumps({"returnValue": did.playing})
         if tool == "StartPIE":
-            log.write(f"playing with unsaved: {did.dirty}\n")
+            note("LogPlay", f"playing with unsaved: {did.dirty}")
             did.playing = True
         elif tool == "execute_python":
             exec(given["script"]["content"], {})
@@ -104,7 +111,7 @@ def pretend_to_be_unreal(arguments: list[str]) -> None:
             self.wfile.write(body)
 
     server = ThreadingHTTPServer(("127.0.0.1", int(flags["ModelContextProtocolPort"])), Handler)
-    log.write(f"Starting MCP server on port {flags['ModelContextProtocolPort']}\nflags {json.dumps(flags)}\n")
+    note("LogModelContextProtocol", f"Starting MCP server on port {flags['ModelContextProtocolPort']}\nflags {json.dumps(flags)}")
     server.serve_forever()
 
 
@@ -143,9 +150,8 @@ class LiveEditor(unittest.TestCase):
         return (self.checkout / "Saved/LiveEditor/editor.log").read_text()
 
     def quiet(self) -> None:
-        """Nothing happened for 7 minutes."""
-        for name in ("used", "editor.log"):
-            os.utime(self.checkout / "Saved/LiveEditor" / name, (time.time() - 7 * MINUTE,) * 2)
+        """Nothing happens for longer than 5 minutes, while the watcher goes on asking and writing to the log."""
+        time.sleep(5.5 * MINUTE)
 
     def test_opens_once_and_closes_saved(self):
         said = self.start("--", "-MyFlag=two words", "-ExecCmds=stat fps")
@@ -225,6 +231,7 @@ class LiveEditor(unittest.TestCase):
         self.start()
         self.assertIn("used a moment ago", self.run_it("reclaim", fails=True), "a worker was just told that it is open")
         self.quiet()
+        self.run_it("status")  # which looks for unsaved assets, and must not count as use either
         self.assertIn("Saved and closed", self.run_it("reclaim"))
 
     def test_a_command_at_work_keeps_it_open(self):
@@ -247,7 +254,9 @@ class LiveEditor(unittest.TestCase):
         self.python("import unreal\nunreal.did.dirty.clear()")
         self.assertIn("http://127.0.0.1:", self.run_it("address"))
         self.quiet()
-        self.assertIn("calls it without this script", self.run_it("reclaim", fails=True))
+        self.run_it("keep", "1")
+        self.quiet()
+        self.assertIn("calls it without this script", self.run_it("reclaim", fails=True), "a short `keep` cut a longer one off")
 
     def test_a_command_waits_while_the_editor_may_be_closing(self):
         self.start()
@@ -298,6 +307,15 @@ class LiveEditor(unittest.TestCase):
         log.write_text(said)
         self.start()
         self.assertNotEqual(json.loads((folder / "state.json").read_text())["pid"], state["pid"])
+
+    def test_an_editor_that_was_ended_with_its_watcher_is_reported(self):
+        self.start()
+        state = json.loads((self.checkout / "Saved/LiveEditor/state.json").read_text())
+        script = load_script()
+        os.kill(state["watcher"], signal.SIGTERM if os.name == "nt" else signal.SIGKILL)
+        script.end_tree(state["pid"])
+        again = subprocess.run([sys.executable, str(SCRIPT), "start", "--editor", str(self.editor)], cwd=self.checkout, env=self.environment, capture_output=True, text=True)
+        self.assertIn("ended from outside", again.stderr)
 
     def test_two_starts_at_once_open_one_editor(self):
         self.addCleanup(subprocess.run, [sys.executable, str(SCRIPT), "stop"], cwd=self.checkout, env=self.environment, capture_output=True)
@@ -383,11 +401,33 @@ def load_script():
     return script
 
 
+class LastWork(unittest.TestCase):
+    def last(self, *lines: str) -> tuple[float, str]:
+        script, log = load_script(), Path(tempfile.mkstemp()[1])
+        self.addCleanup(log.unlink)
+        minute = lambda n: f"[2026.01.02-10.{n:02d}.00:000][ 12]"  # noqa: E731
+        log.write_text("\n".join(minute(int(line.split()[0])) + line.split(" ", 1)[1] for line in lines))
+        with mock.patch.object(script, "MINUTE", 60):
+            age, said = script.last_work(log)
+        return round(age), said
+
+    def test_only_its_own_questions_leave_no_mark(self):
+        compiled, alive_ = "1 LogLiveCoding: done", "20 LogModelContextProtocol: Display: Dispatching tool: 'A.B.IsPIERunning'"
+        python = "LogModelContextProtocol: Display: Dispatching tool: 'A.B.execute_python'"
+        looked = f"LogPython: {load_script().LOOKED}"
+        self.assertEqual(self.last(compiled, "9 LogEOSSDK: tick", f"10 {python}", f"10 {looked}", alive_), (19, "LogLiveCoding: done"))
+        self.assertEqual(self.last(compiled, f"10 {python}", f"12 {python}", f"12 {looked}", alive_), (10, "a Python call"))
+        self.assertEqual(self.last(compiled, f"15 {python}", alive_), (5, "a Python call"))
+        self.assertEqual(self.last(compiled, "16 LogModelContextProtocol: Dispatching tool: 'A.B.AddActor'", alive_)[0], 4)
+        self.assertEqual(self.last(compiled, f"10 {python}", "11 LogShaders: built", f"12 {looked}", alive_), (9, "LogShaders: built"))
+
+
 class Watching(unittest.TestCase):
     def ends_after(self, looks: list[str], kept: bool = False) -> int | None:
         """How many minutes the watcher waits before it calls the editor hung, when each minute shows an
         `a`nswer, processor `w`ork, a new `l`og line, an unreadable log `?`, or nothing."""
         script, minute = load_script(), -1
+        script.MINUTE = 60
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
         (Path(folder.name) / "Game.uproject").touch()
@@ -404,7 +444,7 @@ class Watching(unittest.TestCase):
             if minute == len(looks):
                 return  # it ended by itself
             clock[0] += script.MINUTE
-            work[0] += "w" in looks[minute]
+            work[0] += script.MINUTE * (0.5 if "w" in looks[minute] else 0.014)  # a hung one's threads still wake
             place.log.write_text(place.log.read_text() + "l" * ("l" in looks[minute])) if place.log.exists() else None
             if "?" in looks[minute]:
                 place.log.unlink()
