@@ -648,6 +648,8 @@ def follow(place: Place, url: str, process: subprocess.Popen) -> str:
         passed, looked = min(2, (time.time() - looked) / MINUTE), time.time()
         try:
             now_size, now_used = place.log.stat().st_size, processor_seconds(tree(process.pid))
+            if process.pid not in now_used:
+                raise OSError("no processor time of the editor")
         except OSError:  # what can't be seen may be work
             silent = 0 if answered else silent + passed
             still = quiet = 0

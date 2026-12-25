@@ -386,7 +386,7 @@ class Watching(unittest.TestCase):
             raise subprocess.TimeoutExpired("editor", 1)
 
         process = types.SimpleNamespace(pid=1, wait=wait)
-        with mock.patch.multiple(script, answers=lambda _: "a" in looks[minute], tree=lambda pid: [pid], processor_seconds=lambda _: {1: work[0]}), mock.patch.object(script.time, "time", lambda: clock[0]):
+        with mock.patch.multiple(script, answers=lambda _: "a" in looks[minute], tree=lambda pid: [pid], processor_seconds=lambda _: {} if "c" in looks[minute] else {1: work[0]}), mock.patch.object(script.time, "time", lambda: clock[0]):
             return minute if script.follow(place, "", process) else None
 
     def test_only_five_quiet_minutes_in_a_row_are_a_hang(self):
@@ -395,6 +395,7 @@ class Watching(unittest.TestCase):
         self.assertIsNone(self.ends_after(["a", "", "", "", "", "w", "", "", "", "", "l"]))
         self.assertIsNone(self.ends_after(["a", "?", "a"]), "a log that can't be read ends nothing")
         self.assertIsNone(self.ends_after(["a", "", "", "", "", "?", "a"]), "nor does it count as the last quiet minute")
+        self.assertIsNone(self.ends_after(["a", "", "", "", "", "c", "a"]), "nor does processor time that can't be read")
 
     def test_thirty_minutes_without_an_answer_or_a_log_line_end_it_even_at_work(self):
         self.assertEqual(self.ends_after(["a"] + ["w"] * 40), 30)
