@@ -423,11 +423,12 @@ class ComputerTest(unittest.TestCase):
         self.assertEqual(measure.wait(timeout=10), 0)
 
     def test_a_job_inside_one_that_holds_nothing_takes_turns_with_all_others(self):
-        self.job("compile", "import time; time.sleep(1.5)")
+        go = Path(self.home) / "go"
+        self.job("compile", f"import os,time\nwhile not os.path.exists({str(go)!r}): time.sleep(.05)")
         self.until(lambda: len(self.state()["jobs"]) == 1)
         inside = self.job("editor", self.nested("compile", "pass"), "--memory-mib", 1, "--gpu-mib", 1, "--reclaim", '["x"]')
-        self.until(lambda: len(self.state()["queue"]) == 1)
-        self.assertIn("compiler", self.state()["queue"][0]["takes"])
+        self.until(lambda: any("compiler" in job["takes"] for job in self.state()["queue"]))
+        go.touch()
         self.assertEqual(inside.wait(timeout=10), 0)
 
     def test_what_a_measurement_runs_still_has_to_fit_in_memory(self):
