@@ -22,6 +22,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+import unreal
+
 REACH = Path(__file__).with_name("reach.json")
 LINE = re.compile(r"^[*_]*Scenarios:[*_ \t]*(\S.*?)\s*$", re.M | re.I)
 NOT_SAID = re.compile(r"<!--.*?(?:-->|\Z)|^ {0,3}(`{3,}|~{3,}).*?(?:^ {0,3}\1|\Z)", re.M | re.S)  # comments and code
@@ -78,8 +80,9 @@ def api(path: str) -> list | dict:
 
 
 def checks_version() -> str:
-    """What a run found holds only for the checks it ran, so each version of them looks anew."""
-    files = [CHECKS.parents[1] / ".github/workflows" / WORKFLOW, *sorted(p for p in CHECKS.iterdir() if p.is_file())]
+    """What a run found holds only for the checks it ran, so each version of them looks anew. How a game's tests
+    are started is not one of them: a run goes by the pull request's own file."""
+    files = [CHECKS.parents[1] / ".github/workflows" / WORKFLOW, *sorted(p for p in CHECKS.iterdir() if p.is_file() and p.name != Path(unreal.GAME).name)]
     return hashlib.sha256(b"\0".join(each.read_bytes() for each in files)).hexdigest()[:8]
 
 
@@ -104,7 +107,7 @@ def earlier_runs(repo: str, checkout: Path, base: str, scenarios: list[str], nat
     for commit in git(checkout, "rev-list", "--first-parent", f"{base}..HEAD").split():
         since = changed(checkout, commit)
         open_ones = {name for name in open_ones if not affecting(since, reach, name)}
-        may_prove = not proven and not affecting(since, reach)
+        may_prove = not proven and not affecting(since, reach) and unreal.GAME not in since
         if not open_ones and not may_prove:  # then no older commit counts either
             break
         artifacts = artifacts_at(repo, commit, checks)
@@ -126,9 +129,11 @@ def plan(repo: str, number: int, checkout: Path) -> dict:
     paths = changed(checkout, base)
     result = {"rules": any(matches(p, ("Rules/*",)) for p in paths), "engine": False, "game_target": False, "scenarios": [], "reused": {}, "passed": "", "evidence": ""}
     reaching = affecting(paths, reach)
-    if not reaching:
+    if unreal.GAME in paths:
+        unreal.read_game(checkout)  # tells of a mistake before anything is built
+    elif not reaching:
         return result
-    names = named_scenarios(pull["body"])
+    names = named_scenarios(pull["body"]) if reaching else []  # how the tests start shows in no scenario
     for name in names:
         if not (checkout / "Scenarios" / f"{name}.json").is_file():
             raise Refused(f"there is no Scenarios/{name}.json")
@@ -151,7 +156,7 @@ def main() -> int:
     args = parser.parse_args()
     try:
         result = plan(args.repo, args.pr, args.checkout.resolve())
-    except Refused as error:
+    except (Refused, unreal.Failed) as error:
         print(f"::error::{error}", file=sys.stderr)
         return 1
     for name, value in result.items():

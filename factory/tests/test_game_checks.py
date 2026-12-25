@@ -1,7 +1,5 @@
 """The game kind's check scripts, without an engine or GitHub: a real git repository, and stand-ins for both."""
 
-import contextlib
-import io
 import json
 import os
 import stat
@@ -161,10 +159,32 @@ class PlanTest(unittest.TestCase):
         self.body = "Scenarios: none (only the installer changed)"
         self.captures = {self.commit("Tools/install_vendor.ps1"): self.left("passed-editor")}
         self.assertTrue(self.plan()["game_target"], "it can bring other source for a plugin")
-        self.commit("Tools/checks/game.json", "Content/a.uasset")
+        self.commit("Tools/checks/plan.py", "Content/a.uasset")
         git(self.repo, "rm", "-q", "Tools/install_vendor.ps1")
         self.commit()
         self.assertFalse(self.plan()["game_target"], "nothing left that is compiled into it")
+
+    def test_a_change_to_how_the_tests_start_is_tried_and_shows_in_no_scenario(self):
+        def change(tests):
+            self.write("Tools/checks/game.json", json.dumps({"tests": tests}))
+            return self.commit()
+
+        self.body = "it names no scenario"
+        first = change([{"names": ["Game"]}])
+        found = self.plan()
+        self.assertEqual((found["engine"], found["game_target"], found["scenarios"]), (True, False, []))
+        self.captures = {first: found["passed"]}
+        self.assertFalse(self.plan()["engine"], "it has run")
+        self.body = "Scenarios: flight"
+        both = self.commit("Content/a.uasset")
+        self.captures = {both: self.left("passed-editor evidence-flight")}
+        self.assertFalse(self.plan()["engine"])
+        change([{"names": ["Game"]}, {"names": ["Game.Play"], "draws": True}])
+        found = self.plan()
+        self.assertEqual((found["engine"], found["scenarios"]), (True, []), "the pictures still hold")
+        change([{"names": "Game"}])
+        with self.assertRaisesRegex(unreal.Failed, "`names`"):
+            self.plan()
 
     def test_the_same_game_is_not_built_twice(self):
         self.body = "Scenarios: none (only a log line changed)"
@@ -219,11 +239,7 @@ class UnrealTest(unittest.TestCase):
         self.report(tests).rename(folder / "index.json")
 
     def game_json(self, *tests, **shared):
-        path = self.folder / "game.json"
-        path.write_text(json.dumps({"tests": tests, **shared}))
-        patch = mock.patch.object(unreal, "GAME", path)
-        patch.start()
-        self.addCleanup(patch.stop)
+        write(self.folder / "p" / unreal.GAME, json.dumps({"tests": tests, **shared}))
 
     def test_every_launch_runs_its_tests_in_its_own_way(self):
         self.game_json({"draws": False}, {"draws": True, "names": ["Game.Play", "Game.Sky"], "map": "/Game/Sea?Calm", "args": ["-game"], "sounds": True})
@@ -277,11 +293,9 @@ class UnrealTest(unittest.TestCase):
             self.export([(ran, "Success")], command)
             return 0
 
-        said = io.StringIO()
         (self.folder / "out").mkdir(exist_ok=True)
-        with mock.patch.object(unreal, "run", run), contextlib.redirect_stdout(said):
+        with mock.patch.object(unreal, "run", run):
             unreal.test(self.folder / "p/Game.uproject", self.folder, self.folder / "out")
-        return said.getvalue()
 
     def test_each_launch_gets_a_new_folder_and_a_port(self):
         self.project()
@@ -318,6 +332,7 @@ class UnrealTest(unittest.TestCase):
             ({"logs": "ready", "tests": [{"logs": "done"}]}, "entry 2: `logs`"),
             ({"args": [None]}, "entry 2: `args`"),
             ({"names": "Game.Play"}, "entry 2: `names`"),
+            ({"names": []}, "entry 2 names no tests"),
             ({"neverLogs": [""]}, "entry 2: `neverLogs`"),
         ):
             self.game_json({}, entry)
@@ -326,8 +341,11 @@ class UnrealTest(unittest.TestCase):
         self.game_json({}, leftOut=["Game.Sea"])
         with self.assertRaisesRegex(unreal.Failed, "`leftOut` is not an object"):
             self.one_launch(before=started.append)
-        unreal.GAME.write_text('{"tests": [{},]}')
-        with self.assertRaisesRegex(unreal.Failed, "game.json of the default branch can't be read"):
+        write(self.folder / "p" / unreal.GAME, '{"tests": [{},]}')
+        with self.assertRaisesRegex(unreal.Failed, "game.json of this checkout can't be read"):
+            self.one_launch(before=started.append)
+        (self.folder / "p" / unreal.GAME).unlink()
+        with self.assertRaisesRegex(unreal.Failed, "there is no Tools/checks/game.json"):
             self.one_launch(before=started.append)
         self.assertEqual(started, [], "no launch is started for a file with a mistake")
 
@@ -355,7 +373,7 @@ class UnrealTest(unittest.TestCase):
             self.one_launch(before=before)
         self.assertEqual(len(started), 2)
 
-    def test_a_test_that_no_launch_ran_is_named(self):
+    def test_a_test_that_no_launch_ran_fails_the_check(self):
         project = self.project()
         write(project / "Source/Game/Tests.cpp", """
             IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOne, "Game.One", Flags)
@@ -372,8 +390,12 @@ class UnrealTest(unittest.TestCase):
         """)
         git(project, "add", "-A")
         self.game_json({"// why": "a note"}, leftOut={"Game.Sea": "needs two players"})
-        self.assertEqual([line.split()[0] for line in self.one_launch().splitlines()], ["::warning::Game.Maps", "::warning::Game.Play.Dock", "::warning::Game.Sky"])
-        self.assertNotIn("Game.Maps", self.one_launch(ran="Game.Maps.Harbour"), "Unreal adds what a test of many is run with")
+        with self.assertRaisesRegex(unreal.Failed, "no launch ran Game.Maps, Game.Play.Dock, Game.Sky:"):
+            self.one_launch()
+        with self.assertRaisesRegex(unreal.Failed, "no launch ran Game.One, Game.Play.Dock, Game.Sky:"):  # Unreal adds what a test of many is run with
+            self.one_launch(ran="Game.Maps.Harbour")
+        self.game_json({}, leftOut={name: "no launch can run it" for name in ("Game.Sea", "Game.Maps", "Game.Play", "Game.Sky")})
+        self.one_launch()
 
     def project(self, **scripts):
         """A game in git, with its own `Tools/<name>.py` files."""
