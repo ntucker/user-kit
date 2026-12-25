@@ -117,15 +117,18 @@ Project settings override your user settings. To turn it off only for yourself, 
 
 Threads in a Claude project ignore the repository's `enabledPlugins` (seen with Claude Code 2.1.357, where they start with `CLAUDE_CODE_IGNORE_PERSISTED_TRUST=1`), so the settings above don't turn a pack off there. User settings do apply, and the setup script of the project's cloud environment can write them. So keep one environment per kind of project. For example, web projects can stay on an environment that leaves `user-kit-web` on, while CLI projects use one that turns it off.
 
-Create the environment from the environment menu at [claude.ai/code](https://claude.ai/code). Copy the network access, environment variables and setup script of the one the project uses now, and save any network secrets again. Delete the `claude plugin install` line of each pack you are turning off, since it turns the pack back on, then end the script with this. List every id the pack is installed under: the part after `@` is the marketplace it came from, such as `user-kit` or `claude-community`, or `synced` for a copy from your claude.ai account:
+Create the environment from the environment menu at [claude.ai/code](https://claude.ai/code). Copy the network access, environment variables and setup script of the one the project uses now, and save any network secrets again. Delete the `claude plugin install` line of each pack you are turning off, since it turns the pack back on, then end the script with this, listing those packs. It turns off every installed copy, whichever marketplace it came from:
 
 ```sh
 mkdir -p ~/.claude && python3 - <<'PY'
 import json, os
 p = os.path.expanduser('~/.claude/settings.json')
 s = json.load(open(p)) if os.path.exists(p) else {}
-for plugin in ['user-kit-web@user-kit', 'user-kit-web@synced']:
-    s.setdefault('enabledPlugins', {})[plugin] = False
+plugins = s.setdefault('enabledPlugins', {})
+for pack in ['user-kit-web']:
+    for plugin in {f'{pack}@user-kit', f'{pack}@synced', *plugins}:
+        if plugin.startswith(f'{pack}@'):
+            plugins[plugin] = False
 json.dump(s, open(p, 'w'), indent=2)
 PY
 ```
