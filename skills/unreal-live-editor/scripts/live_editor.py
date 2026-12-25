@@ -795,6 +795,9 @@ def why_in_use(place: Place, state: dict, editor: Editor) -> str:
 def reclaim(place: Place) -> str:
     """Another job needs the memory, or the editor's item is over. Closes it only when that loses nothing."""
     if os.environ.get("COMPUTER_RECLAIM", "needed") != "needed":
+        state = place.state()
+        if not alive(state.get("pid"), state.get("started")):
+            raise Failed("no live editor runs for this checkout")  # `stop` closed it, or its end was written down
         # said first, as `computer` may cut this off; a save that worked takes it back
         write_whole(place.told, "The last editor's item ended, and it is not known that everything was saved.")
         try:
