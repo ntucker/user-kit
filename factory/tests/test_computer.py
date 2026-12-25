@@ -228,9 +228,10 @@ class ComputerTest(unittest.TestCase):
         gates = [self.gate(f"g/{i}", "gpu", s) for i, s in enumerate(sessions)]
         for _ in gates:
             self.until(lambda: len(self.held()) == 1, 20)
-            self.call("release", self.held()[0])
-        for each in gates:
-            self.assertEqual(each.wait(timeout=10), 0)
+            item = self.held()[0]
+            self.assertEqual(gates[int(item[2:])].wait(timeout=10), 0)
+            self.call("release", item)
+        self.assertEqual(self.held(), [])
 
     # --- setup
 
