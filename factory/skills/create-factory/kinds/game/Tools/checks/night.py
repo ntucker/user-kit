@@ -148,8 +148,9 @@ def play_and_compare(project: Path, builds: Path, out: Path, path: Path, before:
         return {"played": True, "speed": {"unfinished": "good.txt names no package that is still here: write the commit to compare with into it"}}
     if before in (None, commit):
         return {"played": True}
-    if not plan.git(project, "ls-tree", "--name-only", before, f"Scenarios/{path.name}"):
-        return {"played": True, "new": True}  # the last good game can't play it
+    earlier = plan.git(project, "ls-tree", "--name-only", before, f"Scenarios/{path.name}")
+    if not earlier or not json.loads(plan.git(project, "show", f"{before}:Scenarios/{path.name}").lstrip("\ufeff")).get("measure"):
+        return {"played": True, "new": True}  # the last good game can't play it, or doesn't time it
     return {"played": True, "speed": compare(project, builds, out, name, scenario["minutes"], before, commit)}
 
 
@@ -208,7 +209,7 @@ def as_text(report: dict) -> str:
         if "ratio" in speed:
             told += f"; frame time {speed['oldMs']} to {speed['newMs']} ms" + (" (SLOWER)" if speed["slower"] else "")
         elif each.get("new"):
-            told += "; new or renamed since the last good package, so its speed was not compared"
+            told += "; new, renamed or not timed in the last good package, so its speed was not compared"
         elif speed:
             told += "; speed not compared: " + (speed["unfinished"])
         lines.append(f"- {name}: {told}")
