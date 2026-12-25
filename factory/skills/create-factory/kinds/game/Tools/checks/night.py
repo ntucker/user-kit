@@ -53,6 +53,12 @@ def verdict(times: dict[str, list[float]]) -> dict:
     return {"oldMs": round(old, 3), "newMs": round(new, 3), "ratio": round(new / old, 4), "slower": new / old >= SLOWER}
 
 
+def frame_time(result: dict) -> float | None:
+    """What a play measured; None when the game wrote nothing that can be compared."""
+    found = result.get("frameMsP95") or 0
+    return found if found > 0 else None
+
+
 def play_packaged(package: Path, scenario: dict, name: str, out: Path, shown: str, extra: list[str], start_up: float = unreal.START_UP) -> dict:
     """Play it, with what it shows in `out / shown`, and with saved games and settings apart from those of a
     person who plays the same package. Its plays of one scenario share them, so the first can warm up the rest."""
@@ -67,9 +73,9 @@ def measure(old: Path, new: Path, scenario: dict, name: str, out: Path) -> dict:
         package = old if which == "old" else new
         start_up = unreal.START_UP if i < 2 else WARM_START  # the first two warm each build up
         result = play_packaged(package, scenario, name, out, f"speed/{name}-{i}-{which}", [], start_up)
-        if not (result.get("frameMsP95") or 0) > 0:
+        if (took := frame_time(result)) is None:
             return {"unfinished": f"{package.name[:9]} wrote no frameMsP95"}
-        times[which].append(result["frameMsP95"])
+        times[which].append(took)
     return verdict(times)
 
 
@@ -131,6 +137,17 @@ def build_package(project: Path, builds: Path, commit: str, log: Path) -> None:
             time.sleep(1)  # on Windows, a virus scanner may still read the new files
 
 
+def checked(package: Path) -> dict | None:
+    """What a night found that saw everything in this package play; until then, each night plays it again."""
+    return json.loads((package / "built.json").read_text()).get("checked")
+
+
+def last_compared(packages: list[Path]) -> set[str]:
+    """The package checked last, and the one it was compared with, which may be the good one."""
+    last = max(packages, key=lambda p: (p / "built.json").stat().st_mtime, default=None)
+    return {last.name, checked(last)["since"]} if last else set()
+
+
 def drop_old(builds: Path, keep: set[str | None]) -> None:
     packages = sorted((p for p in builds.iterdir() if (p / "built.json").is_file()), key=lambda p: p.stat().st_mtime)
     for package in packages[:-KEEP]:
@@ -153,7 +170,7 @@ def play_and_compare(project: Path, builds: Path, out: Path, path: Path, before:
         return {"played": False, "why": str(error)}
     if not scenario.get("measure"):
         return {"played": True}
-    if not (result.get("frameMsP95") or 0) > 0:
+    if frame_time(result) is None:
         return {"played": False, "why": "it has `measure`, but its result.json has no frameMsP95"}
     if lost:
         return {"played": True, "speed": {"unfinished": "good.txt names no package that is still here: write the commit to compare with into it"}}
@@ -176,9 +193,8 @@ def look(project: Path, builds: Path, out: Path, report: dict) -> None:
     report["placeholders"] = placeholders.lines(project)
     good, package = builds / "good.txt", builds / commit
     make_package(project, builds, commit, out / "package.log")
-    # `checked` says that a night saw everything play: until then, each night plays the package again
     before = read_commit(good, project, builds)
-    seen = json.loads((package / "built.json").read_text()).get("checked")
+    seen = checked(package)
     # Not when it was compared with another package. Without a last good package the verdict stays:
     # playing this one alone would make a slower one the good one.
     if seen and before in (None, commit, seen["since"]):
@@ -189,8 +205,8 @@ def look(project: Path, builds: Path, out: Path, report: dict) -> None:
                 accept_unless_slower(good, commit, report)  # the branch may have gone back to it
         return
     # nothing to compare with is right only for the first package ever checked
-    checked = [] if before else [p for p in builds.glob("*/built.json") if "checked" in json.loads(p.read_text())]
-    lost = before is None and bool(checked or good.exists())
+    earlier = [] if before else [p.parent for p in builds.glob("*/built.json") if checked(p.parent)]
+    lost = before is None and bool(earlier or good.exists())
     report["since"], report["merges"] = before, newest_first(project, before)
     for path in sorted((project / "Scenarios").glob("*.json")):
         report["scenarios"][path.stem] = play_and_compare(project, builds, out, path, before, lost, commit)
@@ -202,10 +218,7 @@ def look(project: Path, builds: Path, out: Path, report: dict) -> None:
         (package / "built.json").write_text(json.dumps({"commit": commit, "checked": {k: report[k] for k in ("since", "merges", "scenarios")}}))
         accept_unless_slower(good, commit, report)
     # until good.txt names one, the last checked package stays, or this would look like a first night
-    # and so does the one it was compared with, which may be the good one
-    last = max(checked, key=lambda p: p.stat().st_mtime) if lost and checked else None
-    kept = {last.parent.name, json.loads(last.read_text())["checked"]["since"]} if last else set()
-    drop_old(builds, {*kept, commit, before, read_commit(builds / "latest.txt", project, builds)})
+    drop_old(builds, {*last_compared(earlier), commit, before, read_commit(builds / "latest.txt", project, builds)})
 
 
 def as_text(report: dict) -> str:
@@ -222,7 +235,7 @@ def as_text(report: dict) -> str:
         elif each.get("new"):
             told += "; new, renamed or not timed in the last good package, so its speed was not compared"
         elif speed:
-            told += "; speed not compared: " + (speed["unfinished"])
+            told += "; speed not compared: " + speed["unfinished"]
         lines.append(f"- {name}: {told}")
     if report["placeholders"]:
         lines += ["", "Placeholders left:", *(f"- {each}" for each in report["placeholders"])]
@@ -254,8 +267,8 @@ def main() -> int:
         builds.mkdir(parents=True, exist_ok=True)
         if args.package_only:
             make_package(project, builds, unreal.commit_of(project), out / "package.log")
-            return 0
-        look(project, builds, out, report)
+        else:
+            look(project, builds, out, report)
     except Exception as error:  # a night without a report would look like a quiet one
         report["failed"] = str(error) if isinstance(error, unreal.Failed) else repr(error)
         print(f"::error::{report['failed'].splitlines()[0]}")
