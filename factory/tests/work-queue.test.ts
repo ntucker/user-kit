@@ -169,6 +169,7 @@ describe('needs, gate and approval', () => {
       'ssh://git@git.acme.com:22/acme/game',
       'github.com/acme/game/tree/main',
       'https://github.com/acme/game/pull/7?w=1',
+      'https://api.github.com/repos/acme/game',
     ])
       expect(() => add(queue, { needs: [MAP], repo })).toThrow('#1');
     for (const repo of ['https://github.com/acme/other', 'https://github.com/acme/other/tree/main'])
@@ -212,6 +213,18 @@ describe('needs, gate and approval', () => {
     expect(change({ state: 'queued', clearWaits: [{ kind: 'item', item: 2 }] }).queue).toBeDefined();
   });
 
+  test('an item reopens behind one that runs, whatever that one once waited on', () => {
+    const queue: Queue = {
+      ...holding,
+      items: [
+        item(1, { state: 'dropped', waits: [{ kind: 'item', item: 2 }] }),
+        item(2, { state: 'running', thread: { title: 'T' }, waits: [{ kind: 'item', item: 1 }] }),
+      ],
+    };
+    const reopened = runTool(queue, { action: 'update', n: 1, state: 'queued' }, TODAY, []).queue!;
+    expect(() => runTool(reopened, { action: 'update', n: 2, state: 'queued' }, TODAY, [])).toThrow('wait on itself');
+  });
+
   test('refuses to put a running item back into a circle of waits', () => {
     const queue: Queue = {
       ...holding,
@@ -237,6 +250,7 @@ describe('needs, gate and approval', () => {
   test('refuses malformed values', () => {
     for (const bad of [{ needs: ['GPU'] }, { needs: ['file:'] }, { needs: ['file:./a'] }, { needs: ['file:a/../b'] }, { needs: ['file:a//b'] }, { needs: ['file:a\\b'] }, { needs: ['file: a'] }, { needs: ['file:a '] }, { gate: 'open' }, { approval: 'yes' }])
       expect(() => add(holding, bad)).toThrow(QueueError);
+    expect(add(holding, { needs: ['file:Docs/Map: winter.umap'] }).queue).toBeDefined();
     expect(add(holding, { approval: 'needed' }).text).toContain('Approval: needed');
     expect(add(holding, { approval: 'https://claude.ai/code/project/x' }).queue).toBeDefined();
   });

@@ -230,18 +230,16 @@ export function itemText(queue: Queue, n: number, today: string): string {
 
 /** One key for every way to write a need: the computers that hold the files ignore case and how an accent is encoded, and lowercasing can change the encoding */
 const needKey = (need: string) =>
-  need.replace(/^file:\s+/, 'file:').trim().normalize('NFC').toLowerCase().normalize('NFC');
+  need.replace(/^file:\s+/, 'file:').trim().toLowerCase().normalize('NFC');
 
 const isFile = (need: string) => need.startsWith('file:');
 
-/** Whether two needs can meet in one file: the same need, or a folder and something in it */
-const overlaps = (a: string, b: string) => {
-  const [one, other] = [needKey(a), needKey(b)];
-  return one === other || one.startsWith(`${other}/`) || other.startsWith(`${one}/`);
-};
+/** Whether the needs behind two keys can meet in one file: the same need, or a folder and something in it */
+const overlaps = (one: string, other: string) =>
+  one === other || one.startsWith(`${other}/`) || other.startsWith(`${one}/`);
 
-/** An address starts with a host, which has a dot as no owner does, and may go on to a page of the repository */
-const REPO_ADDRESS = /^(?:[a-z+]+:\/\/)?(?:[^@/]+@)?[\w-]+(?:\.[\w-]+)+(?::\d+(?=\/))?[:/]([\w-]+\/[\w.-]+?)(?:\.git)?(?:[/?#].*)?$/;
+/** An address on GitHub, or of a page of the repository there. Another host may put something else before the owner */
+const REPO_ADDRESS = /^(?:[a-z+]+:\/\/)?(?:[^@/]+@)?(?:www\.)?github\.com(?::\d+(?=\/))?[:/]([\w-]+\/[\w.-]+?)(?:\.git)?(?:[/?#].*)?$/;
 const REPO_NAME = /^([\w-]+\/[\w.-]+?)(?:\.git)?\/?$/;
 
 /** `owner/repo` in lower case, however it was written; undefined when that can't be told */
@@ -471,13 +469,13 @@ function checkQueue(queue: Queue) {
       }
 }
 
-/** Refuses waits that would leave `n` waiting on itself through other open items */
+/** Refuses waits that would leave `n` waiting on itself through other items. One that runs waits for nothing */
 function checkNoCycle(queue: Queue, n: number) {
   const byN = byNumber(queue);
   const seen = new Set<number>();
   const visit = (at: number): void => {
     const item = byN.get(at);
-    if (!item || isClosed(item) || seen.has(at)) return;
+    if (!item || isClosed(item) || item.state === 'running' || seen.has(at)) return;
     seen.add(at);
     for (const wait of item.waits)
       if (wait.kind === 'item') {
@@ -517,15 +515,18 @@ type Clash = { items: [Item, Item]; need: string };
  */
 function fileClashes(queue: Queue): Map<string, Clash> {
   const byN = byNumber(queue);
-  const open = queue.items.filter(item => !isClosed(item) && item.needs?.some(isFile));
+  const open = queue.items.flatMap(item => {
+    const files = (item.needs ?? []).filter(isFile).map(need => ({ need, key: needKey(need) }));
+    return files.length && !isClosed(item) ? [{ item, files }] : [];
+  });
   const clashes = new Map<string, Clash>();
-  open.forEach((item, i) => {
-    for (const other of open.slice(i + 1)) {
-      if (!sameRepo(item, other) || waitsFor(byN, item, other) || waitsFor(byN, other, item)) continue;
-      for (const need of item.needs ?? [])
-        for (const theirs of other.needs ?? [])
-          if (isFile(need) && overlaps(need, theirs))
-            clashes.set(`${item.n} ${other.n} ${needKey(need)} ${needKey(theirs)}`, { items: [item, other], need });
+  open.forEach(({ item, files }, i) => {
+    for (const { item: other, files: theirs } of open.slice(i + 1)) {
+      const shared = files.flatMap(({ need, key }) =>
+        theirs.filter(their => overlaps(key, their.key)).map(their => ({ need, pair: `${item.n} ${other.n} ${key} ${their.key}` })),
+      );
+      if (!shared.length || !sameRepo(item, other) || waitsFor(byN, item, other) || waitsFor(byN, other, item)) continue;
+      for (const { need, pair } of shared) clashes.set(pair, { items: [item, other], need });
     }
   });
   return clashes;
@@ -559,7 +560,7 @@ function checkFiles(before: Queue, after: Queue) {
  * the queue brings its old ones with it. Nothing waits on a new item yet, so adding can't close one.
  */
 function checkLoops(before: Queue, after: Queue, n: number, gainsWaits: boolean) {
-  const [was, now] = [before, after].map(queue => queue.items.find(item => item.n === n));
+  const [was, now] = [before, after].map(queue => byNumber(queue).get(n));
   const isBack = now?.state === 'queued' && was?.state !== 'queued';
   if (now && !isClosed(now) && (gainsWaits || isBack)) checkNoCycle(after, n);
 }
@@ -622,17 +623,14 @@ export function settlePrs(
  */
 function keepApart(before: Queue, after: Queue): Queue {
   const known = fileClashes(before);
-  const byN = byNumber(before);
-  const next = () => [...fileClashes(after)].find(([pair]) => !known.has(pair));
-  for (let clash = next(); clash; clash = next()) {
-    const [a, b] = clash[1].items;
-    const [first, later] = waitsFor(byN, byN.get(b.n)!, byN.get(a.n)!) ? [a.n, b.n] : [b.n, a.n];
-    const items = after.items.map(item =>
-      item.n === later ? { ...item, waits: [...item.waits, { kind: 'item' as const, item: first }] } : item,
-    );
-    after = { ...after, items };
+  const [was, now] = [new Map(byNumber(before)), new Map(byNumber(after))];
+  for (const [pair, { items }] of fileClashes(after)) {
+    const [a, b] = [now.get(items[0].n)!, now.get(items[1].n)!];
+    if (known.has(pair) || waitsFor(now, a, b) || waitsFor(now, b, a)) continue;
+    const [first, later] = waitsFor(was, was.get(b.n)!, was.get(a.n)!) ? [a, b] : [b, a];
+    now.set(later.n, { ...later, waits: [...later.waits, { kind: 'item', item: first.n }] });
   }
-  return after;
+  return { ...after, items: after.items.map(item => now.get(item.n)!) };
 }
 
 /** Items of `ready` (the new queue's) that were not ready in `before`, as of `beforeDay` */
@@ -744,7 +742,7 @@ export function runTool(
   if (input.thread !== undefined) checkThread(input.thread, 'thread', { named: true });
   if (input.action !== 'list')
     for (const need of input.needs ?? [])
-      assert(!/^\s|:\s|\s$/.test(need), `needs: ${JSON.stringify(need)} has a space at its start or end`);
+      assert(!/^\s|^file:\s|\s$/.test(need), `needs: ${JSON.stringify(need)} has a space at its start or end`);
   const ran = runAction(queue, input, today, archived);
   if (ran.queue) {
     checkQueue(ran.queue);
