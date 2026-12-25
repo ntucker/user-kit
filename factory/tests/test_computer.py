@@ -2,6 +2,7 @@
 
 import json
 import os
+import shutil
 import signal
 import subprocess
 import sys
@@ -16,9 +17,14 @@ PY = sys.executable
 
 class ComputerTest(unittest.TestCase):
     def setUp(self):
-        folder = tempfile.TemporaryDirectory()
-        self.addCleanup(folder.cleanup)
-        self.home = Path(folder.name) / "home"
+        folder = tempfile.mkdtemp()
+
+        def delete():  # on Windows, a job that was ended a moment ago can still hold a file open
+            shutil.rmtree(folder, ignore_errors=True)
+            return not os.path.exists(folder)
+
+        self.addCleanup(self.until, delete)
+        self.home = Path(folder) / "home"
         self.env = {**os.environ, "COMPUTER_HOME": str(self.home), "COMPUTER_POLL_SECONDS": "0.1", "COMPUTER_ASK_SECONDS": "0.2", "COMPUTER_CLOSE_SECONDS": "1", "COMPUTER_FAKE_GPU": "32000,30000,0"}
         self.env.pop("COMPUTER_JOB", None)
         done = subprocess.run([PY, SOURCE, "setup", "--yes", "--type", "gpu=1/1", "--type", "phone=1/1"], env=self.env, capture_output=True, text=True)
