@@ -1,5 +1,5 @@
 {
-  "//": "Paths that CANNOT affect the game (nothing), or cannot affect one scenario (scenarios: name to paths). Everything not listed is taken to affect it, so a missing line only costs time and a wrong line hides a defect. * also matches /.",
+  "//": "Paths that CANNOT affect the game (nothing), or cannot affect one scenario (scenarios: name to paths), and paths outside Source/, Rules/, Tools/ and the plugins that are compiled into the game (compiled). Everything not listed is taken to affect it but not to be compiled. In the first two, a missing line only costs time and a wrong line hides a defect; in the last, a missing line hides one. * also matches /.",
   "nothing": [
     "*.md",
     "docs/*",
@@ -14,5 +14,6 @@
     "Tools/play_latest.ps1",
     "*.placeholder.txt"
   ],
-  "scenarios": {}
+  "scenarios": {},
+  "compiled": []
 }

@@ -25,6 +25,7 @@ import json
 import os
 import re
 import shutil
+import socket
 import subprocess
 import sys
 import time
@@ -35,11 +36,17 @@ COMPUTER = Path(os.environ.get("COMPUTER_HOME") or Path.home() / ".factory-compu
 START_UP = 60  # minutes a game may need before its scenario begins: the first run compiles all shaders
 TEST_MINUTES = 60
 TOO_LONG = 124  # what `computer run --minutes` exits with
+# a test's path, as the macros of Unreal's automation tests and specs take it
+TEST = re.compile(r'\b(?:IMPLEMENT_\w*AUTOMATION_TEST\w*|(?:BEGIN_)?DEFINE_SPEC)\s*\([^;"]*"([^"]+)"')
 QUIET = ["-unattended", "-nopause", "-nosplash", "-NoSound", "-NoEpicPortal"]
 
 
 class Failed(Exception):
     """The check failed; the message says what was wrong."""
+
+
+class TooLong(Failed):
+    """A job did not end in its time."""
 
 
 def project_file(project: Path) -> Path:
@@ -75,7 +82,7 @@ def run(kind: str, command: list, cwd: Path, log: Path, minutes: float) -> int:
     with open(log, "wb") as out:
         code = subprocess.run([str(part) for part in whole], cwd=cwd, stdout=out, stderr=subprocess.STDOUT).returncode
     if code == TOO_LONG:
-        raise Failed(f"{kind} had not ended after {minutes:g} minutes:\n{tail(log)}")
+        raise TooLong(f"{kind} had not ended after {minutes:g} minutes:\n{tail(log)}")
     return code
 
 
@@ -139,26 +146,59 @@ def is_under(path: str, name: str) -> bool:
     return f"{path}.".lower().startswith(f"{name}.".lower())
 
 
-def judge_tests(report: Path, names: list[str]) -> int:
-    """How many tests passed, when all did and every name stands for at least one: Unreal says nothing
-    of a test it left out."""
+def judge_tests(report: Path, names: list[str]) -> list[str]:
+    """The paths of the tests that ran, when all passed and every name stands for at least one: Unreal says
+    nothing of a test it left out."""
     found = read_object(report, "the test run")
-    ran = [(test["fullTestPath"], test["state"]) for test in found["tests"]]  # one path can have two results
+    try:
+        ran = [(str(test["fullTestPath"]), str(test["state"])) for test in found["tests"]]  # one path can have two results
+    except (KeyError, TypeError):
+        raise Failed(f"the test run wrote a {report.name} without its tests, or one without its path or state") from None
     problems = [f"{path} ended as {state}" for path, state in ran if not state.startswith("Success")]
     problems += [f"{name} never ran" for name in names if not any(is_under(path, name) for path, _ in ran)]
     # the totals can still tell of a test that did not pass and is not in the list
     problems += [f"{found[count]} tests counted as {count}" for count in ("failed", "notRun", "inProcess") if found.get(count)]
     if problems:
         raise Failed("not every test passed: " + ", ".join(problems))
-    return len(ran)
+    return [path for path, _ in ran]
 
 
-def launch_tests(uproject: Path, engine: Path, launch: dict, log: Path, reports: Path) -> int:
+def judge_log(log: Path, launch: dict) -> None:
+    said = log.read_text(encoding="utf-8", errors="replace")
+    problems = [f"its log lacks {text!r}" for text in launch.get("logs", []) if text not in said]
+    problems += [f"its log has {text!r}" for text in launch.get("neverLogs", []) if text in said]
+    if problems:
+        raise Failed("the tests passed but " + ", ".join(problems))
+
+
+def launches(entry: dict) -> list[dict]:
+    """The launches an entry stands for. One with `tests` is a group: what it says holds for each of them,
+    its lists after their own."""
+    if "tests" not in entry:
+        return [entry]
+    shared = {key: value for key, value in entry.items() if key != "tests"}
+    return [
+        {**shared, **own, **{key: own[key] + shared[key] for key in own.keys() & shared.keys() if isinstance(own[key], list)}}
+        for inner in entry["tests"]
+        for own in launches(inner)
+    ]
+
+
+def free_port() -> int:
+    with socket.socket() as opened:
+        opened.bind(("127.0.0.1", 0))
+        return opened.getsockname()[1]
+
+
+def launch_tests(uproject: Path, engine: Path, launch: dict, log: Path, reports: Path, folder: Path) -> list[str]:
     names = launch.get("names") or [uproject.stem]
     kind, view, minutes = ("picture", "-RenderOffscreen", START_UP + TEST_MINUTES) if launch.get("draws") else ("headless", "-NullRHI", TEST_MINUTES)
     quiet = [option for option in QUIET if not (launch.get("sounds") and option == "-NoSound")]
+    folder.mkdir(parents=True)
+    port = str(free_port())
+    args = [arg.replace("{folder}", str(folder)).replace("{port}", port) for arg in launch.get("args", [])]
     command = [
-        engine / "Engine/Binaries/Win64/UnrealEditor-Cmd.exe", uproject, *launch.get("args", []), f"-ExecCmds=Automation RunTests {'+'.join(names)}; Quit", "-TestExit=Automation Test Queue Empty",
+        engine / "Engine/Binaries/Win64/UnrealEditor-Cmd.exe", uproject, *args, f"-ExecCmds=Automation RunTests {'+'.join(names)}; Quit", "-TestExit=Automation Test Queue Empty",
         f"-ReportExportPath={reports}", view, *quiet, "-stdout", "-FullStdOutLogOutput",
     ]
     code = run(kind, command, uproject.parent, log, minutes)
@@ -168,23 +208,40 @@ def launch_tests(uproject: Path, engine: Path, launch: dict, log: Path, reports:
     passed = judge_tests(report, names)
     if code:
         raise Failed(f"the tests passed but the engine ended with {code}:\n{tail(log)}")
+    judge_log(log, launch)
     return passed
 
 
+def forgotten_tests(project: Path, ran: list[str], left_out: dict) -> list[str]:
+    """The tests in the project's source that no launch ran and `leftOut` does not name."""
+    sources = [(project / path).read_text(encoding="utf-8", errors="replace") for path in git_files(project, "--", "*.cpp", "*.h")]
+    found = {name for source in sources for name in TEST.findall(source)}
+    return sorted(name for name in found if not any(is_under(path, name) for path in ran) and not any(is_under(name, known) for known in left_out))
+
+
 def test(uproject: Path, engine: Path, out: Path) -> str:
-    """Every launch runs, also after one failed, so that one check tells all that is wrong."""
+    """Every launch runs, also after one failed, so that one check tells all that is wrong. Only one that
+    hangs ends it, since the others would most likely hang too."""
     empty(out / "tests")
-    passed, problems = 0, []
-    for number, launch in enumerate(json.loads(GAME.read_text(encoding="utf-8"))["tests"], 1):
+    empty(out / "folders")
+    game = json.loads(GAME.read_text(encoding="utf-8"))
+    passed, problems = [], []
+    for number, launch in enumerate(launches(game), 1):
         try:
-            passed += launch_tests(uproject, engine, launch, out / f"tests-{number}.log", out / "tests" / str(number))
+            passed += launch_tests(uproject, engine, launch, out / f"tests-{number}.log", out / "tests" / str(number), out / "folders" / str(number))
+        except TooLong as error:
+            problems.append(f"test launch {number}, after which none was started: {error}")
+            break
         except Failed as error:
             problems.append(f"test launch {number}: {error}")
     if problems:
         raise Failed("\n".join(problems))
     if not passed:
         raise Failed("game.json names no tests to run")
-    return f"{passed} tests passed"
+    # no failure: game.json is the default branch's, so a pull request that adds a test can't name it yet
+    for name in forgotten_tests(uproject.parent, passed, game.get("leftOut", {})):
+        print(f"::warning::{name} ran in no launch: name it in game.json, or in its `leftOut` with the reason")
+    return f"{len(passed)} tests passed"
 
 
 def judge_capture(folder: Path, scenario: str) -> dict:
