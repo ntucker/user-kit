@@ -284,8 +284,10 @@ class UnrealTest(unittest.TestCase):
             plays = iter([{"frameMsP95": 9.0, "frameMsMedian": 9.0}] * 2 + [{"frameMsP95": 0, "frameMsMedian": 9.0}])
             with mock.patch.object(unreal, "play", lambda *_: next(plays)):
                 self.assertIn("did not write", night.measure(builds / fixed["commit"], builds / fixed["commit"], {}, "flight", out)["unfinished"], "one bad play is not an old format")
-            with mock.patch.object(unreal, "play", lambda *_: {"frameMsP95": None}):
-                self.assertIn("did not write", night.measure(builds / fixed["commit"], builds / fixed["commit"], {}, "flight", out)["unfinished"])
+            for bad in ({}, {"frameMsP95": 0}):
+                plays = iter([{"frameMsP95": 9.0, "frameMsMedian": 9.0}, bad])
+                with mock.patch.object(unreal, "play", lambda *_: next(plays)):
+                    self.assertIn("did not write", night.measure(builds / fixed["commit"], builds / fixed["commit"], {}, "flight", out)["unfinished"], bad)
             with mock.patch.object(unreal, "play", side_effect=unreal.Failed("flight ended with 3:\nlog")):
                 self.assertIn("broke in it: flight ended with 3:", night.measure(builds / fixed["commit"], builds / fixed["commit"], {}, "flight", out)["unfinished"])
             self.assertEqual(list(builds.glob("unfinished-*")), [])
