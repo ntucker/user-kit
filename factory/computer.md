@@ -58,7 +58,7 @@ A job can run others inside it, and they use what it already has. For example, a
 | --- | --- |
 | `--minutes 30` | Ends the command, with exit code 124, if it runs longer. The wait to start does not count |
 | `--wait-minutes 30` | Gives up, with exit code 75, if the job could not start by then. A `measure` gives up after 60 minutes |
-| `--alone` | Exits with 76 if someone used the computer during a `measure` |
+| `--alone` | Exits with 76 if someone used the computer during a `measure`, and says so if that could not be told |
 
 The memory numbers are starting guesses. `~/.factory-computer/jobs.jsonl` lists each job that ran. Set better numbers for a kind under `kinds` in `~/.factory-computer/computer.json`, or for one job with `--memory-mib` and `--gpu-mib`.
 

@@ -722,7 +722,7 @@ def reasons(job: dict, now: dict, conf: dict, mem, gpu) -> dict[str, str]:
 def to_ask(now: dict, why: dict[str, str]) -> list[dict]:
     """Jobs that can close early and hold what a waiting job lacks: all of them for the whole computer,
     else one at a time, so no more closes than is needed, and the one asked longest ago first, so one
-    that is in use doesn't hide the others."""
+    that is in use doesn't hide the others. One that uses the memory of the job around it would free none."""
     clock = time.time()
     can = [j for j in now["jobs"] if j["reclaim"] and "ending" not in j]
     due = sorted((j for j in can if clock - j.get("asked", 0) > ASK_AGAIN), key=lambda j: j.get("asked", 0))
@@ -731,7 +731,7 @@ def to_ask(now: dict, why: dict[str, str]) -> list[dict]:
             answer = job.get("answer")
             if answer["agreed"] and clock - answer["at"] < CLOSE_WAIT if answer else clock - job.get("asked", 0) < ANSWER_WAIT:
                 return []  # it may be closing: its room may be enough
-        due = [j for j in due if any(j[k] for k in ("memoryMiB", "gpuMiB") if k in why or f"spare {k}" in why)][:1]
+        due = [j for j in due if any(j[k] for k in ("memoryMiB", "gpuMiB") if k in why or f"spare {k}" in why) and not lender(j, now)][:1]
     for job in due:
         job["asked"] = clock
         job.pop("answer", None)
@@ -782,15 +782,18 @@ def place_inside(job: dict, now: dict) -> None:
         raise Refused(f"a {job['kind']} job inside a {outer['kind']} job would wait for itself: start it after, or give the outer job what both need")
 
 
+def check_fits(job: dict, conf: dict, mem: tuple[int, ...] | None, gpu: tuple[int, ...] | None) -> None:
+    """Refuse a job that would wait for ever, and hold up those behind it."""
+    for need, measured, label in ((job["memoryMiB"], mem, "memory"), (job["gpuMiB"], gpu, "GPU memory")):
+        if need and measured and need > measured[0] - conf["marginMiB"]:
+            raise Refused(f"{need} MiB of {label} never fits: this computer has {measured[0]}, less {conf['marginMiB']} kept free")
+
+
 def run(args: argparse.Namespace) -> int:
     conf = config()
     job = make_job(args, conf)
     if not (program := shutil.which(args.command[0])):
         raise Refused(f"found no program {args.command[0]!r}")
-    mem, gpu = memory(), gpu_state() if job["gpuMiB"] else None
-    for need, measured, label in ((job["memoryMiB"], mem, "memory"), (job["gpuMiB"], gpu, "GPU memory")):
-        if need and measured and need > measured[0] - conf["marginMiB"]:
-            raise Refused(f"{need} MiB of {label} never fits: this computer has {measured[0]}, less {conf['marginMiB']} kept free")
     limit = conf["kinds"][args.kind].get("waitMinutes") if args.wait_minutes is None else args.wait_minutes
     until = None if limit is None else time.time() + limit * 60
     with state() as now:
@@ -803,6 +806,7 @@ def run(args: argparse.Namespace) -> int:
             conf, mem = config(), memory()
             # reading the GPU could skew the timings of a job that has the computer to itself
             gpu = gpu_state() if conf["watchGpu"] and not timed else None
+            check_fits(job, conf, mem, gpu)
             with state() as now:
                 sweep(now, conf)
                 queued = next((t for t in now["queue"] if t["ticket"] == job["ticket"]), None)
@@ -898,6 +902,8 @@ def start(job: dict, command: list[str], args: argparse.Namespace) -> int:
         end_all()
     idle = idle_minutes()
     disturbed = job["whole"] and idle is not None and idle * 60 < time.time() - job["since"]
+    if args.alone and idle is None:
+        say("whether someone used this computer during the job could not be told")
     if disturbed:
         say("someone used this computer during the job, so its timings may be off")
     line = {k: job[k] for k in ("kind", "item", "memoryMiB", "gpuMiB", "command")}

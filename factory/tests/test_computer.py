@@ -311,6 +311,15 @@ class ComputerTest(unittest.TestCase):
         self.assertEqual(measure.wait(timeout=10), 0)
         self.assertFalse(mark.exists())
 
+    def test_an_editor_that_uses_another_jobs_memory_is_not_asked_to_close(self):
+        mark = Path(self.home) / "asked"
+        reclaim = json.dumps([PY, "-c", f"open({str(mark)!r}, 'w')"])
+        outer = self.job("headless", self.nested("editor", "import time; time.sleep(1.5)", "--memory-mib", "1", "--gpu-mib", "6000", "--reclaim", reclaim), "--gpu-mib", 20000)
+        self.until(lambda: len(self.state()["jobs"]) == 2)
+        self.assertEqual(self.job("picture", "pass", "--gpu-mib", 12000).wait(timeout=20), 0)
+        self.assertEqual(outer.wait(timeout=10), 0)
+        self.assertFalse(mark.exists())
+
     def test_a_session_that_takes_an_item_over_keeps_the_editor_about_to_be_ended(self):
         old, new = self.session(), self.session()
         mark = Path(self.home) / "asked"
