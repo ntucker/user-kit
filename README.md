@@ -115,9 +115,9 @@ Project settings override your user settings. To turn it off only for yourself, 
 
 #### Turn a pack off in a Claude project's cloud threads
 
-Threads in a Claude project ignore the repository's `enabledPlugins` (seen with Claude Code 2.1.357, where they start with `CLAUDE_CODE_IGNORE_PERSISTED_TRUST=1`), so the settings above don't turn a pack off there. User settings do apply, and the setup script of the project's cloud environment can write them. So keep one environment per kind of project. For example, web projects can stay on an environment that leaves `user-kit-web` on, while CLI projects use one that turns it off.
+Threads in a Claude project ignore the repository's `enabledPlugins` (seen with Claude Code 2.1.357) but follow user settings, which the cloud environment's setup script can write. So keep one environment per kind of project: for example, one that leaves `user-kit-web` on for web projects and one that turns it off for CLI projects.
 
-Create the environment from the environment menu at [claude.ai/code](https://claude.ai/code). Copy the network access, environment variables and setup script of the one the project uses now, and save any network secrets again. Delete the `claude plugin install` line of each pack you are turning off, since it turns the pack back on, then end the script with this, listing those packs. It turns off every installed copy, whichever marketplace it came from:
+Create the environment from the environment menu at [claude.ai/code](https://claude.ai/code). Copy the network access, environment variables and setup script of the one the project uses now, and save any network secrets again. In the script, delete the `claude plugin install` line of each pack you are turning off, then add this at the end, listing those packs:
 
 ```sh
 mkdir -p ~/.claude && python3 - <<'PY'
@@ -133,9 +133,9 @@ json.dump(s, open(p, 'w'), indent=2)
 PY
 ```
 
-Then select the environment in each project's settings, under Cloud environment. It applies to new threads only. To check, start one and ask which `user-kit-web:` skills it has; there should be none.
+Select the environment in each project's settings, under Cloud environment. To check, start a new thread and ask which `user-kit-web:` skills it has; there should be none.
 
-A new pack synced from your claude.ai account is on in every environment, so when you add one, list it in each environment that shouldn't load it.
+When you sync a new pack from your claude.ai account, it is on in every environment until that environment's script lists it.
 
 #### Turn a pack off in Grok Build
 
@@ -200,7 +200,7 @@ claude plugin install user-kit@user-kit --scope user
 claude plugin install user-kit-web@user-kit --scope user   # each pack; to turn one off, see "Skill packs" above
 ```
 
-For a factory project, install `factory@user-kit` instead of `user-kit@user-kit`, which brings `user-kit` with it, and keep the `user-kit-web` line if the project uses any of its skills, for example a web or Expo app, or a backend that serves a Reactive Data Client app. Otherwise [turn the pack off](#turn-a-pack-off-in-a-claude-projects-cloud-threads); if you only leave out the line, the factory's agents report the pack as missing.
+For a factory project, install `factory@user-kit` instead of `user-kit@user-kit`, which brings `user-kit` with it, and keep the `user-kit-web` line if the project uses any of its skills, as a web app or a backend for a Reactive Data Client app does. Otherwise [turn the pack off](#turn-a-pack-off-in-a-claude-projects-cloud-threads); if you only leave out the line, the factory's agents report the pack as missing.
 
 ### Suggest it to everyone working in a repo
 
