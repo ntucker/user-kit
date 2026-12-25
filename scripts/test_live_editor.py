@@ -33,7 +33,7 @@ def pretend_to_be_unreal(arguments: list[str]) -> None:
     if "FailToStart" in "".join(arguments):
         sys.exit(3)
     if "-SlowToStart" in arguments:
-        time.sleep(8)
+        time.sleep(3)
     did = types.SimpleNamespace(dirty=["M_Rock"], playing=False, stuck=False, live=False, stubborn=False)
 
     unreal = types.ModuleType("unreal")
@@ -143,7 +143,9 @@ class LiveEditor(unittest.TestCase):
         return (self.checkout / "Saved/LiveEditor/editor.log").read_text()
 
     def quiet(self) -> None:
-        time.sleep(7 * MINUTE)
+        """Nothing happened for 7 minutes."""
+        for name in ("used", "editor.log"):
+            os.utime(self.checkout / "Saved/LiveEditor" / name, (time.time() - 7 * MINUTE,) * 2)
 
     def test_opens_once_and_closes_saved(self):
         said = self.start("--", "-MyFlag=two words", "-ExecCmds=stat fps")
@@ -217,7 +219,7 @@ class LiveEditor(unittest.TestCase):
 
     def test_a_command_at_work_keeps_it_open(self):
         self.start()
-        (self.root / "slow.py").write_text(f"import time\ntime.sleep({12 * MINUTE})")
+        (self.root / "slow.py").write_text(f"import os, time\nwhile not os.path.exists({str(self.root / 'go')!r}): time.sleep(0.05)")
         slow = subprocess.Popen(
             [sys.executable, str(SCRIPT), "python", str(self.root / "slow.py")], cwd=self.checkout, env=self.environment,
             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
@@ -227,6 +229,7 @@ class LiveEditor(unittest.TestCase):
         while not list((self.checkout / "Saved/LiveEditor/busy").glob("*")) and time.time() < until:
             time.sleep(0.02)
         self.assertIn("a command is at work", self.run_it("reclaim", fails=True))
+        (self.root / "go").touch()
 
     def test_an_editor_called_without_the_script_is_not_taken_for_unused(self):
         self.start()

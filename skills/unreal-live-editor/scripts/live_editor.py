@@ -415,7 +415,7 @@ def patiently(place: Place, state: dict, work):
             failed = error
     # the process ends a moment after its connection does, and the watcher needs some looks to be sure
     if wait_while(lambda: alive(state["pid"], state["started"]), 4 * MINUTE if failed.is_silent else 5):
-        time.sleep(min(2, MINUTE))  # for the watcher to write down why
+        wait_while(lambda: not place.told.exists() and alive(state["watcher"], state["watcherStarted"]), 10)  # it writes down why
         raise Failed(place.told.read_text() if place.told.exists() else f"the editor ended during this command. Its log: {place.log}")
     if not failed.is_silent:
         raise Failed(str(failed))
@@ -526,7 +526,7 @@ def start_alone(place: Place, args: argparse.Namespace) -> str:
             raise Failed(f"the last editor has ended, but process {state['watcher']}, which watched it, has not")
         time.sleep(min(0.5, MINUTE))  # it is writing down how the editor ended
         state = place.state()
-    if not wait_while(lambda: held_by(place.starting), 5):  # the last one may be about to end
+    if not wait_while(lambda: held_by(place.starting), min(5, 2 * MINUTE)):  # the last one may be about to end
         raise Failed(f"{BUSY}; see {place.folder / 'watcher.log'}")
     if alive(state.get("pid"), state.get("started")):  # nobody watches it any more: it may hold someone's work
         try:
@@ -611,7 +611,7 @@ def watch_alone(place: Place, args: argparse.Namespace) -> None:
         place.save(ready=True)
         why = follow(place, url, process)
         if why:
-            place.told.write_text(why)
+            write_whole(place.told, why)
             print(why, flush=True)
     finally:
         try:
@@ -648,8 +648,9 @@ def follow(place: Place, url: str, process: subprocess.Popen) -> str:
         except OSError:
             now_size = size
         now_used = processor_seconds(tree(process.pid))
-        # a hung editor's idle threads still wake now and then: a hundredth of one core is not work
-        works = sum(max(0, now_used[pid] - used.get(pid, 0)) for pid in now_used) > MINUTE / 100
+        # a hung editor's idle threads still wake now and then: a hundredth of one core is not work,
+        # and neither is one tick of the clock that counts it
+        works = sum(max(0, now_used[pid] - used.get(pid, 0)) for pid in now_used) > max(MINUTE / 100, 0.03)
         silent = 0 if answered else silent + passed
         still = 0 if now_size != size else still + passed
         quiet = 0 if answered or works or now_size != size else quiet + passed
@@ -688,7 +689,7 @@ def kept(place: Place) -> bool:
     return False
 
 
-def why_in_use(place: Place, state: dict) -> str:
+def why_in_use(place: Place, state: dict, editor: Editor) -> str:
     """Why the editor must stay, by its own account; empty when nobody uses it."""
     if command_at_work(place):
         return "a command is at work"
@@ -696,7 +697,6 @@ def why_in_use(place: Place, state: dict) -> str:
         return "it was used a moment ago"
     if kept(place):
         return "its worker asked to keep it, or calls it without this script"
-    editor = Editor(state["url"])
     if playing(editor) and minutes_since(place.used_file) < PLAYING:
         return "a game plays in it"
     if left := unsaved(editor, place):
@@ -718,7 +718,7 @@ def reclaim(place: Place) -> str:
         return quit_editor(place, state)
 
     def must_be_unused() -> None:
-        if why := why_in_use(place, state):
+        if why := why_in_use(place, state, Editor(state["url"])):
             raise Failed(f"in use: {why}")
 
     must_be_unused()
@@ -778,10 +778,12 @@ def compile_live(place: Place) -> str:
 def status(place: Place) -> str:
     state = place.running()
     editor = Editor(state["url"])
-    if not answers(state["url"]):
+    try:
+        playing(editor)  # answers soon, or not at all
+        left = unsaved(editor, place)
+        why = why_in_use(place, state, editor)
+    except NoAnswer:
         return f"Open, but it does not answer now. Its log: {place.log}"
-    left = unsaved(editor, place)
-    why = why_in_use(place, state)
     return "\n".join([
         f"Open. Its log: {place.log}",
         f"Unsaved: {', '.join(left) or 'nothing'}",
