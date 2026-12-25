@@ -51,7 +51,7 @@ differently when it is checked.
 
 The workflow `Game night run` packages `main`, plays every scenario, and compares its speed with the last
 good package. The scheduled project task reads its report and the pictures beside it. It queues one item for
-each scenario that broke, became slower, or shows a defect, naming the merges since the last good
+each scenario that broke, became slower, or shows a defect, unless an open item covers it, naming the merges since the last good
 package; the worker who takes it finds which merge did it. These items land as follow-ups. A run that
 failed, or no report for the newest commit on `main`, is an item too. The comparison stays with the last good
 package until the speed is back. If the person accepts the slower speed, a session on the resource computer

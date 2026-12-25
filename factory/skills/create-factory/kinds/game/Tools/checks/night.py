@@ -147,10 +147,12 @@ def look(project: Path, builds: Path, out: Path, report: dict) -> None:
     good, package = builds / "good.txt", builds / commit
     make_package(project, builds, commit, out / "package.log")
     # `checked` says that a night saw everything play: until then, each night plays the package again
-    if json.loads((package / "built.json").read_text()).get("checked"):
-        report["note"] = "nothing has merged since the last run, which played and compared everything"
-        return
     before = read_commit(good, project, builds)
+    if seen := json.loads((package / "built.json").read_text()).get("checked"):
+        report["note"] = "nothing has merged since the last run, which played and compared everything"
+        if before != commit:  # it was slower, which stays true until it is fixed or accepted
+            report.update(seen)
+        return
     report["since"], report["merges"] = before, newest_first(project, before)
     for path in sorted((project / "Scenarios").glob("*.json")):
         report["scenarios"][path.stem] = play_and_compare(project, builds, out, path, before, commit)
@@ -159,7 +161,7 @@ def look(project: Path, builds: Path, out: Path, report: dict) -> None:
     found = report["scenarios"].values()
     speeds = [each.get("speed", {}) for each in found]
     if all(each["played"] for each in found) and not any("unfinished" in speed for speed in speeds):
-        (package / "built.json").write_text(json.dumps({"commit": commit, "checked": True}))
+        (package / "built.json").write_text(json.dumps({"commit": commit, "checked": {k: report[k] for k in ("since", "merges", "scenarios")}}))
         if not any(speed.get("slower") for speed in speeds):
             good.write_text(commit)
     drop_old(builds, {commit, before})

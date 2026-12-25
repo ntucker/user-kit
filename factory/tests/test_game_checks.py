@@ -204,6 +204,10 @@ class UnrealTest(unittest.TestCase):
             self.assertIn("ratio", look()["scenarios"]["flight"]["speed"], "the next night finishes what one left")
             slower = a_night(12)
             self.assertTrue(slower["scenarios"]["flight"]["speed"]["slower"])
+            self.assertEqual(look()["scenarios"], slower["scenarios"], "a slowdown is told until it is fixed or accepted")
+            (builds / "good.txt").write_text(slower["commit"])
+            self.assertEqual(look()["scenarios"], {})
+            (builds / "good.txt").write_text(first["commit"])
             self.assertEqual((builds / "good.txt").read_text(), first["commit"])
             for ms, result, why in ((1, {"ok": False, "why": "fell"}, "fell"), (2, {"ok": True}, "no frameMsP95")):
                 speed["result"] = result
