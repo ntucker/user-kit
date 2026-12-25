@@ -172,12 +172,25 @@ def judge_log(log: Path, launch: dict) -> None:
         raise Failed("the tests passed but " + ", ".join(problems))
 
 
-def launches(entry: dict) -> list[dict]:
+def launches(entry: dict, where: str = "game.json") -> list[dict]:
     """The launches an entry stands for. One with `tests` is a group, and what it says holds for each of them."""
+    refuse_mistakes(entry, where)
     if "tests" not in entry:
         return [entry]
     shared = {key: value for key, value in entry.items() if key != "tests"}
-    return [with_shared(own, shared) for inner in entry["tests"] for own in launches(inner)]
+    return [with_shared(own, shared) for number, inner in enumerate(entry["tests"], 1) for own in launches(inner, f"{where}, entry {number}")]
+
+
+def refuse_mistakes(entry: dict, where: str) -> None:
+    """Text in place of a list would be judged letter by letter, and a group without launches would go unnoticed."""
+    if not isinstance(entry, dict):
+        raise Failed(f"{where} is not an object")
+    for key in ("names", "args", "logs", "neverLogs"):
+        value = entry.get(key, [])
+        if not isinstance(value, list) or not all(isinstance(text, str) and text for text in value):
+            raise Failed(f"{where}: `{key}` is not a list of texts")
+    if "tests" in entry and not (isinstance(entry["tests"], list) and entry["tests"]):
+        raise Failed(f"{where} names no tests to run: `tests` is not a list with an entry for each launch")
 
 
 def with_shared(own: dict, shared: dict) -> dict:
@@ -234,12 +247,8 @@ def test(uproject: Path, engine: Path, out: Path) -> str:
     empty(out / "tests")
     empty(out / "folders")
     game = json.loads(GAME.read_text(encoding="utf-8"))
-    try:
-        planned = launches(game)
-    except (AttributeError, TypeError) as error:
-        raise Failed(f"game.json has an entry that is not an object, or `args`, `logs` or `neverLogs` that is not a list: {error}") from None
     passed, problems = [], []
-    for number, launch in enumerate(planned, 1):
+    for number, launch in enumerate(launches(game), 1):
         try:
             passed += launch_tests(uproject, engine, launch, out, number)
         except TooLong as error:
@@ -249,8 +258,6 @@ def test(uproject: Path, engine: Path, out: Path) -> str:
             problems.append(f"test launch {number}: {error}")
     if problems:
         raise Failed("\n".join(problems))
-    if not passed:
-        raise Failed("game.json names no tests to run")
     # no failure: game.json is the default branch's, so a pull request that adds a test can't name it yet
     for name in forgotten_tests(uproject.parent, passed, game.get("leftOut", {})):
         print(f"::warning::{name} ran in no launch: name it in game.json, or in its `leftOut` with the reason")

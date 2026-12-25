@@ -305,10 +305,21 @@ class UnrealTest(unittest.TestCase):
 
     def test_a_mistake_in_game_json_is_named(self):
         self.project()
-        for entry in ({"tests": ["Game.Play"]}, {"args": "-game"}, {"neverLogs": "Fatal error"}):
-            self.game_json(entry)
-            with self.subTest(entry), self.assertRaisesRegex(unreal.Failed, "game.json has an entry"):
-                self.one_launch()
+        started = []
+        for entry, words in (
+            ("Game.Play", "entry 2 is not an object"),
+            ({"tests": ["Game.Play"]}, "entry 2, entry 1 is not an object"),
+            ({"tests": {}}, "entry 2 names no tests"),
+            ({"tests": []}, "entry 2 names no tests"),
+            ({"logs": "ready", "tests": [{"logs": "done"}]}, "entry 2: `logs`"),
+            ({"args": [None]}, "entry 2: `args`"),
+            ({"names": "Game.Play"}, "entry 2: `names`"),
+            ({"neverLogs": [""]}, "entry 2: `neverLogs`"),
+        ):
+            self.game_json({}, entry)
+            with self.subTest(entry), self.assertRaisesRegex(unreal.Failed, words):
+                self.one_launch(before=started.append)
+        self.assertEqual(started, [], "no launch is started for a file with a mistake")
 
     def test_a_launch_is_judged_by_its_log_too(self):
         self.project()
