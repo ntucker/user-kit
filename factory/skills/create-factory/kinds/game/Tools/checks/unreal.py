@@ -33,6 +33,7 @@ COMPUTER = Path(os.environ.get("COMPUTER_HOME") or Path.home() / ".factory-compu
 START_UP = 60  # minutes a game may need before its scenario begins: the first run compiles all shaders
 TEST_MINUTES = 60
 TOO_LONG = 124  # what `computer run --minutes` exits with
+CLEAN = ["git", "clean", "-ffdx", "--quiet"]  # on Windows, unlike shutil, it also deletes read-only files
 QUIET = ["-unattended", "-nopause", "-nosplash", "-NoSound", "-NoEpicPortal"]
 
 
@@ -93,20 +94,23 @@ def about_game() -> dict:
 
 def clean(project: Path) -> None:
     """Leave what git has, the compiler's and the engine's caches, and a new copy of what the game restores."""
-    restore = about_game()["restore"]
-    for each in restore:  # game.json comes from the default branch, and a pull request may commit such a folder
+    restores = about_game()["restore"]
+    for each in restores:  # game.json comes from the default branch, and a pull request may commit such a folder
         if subprocess.run(["git", "ls-files", "--", each["folder"]], cwd=project, check=True, capture_output=True).stdout:
             raise Failed(f"git tracks files in {each['folder']}, so game.json on the default branch must stop restoring it first")
-    remove = ["git", "clean", "-ffdx", "--quiet"]  # on Windows, unlike shutil, it also deletes read-only files
-    subprocess.run([*remove, "-e", "Intermediate", "-e", "Binaries", "-e", "DerivedDataCache"], cwd=project, check=True)
-    for each in restore:
-        # with the caches inside it, since an earlier pull request may have changed any of it
-        subprocess.run([*remove, "--", each["folder"]], cwd=project, check=True)
-        program, *rest = each["run"]
-        own = project / program  # Windows would look for it from the caller's folder
-        code = subprocess.run([own if own.is_file() else shutil.which(program) or program, *rest], cwd=project).returncode
-        if code or not (project / each["folder"]).is_dir():
-            raise Failed(f"{each['folder']} was not restored: `{subprocess.list2cmdline(each['run'])}` ended with {code}")
+    subprocess.run([*CLEAN, "-e", "Intermediate", "-e", "Binaries", "-e", "DerivedDataCache"], cwd=project, check=True)
+    for each in restores:
+        restore(project, each["folder"], each["run"])
+
+
+def restore(project: Path, folder: str, command: list[str]) -> None:
+    """Make a folder again from nothing, since an earlier pull request may have changed any of it, caches too."""
+    subprocess.run([*CLEAN, "--", folder], cwd=project, check=True)
+    program, *rest = command
+    own = project / program  # Windows would look for it from the caller's folder
+    code = subprocess.run([own if own.is_file() else shutil.which(program) or program, *rest], cwd=project).returncode
+    if code or not (project / folder).is_dir():
+        raise Failed(f"{folder} was not restored: `{subprocess.list2cmdline(command)}` ended with {code}")
 
 
 def build(uproject: Path, engine: Path, out: Path, game_target: bool) -> None:
@@ -118,18 +122,21 @@ def build(uproject: Path, engine: Path, out: Path, game_target: bool) -> None:
             raise Failed(f"{target} does not compile:\n{tail(log)}")
 
 
+def is_under(path: str, name: str) -> bool:
+    """Whether a test's path is this name or starts with it: `Game.Flight.Dock` is under `Game.Flight`."""
+    return f"{path}.".lower().startswith(f"{name}.".lower())
+
+
 def judge_tests(report: Path, names: list[str]) -> int:
     """How many tests passed, when all did and every name stands for at least one: Unreal says nothing
     of a test it left out."""
-    if not report.is_file():
-        raise Failed("the test run wrote no report")
     try:
         found = json.loads(report.read_text(encoding="utf-8-sig"))
     except ValueError as error:
         raise Failed(f"the test run wrote a report that can't be read: {error}") from None
     ran = [(test["fullTestPath"], test["state"]) for test in found["tests"]]  # one path can have two results
     problems = [f"{path} ended as {state}" for path, state in ran if not state.startswith("Success")]
-    problems += [f"{name} never ran" for name in names if not any(f"{path}.".lower().startswith(f"{name}.".lower()) for path, _ in ran)]
+    problems += [f"{name} never ran" for name in names if not any(is_under(path, name) for path, _ in ran)]
     if not problems:  # the totals must agree with the list
         problems = [f"{found[count]} tests counted as {count}" for count in ("failed", "notRun", "inProcess") if found.get(count)]
     if problems:
@@ -137,18 +144,19 @@ def judge_tests(report: Path, names: list[str]) -> int:
     return len(ran)
 
 
-def launch_tests(uproject: Path, engine: Path, launch: dict, log: Path, report: Path) -> int:
+def launch_tests(uproject: Path, engine: Path, launch: dict, log: Path, reports: Path) -> int:
     names = launch.get("names") or [uproject.stem]
     where = {"editor": [], "game": ["-game"]}[launch["in"]]
     kind, view, minutes = ("picture", "-RenderOffscreen", START_UP + TEST_MINUTES) if launch["draws"] else ("headless", "-NullRHI", TEST_MINUTES)
     command = [
         engine / "Engine/Binaries/Win64/UnrealEditor-Cmd.exe", uproject, *launch.get("args", []), *where, f"-ExecCmds=Automation RunTests {'+'.join(names)}; Quit", "-TestExit=Automation Test Queue Empty",
-        f"-ReportExportPath={report}", view, *QUIET, "-stdout", "-FullStdOutLogOutput",
+        f"-ReportExportPath={reports}", view, *QUIET, "-stdout", "-FullStdOutLogOutput",
     ]
     code = run(kind, command, uproject.parent, log, minutes)
-    if code and not (report / "index.json").is_file():
-        raise Failed(f"the engine ended with {code} before it wrote a report:\n{tail(log)}")
-    passed = judge_tests(report / "index.json", names)
+    report = reports / "index.json"
+    if not report.is_file():
+        raise Failed(f"the engine ended with {code} and wrote no report:\n{tail(log)}")
+    passed = judge_tests(report, names)
     if code:
         raise Failed(f"the tests passed but the engine ended with {code}:\n{tail(log)}")
     return passed

@@ -213,55 +213,75 @@ class UnrealTest(unittest.TestCase):
             with self.assertRaisesRegex(unreal.Failed, r"(?s)launch 1: .*Game.One ended as Fail.*launch 2: .*Game.Sky.One ended as Skipped"):
                 look()
             states["crash"] = True
-            with self.assertRaisesRegex(unreal.Failed, r"(?s)ended with 3 before.*no GPU"):
+            with self.assertRaisesRegex(unreal.Failed, r"(?s)ended with 3 and wrote no report.*no GPU"):
                 look()
             self.about()
             with self.assertRaisesRegex(unreal.Failed, "names no tests"):
                 look()
 
-    def test_a_clean_restores_what_git_leaves_out(self):
+    def project_with_a_vendor_folder(self):
+        """A checkout whose `Plugins/Vendor` git ignores, after a run for another pull request."""
         project = self.folder / "p"
-        (project / "Source").mkdir(parents=True)
+        project.mkdir()
         git(project, "init", "-q", "-b", "main")
         (project / ".gitignore").write_text("/Plugins/Vendor/\n")
-        # like an installer that never writes over a file
-        (project / "install.py").write_text("import pathlib\nd=pathlib.Path('Plugins/Vendor/Binaries')\nd.mkdir(parents=True)\n(d/'x.dll').open('x').write('new')\n")
-        git(project, "add", "-A")
-        git(project, "commit", "-qm", "x")
-        left = {name: project / name for name in ("Plugins/Vendor/Binaries/x.dll", "Plugins/Vendor/Source/x.cpp", "Binaries/Game.dll", "Saved/log.txt")}
-        for path in left.values():
-            path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_text("an earlier pull request's")
-        self.about(restore=[{"folder": "Plugins/Vendor", "run": [sys.executable, "install.py"]}])
-        for _ in range(2):
-            unreal.clean(project)
-            self.assertEqual({name for name, path in left.items() if path.exists()}, {"Plugins/Vendor/Binaries/x.dll", "Binaries/Game.dll"})
-            self.assertEqual(left["Plugins/Vendor/Binaries/x.dll"].read_text(), "new")
         (project / "Game.uproject").write_text("{}")
         git(project, "add", "-A")
+        git(project, "commit", "-qm", "x")
+        for name in ("Plugins/Vendor/Binaries/x.dll", "Plugins/Vendor/Source/x.cpp", "Binaries/Game.dll", "Saved/log.txt"):
+            (project / name).parent.mkdir(parents=True, exist_ok=True)
+            (project / name).write_text("an earlier pull request's")
+        return project
+
+    def restore_vendor_with(self, *command):
+        self.about(restore=[{"folder": "Plugins/Vendor", "run": command}])
+
+    def files(self, project):
+        return {path.relative_to(project).as_posix() for path in project.rglob("*") if path.is_file() and ".git" not in path.parts}
+
+    def test_a_clean_restores_what_git_leaves_out(self):
+        project = self.project_with_a_vendor_folder()
+        never_overwrites = "import pathlib; d = pathlib.Path('Plugins/Vendor/Binaries'); d.mkdir(parents=True); (d / 'x.dll').open('x').write('new')"
+        self.restore_vendor_with(sys.executable, "-c", never_overwrites)
+        for _ in range(2):
+            unreal.clean(project)
+            self.assertEqual(self.files(project), {".gitignore", "Game.uproject", "Binaries/Game.dll", "Plugins/Vendor/Binaries/x.dll"})
+            self.assertEqual((project / "Plugins/Vendor/Binaries/x.dll").read_text(), "new")
+
+    def test_a_restore_that_makes_nothing_fails(self):
+        project = self.project_with_a_vendor_folder()
+        for script in ("raise SystemExit(3)", "pass"):
+            self.restore_vendor_with(sys.executable, "-c", script)
+            with self.assertRaisesRegex(unreal.Failed, "Plugins/Vendor was not restored"):
+                unreal.clean(project)
+
+    def test_a_clean_never_replaces_what_git_tracks(self):
+        project = self.project_with_a_vendor_folder()
+        git(project, "add", "-f", "Plugins/Vendor/Source/x.cpp")
+        before = self.files(project)
+        self.restore_vendor_with(sys.executable, "-c", "raise SystemExit('started')")
+        with self.assertRaisesRegex(unreal.Failed, "git tracks files in Plugins/Vendor"):
+            unreal.clean(project)
+        self.assertEqual(self.files(project), before)
+
+    def test_a_clean_removes_a_second_project_file(self):
+        project = self.project_with_a_vendor_folder()
+        self.about()
         (project / "Backup.uproject").write_text("{}")
         with mock.patch.object(sys, "argv", ["unreal.py", "clean", "--project", str(project)]):
             self.assertEqual(unreal.main(), 0)
         self.assertEqual(unreal.project_file(project).name, "Game.uproject")
-        git(project, "add", "-f", "Plugins/Vendor/Binaries/x.dll")
-        left["Saved/log.txt"].parent.mkdir(exist_ok=True)
-        left["Saved/log.txt"].write_text("x")
-        self.about(restore=[{"folder": "Plugins/Vendor", "run": [sys.executable, "-c", "raise SystemExit('started')"]}])
-        with self.assertRaisesRegex(unreal.Failed, "git tracks files in Plugins/Vendor"):
+
+    @unittest.skipIf(os.name == "nt", "the stand-in program is a Unix script")
+    def test_a_restore_can_use_a_program_of_the_games_own(self):
+        project = self.project_with_a_vendor_folder()
+        (project / "make").write_text("#!/bin/sh\nmkdir -p Plugins/Vendor\n")
+        (project / "make").chmod(0o755)
+        git(project, "add", "make")
+        self.restore_vendor_with("make")
+        with mock.patch.object(unreal.subprocess, "run", wraps=subprocess.run) as started:
             unreal.clean(project)
-        self.assertTrue(left["Plugins/Vendor/Binaries/x.dll"].exists() and left["Saved/log.txt"].exists(), "it refuses before it deletes anything")
-        git(project, "rm", "-q", "--cached", "Plugins/Vendor/Binaries/x.dll")
-        if os.name != "nt":  # a program of the game's own, found from any folder
-            (project / "make").write_text("#!/bin/sh\nmkdir -p Plugins/Vendor\n")
-            (project / "make").chmod(0o755)
-            git(project, "add", "make")
-            self.about(restore=[{"folder": "Plugins/Vendor", "run": ["make"]}])
-            unreal.clean(project)
-            self.assertTrue((project / "Plugins/Vendor").is_dir())
-        for script in ("raise SystemExit(3)", "pass"):  # it fails, or makes nothing
-            self.about(restore=[{"folder": "Plugins/Vendor", "run": [sys.executable, "-c", script]}])
-            with self.assertRaisesRegex(unreal.Failed, "Plugins/Vendor was not restored"):
-                unreal.clean(project)
+        self.assertEqual(started.call_args.args[0], [project / "make"], "by its full path, wherever the caller is")
 
     def test_a_capture_needs_a_picture_and_the_games_own_ok(self):
         judge = lambda: unreal.judge_capture(self.folder, "flight")
