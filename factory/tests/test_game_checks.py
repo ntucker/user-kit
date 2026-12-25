@@ -24,6 +24,11 @@ def git(cwd, *args):
     return subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false", *args], cwd=cwd, check=True, capture_output=True, text=True).stdout.strip()
 
 
+def write(path, text="x"):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text)
+
+
 class PlanTest(unittest.TestCase):
     def setUp(self):
         folder = tempfile.TemporaryDirectory()
@@ -55,9 +60,7 @@ class PlanTest(unittest.TestCase):
         return " ".join(f"{name}.{plan.checks_version()}" for name in names.split())
 
     def write(self, name, text="x"):
-        path = self.repo / name
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(text)
+        write(self.repo / name, text)
 
     def commit(self, *names):
         for name in names:
@@ -180,21 +183,21 @@ class UnrealTest(unittest.TestCase):
         with self.assertRaisesRegex(unreal.Failed, "can't be read"):
             unreal.judge_tests(cut_off, ["Game"])
 
-    def about(self, **said):
+    def launches(self, *tests):
         path = self.folder / "game.json"
-        path.write_text(json.dumps({"tests": [], "restore": [], **said}))
+        path.write_text(json.dumps({"tests": tests}))
         patch = mock.patch.object(unreal, "GAME", path)
         patch.start()
         self.addCleanup(patch.stop)
 
     def test_every_launch_runs_its_tests_in_its_own_way(self):
-        self.about(tests=[{"in": "editor", "draws": False}, {"in": "game", "draws": True, "names": ["Game.Play", "Game.Sky"], "args": ["/Game/Sea?Calm", "-Fast"]}])
-        states, started = {}, []
+        self.launches({"draws": False}, {"draws": True, "names": ["Game.Play", "Game.Sky"], "args": ["/Game/Sea?Calm", "-game"]})
+        states, started, after_project = {}, [], []
 
         def run(kind, command, cwd, log, minutes):
             command = [str(part) for part in command]
-            self.assertEqual("/Game/Sea?Calm" in command, command[2] == "/Game/Sea?Calm", "Unreal opens a map only right after the project")
-            started.append((kind, [part for part in ("-game", "-NullRHI", "-RenderOffscreen", "-Fast") if part in command]))
+            after_project.append(command[2])
+            started.append((kind, [part for part in ("-game", "-NullRHI", "-RenderOffscreen") if part in command]))
             log.parent.mkdir(exist_ok=True)
             log.write_text("Fatal error: no GPU")
             if "crash" in states:
@@ -208,98 +211,53 @@ class UnrealTest(unittest.TestCase):
         look = lambda: unreal.test(self.folder / "Game.uproject", self.folder, self.folder / "out")
         with mock.patch.object(unreal, "run", run):
             self.assertEqual(look(), "3 tests passed")
-            self.assertEqual(started, [("headless", ["-NullRHI"]), ("picture", ["-game", "-RenderOffscreen", "-Fast"])])
+            self.assertEqual(started, [("headless", ["-NullRHI"]), ("picture", ["-game", "-RenderOffscreen"])])
+            self.assertEqual(after_project[1], "/Game/Sea?Calm", "Unreal opens a map only right after the project")
             states.update({"Game": "Fail", "Game.Sky": "Skipped"})
             with self.assertRaisesRegex(unreal.Failed, r"(?s)launch 1: .*Game.One ended as Fail.*launch 2: .*Game.Sky.One ended as Skipped"):
                 look()
             states["crash"] = True
             with self.assertRaisesRegex(unreal.Failed, r"(?s)ended with 3 and wrote no report.*no GPU"):
                 look()
-            self.about()
+            self.launches()
             with self.assertRaisesRegex(unreal.Failed, "names no tests"):
                 look()
 
-    def project_with_a_vendor_folder(self):
-        """A checkout whose `Plugins/Vendor` git ignores, after a run for another pull request."""
+    def project(self, **scripts):
+        """A game in git, with its own `Tools/<name>.py` files."""
         project = self.folder / "p"
-        project.mkdir()
+        write(project / "Game.uproject", "{}")
+        for name, text in scripts.items():
+            write(project / f"Tools/{name}.py", text)
         git(project, "init", "-q", "-b", "main")
-        (project / ".gitignore").write_text("/Plugins/Vendor/\n")
-        (project / "Game.uproject").write_text("{}")
         git(project, "add", "-A")
         git(project, "commit", "-qm", "x")
-        for name in ("Plugins/Vendor/Binaries/x.dll", "Plugins/Vendor/Source/x.cpp", "Binaries/Game.dll", "Saved/log.txt"):
-            (project / name).parent.mkdir(parents=True, exist_ok=True)
-            (project / name).write_text("an earlier pull request's")
         return project
 
-    def restore_vendor_with(self, *command):
-        self.about(restore=[{"folder": "Plugins/Vendor", "run": command}])
-
-    def program(self, path):
-        """A program that makes the vendor's folder where it is started."""
-        path.parent.mkdir(parents=True)
-        path.write_text("#!/bin/sh\nmkdir -p Plugins/Vendor\n")
-        path.chmod(0o755)
-
-    def files(self, project):
-        return {path.relative_to(project).as_posix() for path in project.rglob("*") if path.is_file() and ".git" not in path.parts}
-
-    def test_a_clean_restores_what_git_leaves_out(self):
-        project = self.project_with_a_vendor_folder()
-        never_overwrites = "import pathlib; d = pathlib.Path('Plugins/Vendor/Binaries'); d.mkdir(parents=True); (d / 'x.dll').open('x').write('new')"
-        self.restore_vendor_with(sys.executable, "-c", never_overwrites)
-        for _ in range(2):
-            unreal.clean(project)
-            self.assertEqual(self.files(project), {".gitignore", "Game.uproject", "Binaries/Game.dll", "Plugins/Vendor/Binaries/x.dll"})
-            self.assertEqual((project / "Plugins/Vendor/Binaries/x.dll").read_text(), "new")
-
-    def test_a_restore_that_makes_nothing_fails(self):
-        project = self.project_with_a_vendor_folder()
-        for script in ("raise SystemExit(3)", "pass"):
-            self.restore_vendor_with(sys.executable, "-c", script)
-            with self.assertRaisesRegex(unreal.Failed, "Plugins/Vendor was not restored"):
-                unreal.clean(project)
-
-    def test_a_clean_never_replaces_what_git_tracks(self):
-        project = self.project_with_a_vendor_folder()
-        git(project, "add", "-f", "Plugins/Vendor/Source/x.cpp")
-        before = self.files(project)
-        self.restore_vendor_with(sys.executable, "-c", "raise SystemExit('started')")
-        with self.assertRaisesRegex(unreal.Failed, "git tracks files in Plugins/Vendor"):
-            unreal.clean(project)
-        self.assertEqual(self.files(project), before)
-
-    def test_a_clean_removes_a_second_project_file(self):
-        project = self.project_with_a_vendor_folder()
-        self.about()
-        (project / "Backup.uproject").write_text("{}")
+    def test_a_clean_leaves_only_what_git_has_and_its_caches(self):
+        project = self.project()
+        write(project / "Plugins/Ours/Ours.uplugin", "{}")
+        git(project, "add", "-A")
+        tracked = {"Game.uproject", "Plugins/Ours/Ours.uplugin"}
+        caches = {"Binaries/Game.dll", "Intermediate/x.obj", "Plugins/Ours/Binaries/Ours.dll"}
+        others = {"Backup.uproject", "Saved/log.txt", "Content/New/Binaries/x", "Plugins/Vendor/Vendor.uplugin", "Plugins/Vendor/Binaries/x.dll"}
+        for name in caches | others:
+            write(project / name)
         with mock.patch.object(sys, "argv", ["unreal.py", "clean", "--project", str(project)]):
             self.assertEqual(unreal.main(), 0)
-        self.assertEqual(unreal.project_file(project).name, "Game.uproject")
+        self.assertEqual({path.relative_to(project).as_posix() for path in project.rglob("*") if path.is_file() and ".git" not in path.parts}, tracked | caches)
 
-    @unittest.skipIf(os.name == "nt", "the stand-in program is a Unix script")
-    def test_a_restore_can_use_a_program_of_the_games_own(self):
-        project = self.project_with_a_vendor_folder()
-        self.program(project / "Tools/make")
-        git(project, "add", "Tools")
-        self.restore_vendor_with("Tools/make")
-        with mock.patch.object(unreal.subprocess, "run", wraps=subprocess.run) as started:
+    def test_a_clean_lets_the_game_restore_what_git_leaves_out(self):
+        never_overwrites = "import pathlib; d = pathlib.Path('Plugins/Vendor/Binaries'); d.mkdir(parents=True); (d / 'x.dll').write_text('new')"
+        project = self.project(restore=never_overwrites)
+        write(project / "Plugins/Vendor/Binaries/x.dll", "an earlier pull request's")
+        for _ in range(2):
             unreal.clean(project)
-        self.assertEqual(started.call_args.args[0], [str(project / "Tools/make")], "by its full path, wherever the caller is")
+            self.assertEqual((project / "Plugins/Vendor/Binaries/x.dll").read_text(), "new")
 
-    @unittest.skipIf(os.name == "nt", "the program is a Unix script")
-    def test_a_restore_never_uses_the_program_of_the_callers_folder(self):
-        project, caller = self.project_with_a_vendor_folder(), self.folder / "caller"
-        self.program(caller / "Tools/make")
-        self.addCleanup(os.chdir, os.getcwd())
-        os.chdir(caller)
-        self.restore_vendor_with("Tools/make")
-        with self.assertRaisesRegex(unreal.Failed, "no Tools/make in this checkout"):
-            unreal.clean(project)
-        self.restore_vendor_with("no-such-program")
-        with self.assertRaisesRegex(unreal.Failed, "no no-such-program on PATH"):
-            unreal.clean(project)
+    def test_a_restore_that_fails_fails_the_check(self):
+        with self.assertRaisesRegex(unreal.Failed, "restore.py ended with 3"):
+            unreal.clean(self.project(restore="raise SystemExit(3)"))
 
     def test_a_capture_needs_a_picture_and_the_games_own_ok(self):
         judge = lambda: unreal.judge_capture(self.folder, "flight")
@@ -426,12 +384,7 @@ class UnrealTest(unittest.TestCase):
         self.assertIn("frame time 10.0 to 10.1 ms", night.as_text(fixed))
 
     def test_a_night_that_fails_still_reports(self):
-        project = self.folder / "p"
-        project.mkdir()
-        git(project, "init", "-q", "-b", "main")
-        (project / "Game.uproject").write_text("{}")
-        git(project, "add", "-A")
-        git(project, "commit", "-qm", "x")
+        project = self.project()
         done = subprocess.run([sys.executable, CHECKS / "night.py", "--project", project, "--builds", self.folder / "b", "--out", self.folder / "o"], capture_output=True, text=True)
         self.assertEqual(done.returncode, 1, done.stderr)
         report = json.loads((self.folder / "o/report.json").read_text())

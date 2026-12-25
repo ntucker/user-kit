@@ -1,7 +1,6 @@
 {
-  "//": "What the checks need to know about this game. `tests`: each way Unreal is started for the automation tests. `in` is `editor` or `game`, and `draws` is true for tests that need a picture. `names` lists the tests to run by their path or its first parts, so `Game.Flight` includes `Game.Flight.Dock` (without it, all under the project's name), and `args` adds options, after the map to open if there is one. Unreal leaves out a test that a launch can't run without saying so: name it in one that can. `restore`: folders the game needs that are not in git. A clean deletes each `folder`, and `run`, a command started in the checkout, must make it again. A program with a folder in its name, such as `Tools/restore.exe` or `./restore.exe`, is the checkout's; any other is looked up on PATH.",
+  "//": "How the checks start Unreal for this game's automation tests, one entry for each start. `draws` is true for tests that need a picture. `names` lists the tests to run by their path or its first parts, so `Game.Flight` includes `Game.Flight.Dock` (without it, all under the project's name). `args` adds options: the map to open comes first, if there is one, and `-game` runs the game instead of the editor. Unreal leaves out a test that a start can't run without saying so: name it in one that can.",
   "tests": [
-    {"in": "editor", "draws": false}
-  ],
-  "restore": []
+    {"draws": false}
+  ]
 }

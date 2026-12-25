@@ -51,7 +51,8 @@ In the repository's own copies, since the shared text fits an app:
 - `PROJECTS.md`, "PR descriptions": replace the line on visible UI changes with "A change that can be seen or heard names its scenarios ([Game process](.agents/projects/game.md))."
 - `PROJECTS.md`, "Roles and models", and `.agents/projects/setup.md`, steps 4 and 5: the game pack, `user-kit-gamedev`, in place of the web pack.
 - `.agents/projects/setup.md`: before "Limited resources", which needs what it installs, add the step "Do Project setup in [Game process](game.md)", and number the steps again.
-- `Tools/checks/game.json`: how Unreal must be started for the game's tests, and what restores a folder the game needs that is not in git, such as a licensed plugin.
+- `Tools/checks/game.json`: how Unreal must be started for the game's tests.
+- `Tools/restore.py`, only when the game needs something that is not in git, such as a licensed plugin: makes it again. Every check runs it in the checkout, after deleting what git does not track.
 - `docs/contributing-with-claude.md`: the same pack in the setup script.
 
 ## In the pull request

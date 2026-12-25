@@ -14,7 +14,7 @@ permissions:
 
 concurrency:
   # a repeated run may be for an older commit, so it has a group of its own and takes no other run's place
-  group: game-${{ github.event.pull_request.number }}${{ github.run_attempt > 1 && format('-again-{0}', github.run_id) || '' }}
+  group: game-${{ github.event.pull_request.number }}-${{ github.run_attempt > 1 && github.run_id || 'first' }}
   cancel-in-progress: ${{ github.event.action != 'edited' }} # a new description must not end a capture
 
 jobs:
@@ -74,9 +74,10 @@ jobs:
       # a newer commit does not cancel a repeated run, which may also use a plan from before that commit
       - env:
           GH_TOKEN: ${{ github.token }}
+          PULL: ${{ github.event.pull_request.url }}
           HEAD: ${{ github.event.pull_request.head.sha }}
         run: |
-          $pull = Invoke-RestMethod "$env:GITHUB_API_URL/repos/$env:GITHUB_REPOSITORY/pulls/${{ github.event.pull_request.number }}" -Headers @{ Authorization = "Bearer $env:GH_TOKEN" }
+          $pull = Invoke-RestMethod $env:PULL -Headers @{ Authorization = "Bearer $env:GH_TOKEN" }
           if ($pull.head.sha -ne $env:HEAD) { "::error::the pull request is now at $($pull.head.sha), so this run for $env:HEAD stops"; exit 1 }
       - uses: actions/checkout@v6
         with:
