@@ -55,7 +55,7 @@ LIVE = "LiveCodingToolset.LiveCodingToolset"
 STARTS_PLAY = re.compile(r"(?!Is|Stop|End|Get).*(?:PIE|PlayIn|Simulate)")
 ADDRESS_KEEP = 60  # minutes an editor stays after `address`, for calls this script can't see
 VIEW = "1280x540"
-NO_VIEW_MIB = 7168  # memory at its peak when it draws nothing; with a picture, the computer's own number for editors
+NO_VIEW_MIB = 7168  # reserved when it draws nothing: a cautious figure, 2.4 to 2.9 GiB was seen in use; with a picture, the computer's own number for editors
 # a server that every editor on the computer shares, though one of them started it
 FOR_ALL = ("zenserver.exe",)
 BUSY = "another `start` is at work in this checkout, or its editor is just closing"
