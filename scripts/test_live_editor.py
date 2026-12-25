@@ -305,12 +305,15 @@ class LiveEditor(unittest.TestCase):
     def test_a_start_that_was_cut_off_is_not_started_again_beside_it(self):
         self.addCleanup(subprocess.run, [sys.executable, str(SCRIPT), "stop"], cwd=self.checkout, env=self.environment, capture_output=True)
         folder = self.checkout / "Saved/LiveEditor"
-        first = subprocess.Popen([sys.executable, str(SCRIPT), "start", "--editor", str(self.editor), "--", "-SlowToStart"], cwd=self.checkout, env=self.environment, stderr=subprocess.DEVNULL)
+        first = subprocess.Popen([sys.executable, str(SCRIPT), "start", "--item", "game/1", "--editor", str(self.editor), "--", "-SlowToStart"], cwd=self.checkout, env=self.environment, stderr=subprocess.DEVNULL)
         until = time.time() + 20
         while not (folder / "starting").exists() and time.time() < until:
             time.sleep(0.02)
         first.kill(), first.wait()
         self.assertIn("another `start`", self.run_it("start", "--editor", str(self.editor), fails=True))
+        while not json.loads((folder / "state.json").read_text()).get("ready") and time.time() < until:
+            time.sleep(0.05)
+        self.assertIn("already open for game/1", self.run_it("start", "--item", "game/2", fails=True))
 
     @unittest.skipUnless(COMPUTER.exists(), "the `computer` command is not in this checkout")
     def test_on_a_shared_computer_it_starts_while_nothing_compiles(self):
@@ -342,7 +345,7 @@ class LiveEditor(unittest.TestCase):
         self.assertIn("already open for game/1", self.run_it("start", "--item", "game/2", fails=True))
         self.python("import unreal\nunreal.did.stubborn = True")
         self.assertIn("M_Rock", self.run_it("reclaim", COMPUTER_RECLAIM="released", fails=True))
-        self.assertIn("not all saved", (self.checkout / "Saved/LiveEditor/ended.txt").read_text())
+        self.assertIn("not everything was saved", (self.checkout / "Saved/LiveEditor/ended.txt").read_text())
         self.python("import unreal\nunreal.did.stubborn = False")
         self.assertIn("Saved and closed", self.run_it("reclaim", COMPUTER_RECLAIM="released"))
 
@@ -396,13 +399,16 @@ class Watching(unittest.TestCase):
                 place.log.unlink()
             raise subprocess.TimeoutExpired("editor", 1)
 
-        def answers(_):
+        def playing(*_):
+            if "x" in looks[minute]:
+                raise script.Failed("the tool failed")
             if "e" in looks[minute]:
                 raise RuntimeError("something nobody thought of")
-            return "a" in looks[minute]
+            if "a" not in looks[minute]:
+                raise script.NoAnswer(OSError())
 
         process = types.SimpleNamespace(pid=1, wait=wait)
-        with mock.patch.multiple(script, answers=answers, tree=lambda pid: [pid], processor_seconds=lambda _: {} if "c" in looks[minute] else {1: work[0]}), mock.patch.object(script.time, "time", lambda: clock[0]):
+        with mock.patch.multiple(script, playing=playing, Editor=lambda _: None, tree=lambda pid: [pid], processor_seconds=lambda _: {} if "c" in looks[minute] else {1: work[0]}), mock.patch.object(script.time, "time", lambda: clock[0]):
             return minute if script.follow(place, "", process) else None
 
     def test_only_five_quiet_minutes_in_a_row_are_a_hang(self):
@@ -411,6 +417,7 @@ class Watching(unittest.TestCase):
         self.assertIsNone(self.ends_after(["a", "", "", "", "", "w", "", "", "", "", "l"]))
         self.assertIsNone(self.ends_after(["a", "?", "a"]), "a log that can't be read ends nothing")
         self.assertIsNone(self.ends_after(["a", "", "", "", "", "?", "a"]), "nor does it count as the last quiet minute")
+        self.assertIsNone(self.ends_after(["a"] + ["x"] * 10), "an editor that says what is wrong is no hung one")
         self.assertIsNone(self.ends_after(["a", "e", "a"]), "nor does an error in the look itself")
         self.assertIsNone(self.ends_after(["a", "", "", "", "", "c", "a"]), "nor does processor time that can't be read")
 

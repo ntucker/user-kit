@@ -483,13 +483,14 @@ def computer_job(kind: str, options: list[str], command: list[str]) -> list[str]
 def watch_command(args: argparse.Namespace, port: int) -> list[str]:
     """The command that opens the editor and stays with it, as a job of the shared computer where there is one."""
     watch = [*THIS, "watch", "--view", args.view, "--port", str(port), "--max-fps", str(args.max_fps)]
-    watch += [*(["--editor", args.editor] if args.editor else []), "--", *args.flags]
+    item = ["--item", args.item] if args.item else []
+    watch += [*item, *(["--editor", args.editor] if args.editor else []), "--", *args.flags]
     if not has_computer():
         return watch
     memory, gpu = args.memory_mib, args.gpu_mib
     if args.view == "none":
         memory, gpu = NO_VIEW_MIB if memory is None else memory, gpu or 0
-    options = ["--reclaim", json.dumps([*THIS, "reclaim"]), *(["--item", args.item] if args.item else [])]
+    options = ["--reclaim", json.dumps([*THIS, "reclaim"]), *item]
     for flag, size in (("--memory-mib", memory), ("--gpu-mib", gpu)):
         options += [] if size is None else [flag, str(size)]
     return computer_job("editor", options, watch)
@@ -523,8 +524,8 @@ def start_alone(place: Place, args: argparse.Namespace) -> str:
             if state.get("ready"):
                 if args.view not in (None, state["view"]):
                     raise Failed(f"already open, with --view {state['view']}: `stop` it first, or use it as it is")
-                if args.item and state.get("item") not in (None, args.item):
-                    raise Failed(f"already open for {state['item']}, and closes when that ends: `stop` it first")
+                if args.item and state.get("item") != args.item:
+                    raise Failed(f"already open for {state.get('item') or 'no item'}, so it would not close with {args.item}: `stop` it first")
                 return "Already open."
             break
         if time.time() > until:
@@ -545,6 +546,8 @@ def start_alone(place: Place, args: argparse.Namespace) -> str:
     with socket.socket() as probe:
         if probe.connect_ex(("127.0.0.1", port)) == 0:
             raise Failed(f"port {port} is taken: pass --port")
+    if place.told.exists():
+        print(place.told.read_text(), file=sys.stderr, flush=True)  # else nobody would see it
     for old in (place.state_file, place.log, place.told, place.keep_file):
         old.unlink(missing_ok=True)
     holder = leave_running(watch_command(args, port), place.project.parent, place.folder / "watcher.log")
@@ -559,7 +562,6 @@ def start_alone(place: Place, args: argparse.Namespace) -> str:
             print(last, file=sys.stderr, flush=True)
             told = last
         time.sleep(min(1, MINUTE))
-    place.save(item=args.item)
     alone = args.item and not has_computer()
     return f"Ready. Its log: {place.log}" + ("\nThis computer has no `computer` command to close it with its item: `stop` it yourself." if alone else "")
 
@@ -604,7 +606,7 @@ def watch_alone(place: Place, args: argparse.Namespace) -> None:
         with compiler_held(place):
             process = subprocess.Popen(editor_command(place, args), cwd=place.project.parent)
             mine, its = times(os.getpid()), times(process.pid)
-            place.save(watcher=os.getpid(), watcherStarted=mine and mine[0], pid=process.pid, started=its and its[0], url=url, view=args.view, ready=False)
+            place.save(watcher=os.getpid(), watcherStarted=mine and mine[0], pid=process.pid, started=its and its[0], url=url, view=args.view, item=args.item, ready=False)
             until = time.time() + READY_WITHIN * MINUTE
             # its server is up before it takes calls, so only a real answer counts
             while not answers(url):
@@ -635,11 +637,13 @@ def opened(place: Place, url: str) -> bool:
     return f"Starting MCP server on port {port}" in (place.log.read_text(errors="replace") if place.log.exists() else "")
 
 
-def answers(url: str) -> bool:
+def answers(url: str, an_error_counts: bool = False) -> bool:
     try:
         playing(Editor(url), min(20, MINUTE))
         return True
-    except (NoAnswer, Failed):
+    except Failed:  # it said that something is wrong, which a hung one can't
+        return an_error_counts
+    except NoAnswer:
         return False
 
 
@@ -658,7 +662,7 @@ def follow(place: Place, url: str, process: subprocess.Popen) -> str:
         # while the computer slept nobody could answer, so one look never counts for more than two minutes
         passed, looked = min(2, (time.time() - looked) / MINUTE), time.time()
         try:
-            answered = answers(url)
+            answered = answers(url, an_error_counts=True)
             now_size, now_used = place.log.stat().st_size, processor_seconds(tree(process.pid))
             if process.pid not in now_used:
                 raise OSError("no processor time of the editor")
@@ -699,6 +703,7 @@ def quit_editor(place: Place, whatever_runs: bool) -> str:
 def save_and_quit(place: Place, state: dict) -> str:
     editor = Editor(state["url"])
     save_all(editor, place, "it stays open")
+    place.told.unlink(missing_ok=True)  # an earlier try may have failed
     with contextlib.suppress(NoAnswer, Failed):  # it drops the connection as it quits
         editor.tool(APP, "ExitEditor")
     if not wait_while(lambda: alive(state["pid"], state["started"]), MINUTE):
@@ -747,7 +752,7 @@ def reclaim(place: Place) -> str:
         try:
             return quit_editor(place, whatever_runs=True)  # `computer` ends it in a minute, so better saved than not
         except (Failed, NoAnswer) as error:
-            write_whole(place.told, f"The last editor was ended with its item, not all saved: {error}")
+            write_whole(place.told, f"The last editor's item ended, and not everything was saved: {error}")
             raise
 
     def must_be_unused() -> dict:
@@ -853,8 +858,8 @@ def main() -> int:
         each.add_argument("--port", type=int)
         each.add_argument("--max-fps", type=int, default=30)
         each.add_argument("--editor", help="the editor program, when it isn't the installed one the project names")
+        each.add_argument("--item", help="<project>/<number> of the work item it belongs to")
         if name == "start":
-            each.add_argument("--item", help="<project>/<number> of the work item it belongs to")
             for size in ("--memory-mib", "--gpu-mib"):
                 each.add_argument(size, type=int, help="for the `computer` command: what the editor takes at its peak, when that isn't its number for editors")
         each.add_argument("flags", nargs="*", help="after --: more flags for the editor")
