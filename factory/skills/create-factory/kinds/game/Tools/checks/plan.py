@@ -28,7 +28,7 @@ NOT_SAID = re.compile(r"<!--.*?(?:-->|\Z)|^ {0,3}(`{3,}|~{3,}).*?(?:^ {0,3}\1|\Z
 NAME = re.compile(r"^[a-z0-9][a-z0-9-]*$")
 WORKFLOW = "game.yml"
 CHECKS = Path(__file__).parent
-NOT_COMPILED = ("Content/*", "Plugins/*/Content/*", "Config/*", "Scenarios/*")  # all else may be, such as headers in a folder of the game's own
+NOT_COMPILED = ("Content/*", "Scenarios/*")  # all else may be, such as a header in a folder of the game's own; a build with nothing to do is quick
 
 
 class Refused(Exception):

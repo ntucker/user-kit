@@ -37,7 +37,7 @@ START_UP = 60  # minutes a game may need before its scenario begins: the first r
 TEST_MINUTES = 60
 TOO_LONG = 124  # what `computer run --minutes` exits with
 # a test's whole path, as the macros of Unreal's automation tests and specs take it
-TEST = re.compile(r'\b(?:IMPLEMENT_\w*AUTOMATION_TEST\w*|(?:BEGIN_)?DEFINE_SPEC)\s*\([^;"]*"([^"]*[^".])"')
+TEST = re.compile(r'\b(?:IMPLEMENT_\w*AUTOMATION_TEST\w*|(?:BEGIN_)?DEFINE_SPEC)\s*\([^;")]*"([^".\n][^"\n]*[^".\n])"')
 QUIET = ["-unattended", "-nopause", "-nosplash", "-NoSound", "-NoEpicPortal"]
 
 
@@ -164,6 +164,7 @@ def judge_tests(report: Path, names: list[str]) -> list[str]:
 
 
 def judge_log(log: Path, launch: dict) -> None:
+    """Fail when the log lacks a text in `logs` or has one in `neverLogs`."""
     said = log.read_text(encoding="utf-8", errors="replace")
     problems = [f"its log lacks {text!r}" for text in launch.get("logs", []) if text not in said]
     problems += [f"its log has {text!r}" for text in launch.get("neverLogs", []) if text in said]
@@ -190,17 +191,21 @@ def free_port() -> int:
         return opened.getsockname()[1]
 
 
+def options(launch: dict, folder: Path) -> list[str]:
+    """What the launch adds right after the project, the only place where Unreal takes a map."""
+    port = str(free_port())
+    args = [arg.replace("{folder}", str(folder)).replace("{port}", port) for arg in launch.get("args", [])]
+    return [launch["map"], *args] if launch.get("map") else args
+
+
 def launch_tests(uproject: Path, engine: Path, launch: dict, out: Path, number: int) -> list[str]:
     log, reports, folder = out / f"tests-{number}.log", out / "tests" / str(number), out / "folders" / str(number)
     names = launch.get("names") or [uproject.stem]
     kind, view, minutes = ("picture", "-RenderOffscreen", START_UP + TEST_MINUTES) if launch.get("draws") else ("headless", "-NullRHI", TEST_MINUTES)
     quiet = [option for option in QUIET if not (launch.get("sounds") and option == "-NoSound")]
     folder.mkdir(parents=True)
-    port = str(free_port())
-    first = [launch["map"]] if "map" in launch else []  # Unreal takes the map only right after the project
-    args = [arg.replace("{folder}", str(folder)).replace("{port}", port) for arg in launch.get("args", [])]
     command = [
-        engine / "Engine/Binaries/Win64/UnrealEditor-Cmd.exe", uproject, *first, *args, f"-ExecCmds=Automation RunTests {'+'.join(names)}; Quit", "-TestExit=Automation Test Queue Empty",
+        engine / "Engine/Binaries/Win64/UnrealEditor-Cmd.exe", uproject, *options(launch, folder), f"-ExecCmds=Automation RunTests {'+'.join(names)}; Quit", "-TestExit=Automation Test Queue Empty",
         f"-ReportExportPath={reports}", view, *quiet, "-stdout", "-FullStdOutLogOutput",
     ]
     code = run(kind, command, uproject.parent, log, minutes)
@@ -216,7 +221,8 @@ def launch_tests(uproject: Path, engine: Path, launch: dict, out: Path, number: 
 
 def forgotten_tests(project: Path, ran: list[str], left_out: dict) -> list[str]:
     """The tests in the project's source that no launch ran and `leftOut` does not name."""
-    found = {name for path in git_files(project, "--", "*.cpp", "*.h") for name in TEST.findall((project / path).read_text(encoding="utf-8", errors="replace"))}
+    sources = (project / path for path in git_files(project, "--", "*.cpp", "*.h"))
+    found = {name for source in sources for name in TEST.findall(source.read_text(encoding="utf-8", errors="replace"))}
     did_run = {name for name in found if any(is_under(path, name) for path in ran)}  # Unreal adds to the path of a test with several cases
     known = {name for name in found if any(is_under(name, group) for group in left_out)}
     return sorted(found - did_run - known)
@@ -228,8 +234,12 @@ def test(uproject: Path, engine: Path, out: Path) -> str:
     empty(out / "tests")
     empty(out / "folders")
     game = json.loads(GAME.read_text(encoding="utf-8"))
+    try:
+        planned = launches(game)
+    except (AttributeError, TypeError) as error:
+        raise Failed(f"game.json has an entry that is not an object, or `args`, `logs` or `neverLogs` that is not a list: {error}") from None
     passed, problems = [], []
-    for number, launch in enumerate(launches(game), 1):
+    for number, launch in enumerate(planned, 1):
         try:
             passed += launch_tests(uproject, engine, launch, out, number)
         except TooLong as error:
@@ -308,6 +318,7 @@ def main() -> int:
     parser.add_argument("--game-target", action="store_true")
     args = parser.parse_args()
     out = args.out.resolve()
+    sys.stdout.reconfigure(errors="backslashreplace")  # Windows can't print every character of a log or a test's path
     try:
         if args.do == "clean":  # first, since a project file that an earlier run left would be a second one
             clean(args.project.resolve())
