@@ -28,7 +28,7 @@ NOT_SAID = re.compile(r"<!--.*?(?:-->|\Z)|^ {0,3}(`{3,}|~{3,}).*?(?:^ {0,3}\1|\Z
 NAME = re.compile(r"^[a-z0-9][a-z0-9-]*$")
 WORKFLOW = "game.yml"
 CHECKS = Path(__file__).parent
-NATIVE = ("Source/*", "Rules/*", "Plugins/*/Source/*", "*.uproject", "*.uplugin")
+NATIVE = ("Source/*", "Rules/*", "Plugins/*/Source/*", "*.uproject", "*.uplugin", "Tools/*")  # Tools/restore.py can bring a plugin's source
 
 
 class Refused(Exception):
@@ -125,13 +125,14 @@ def plan(repo: str, number: int, checkout: Path) -> dict:
     base = git(checkout, "merge-base", f"origin/{pull['base']['ref']}", head).strip()  # stays the same while the branch moves on
     paths = changed(checkout, base)
     result = {"rules": any(matches(p, ("Rules/*",)) for p in paths), "engine": False, "game_target": False, "scenarios": [], "reused": {}, "passed": "", "evidence": ""}
-    if not affecting(paths, reach):
+    reaching = affecting(paths, reach)
+    if not reaching:
         return result
     names = named_scenarios(pull["body"])
     for name in names:
         if not (checkout / "Scenarios" / f"{name}.json").is_file():
             raise Refused(f"there is no Scenarios/{name}.json")
-    native = any(matches(p, NATIVE) for p in paths)
+    native = any(matches(p, NATIVE) for p in reaching)
     checks = checks_version()
     result["reused"], proven = earlier_runs(repo, checkout, base, names, native, reach, checks)
     result["scenarios"] = [name for name in names if name not in result["reused"]]

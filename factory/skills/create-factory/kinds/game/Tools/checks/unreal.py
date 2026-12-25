@@ -23,6 +23,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -90,16 +91,27 @@ def tail(log: Path, lines: int = 40) -> str:
 
 def clean(project: Path) -> None:
     """Leave only what git has and the caches of the game and of its plugins, then let the game restore the rest."""
-    tracked = subprocess.run(["git", "ls-files", "-z", "--", "*.uproject", "*.uplugin"], cwd=project, check=True, capture_output=True, encoding="utf-8").stdout
     # beside these files only: elsewhere a cache can be another pull request's
-    owners = {PurePosixPath("/", path).parent for path in tracked.split("\0") if path}
-    keep = [f"--exclude={owner / cache}" for owner in sorted(owners) for cache in ("Intermediate", "Binaries", "DerivedDataCache")]
-    subprocess.run(["git", "clean", "-ffdx", "--quiet", *keep], cwd=project, check=True)
+    owners = {PurePosixPath("/", path).parent for path in git_files(project, "--", "*.uproject", "*.uplugin")}
+    literal = [re.sub(r"([][*?])", r"\\\1", str(owner)).rstrip("/") for owner in sorted(owners)]  # git reads a pattern
+    caches = [f"--exclude={owner}/{cache}" for owner in literal for cache in ("Intermediate", "Binaries", "DerivedDataCache")]
+    if subprocess.run(["git", "clean", "-ffdx", "--quiet", *caches], cwd=project).returncode:
+        raise Failed("git clean could not delete everything: a program may still use a file")
     restore = project / "Tools/restore.py"
-    if restore.is_file():
-        code = subprocess.run([sys.executable, str(restore)], cwd=project).returncode
-        if code:
-            raise Failed(f"Tools/restore.py ended with {code}")
+    if not restore.is_file():
+        return
+    code = subprocess.run([sys.executable, str(restore)], cwd=project).returncode
+    if code:
+        raise Failed(f"Tools/restore.py ended with {code}")
+    # an unpacked file can be older than what the kept caches made from another version of it, and then
+    # Unreal would not compile that again
+    for path in git_files(project, "--others", *caches):
+        os.utime(project / path)
+
+
+def git_files(project: Path, *which: str) -> list[str]:
+    listed = subprocess.run(["git", "ls-files", "-z", *which], cwd=project, check=True, capture_output=True, encoding="utf-8").stdout
+    return [path for path in listed.split("\0") if path]
 
 
 def build(uproject: Path, engine: Path, out: Path, game_target: bool) -> None:
@@ -144,9 +156,10 @@ def judge_tests(report: Path, names: list[str]) -> int:
 def launch_tests(uproject: Path, engine: Path, launch: dict, log: Path, reports: Path) -> int:
     names = launch.get("names") or [uproject.stem]
     kind, view, minutes = ("picture", "-RenderOffscreen", START_UP + TEST_MINUTES) if launch.get("draws") else ("headless", "-NullRHI", TEST_MINUTES)
+    quiet = [option for option in QUIET if not (launch.get("sounds") and option == "-NoSound")]
     command = [
         engine / "Engine/Binaries/Win64/UnrealEditor-Cmd.exe", uproject, *launch.get("args", []), f"-ExecCmds=Automation RunTests {'+'.join(names)}; Quit", "-TestExit=Automation Test Queue Empty",
-        f"-ReportExportPath={reports}", view, *QUIET, "-stdout", "-FullStdOutLogOutput",
+        f"-ReportExportPath={reports}", view, *quiet, "-stdout", "-FullStdOutLogOutput",
     ]
     code = run(kind, command, uproject.parent, log, minutes)
     report = reports / "index.json"
