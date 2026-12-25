@@ -35,7 +35,7 @@ The check reads the line again whenever the description changes.
   `Tools/checks/reach.json` lists what can't affect one. Add a path only when you can say why.
 - A skipped test fails the check, and so does a test that no launch in `Tools/checks/game.json` runs. One
   that needs a picture or the running game runs only when that file names it in a launch that has one.
-  The check uses your PR's copy of the file, so change it together with the test.
+  Change that file together with the test.
 - When an unmergeable file conflicts with `main`, merge `main`, make the file again from its script, and
   push.
 

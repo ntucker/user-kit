@@ -9,7 +9,8 @@
     ".github/*",
     ".gitignore",
     "Rules/Tests/*",
-    "Tools/checks/*",
+    "Tools/checks/*.py",
+    "Tools/checks/reach.json",
     "Tools/setup_game_computer.ps1",
     "Tools/play_latest.ps1",
     "*.placeholder.txt"

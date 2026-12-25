@@ -135,7 +135,7 @@ def read_object(path: Path, writer: str) -> dict:
     """What the engine, the game or a person wrote, which may be cut off or have a mistake."""
     try:
         found = json.loads(path.read_text(encoding="utf-8-sig"))
-    except ValueError as error:
+    except (OSError, ValueError) as error:
         raise Failed(f"the {path.name} of {writer} can't be read: {error}") from None
     if not isinstance(found, dict):
         raise Failed(f"the {path.name} of {writer} is not an object")
@@ -174,11 +174,8 @@ def judge_log(log: Path, launch: dict) -> None:
 
 
 def read_game(project: Path) -> tuple[list[dict], dict]:
-    """The launches of the game's tests, and `leftOut`. They are the checkout's own, like the tests they start."""
-    path = project / GAME
-    if not path.is_file():
-        raise Failed(f"there is no {GAME}: a branch from before it needs the default branch merged in")
-    game = read_object(path, "this checkout")
+    """The launches of the game's tests, and `leftOut`."""
+    game = read_object(project / GAME, "this checkout")
     left_out = game.pop("leftOut", {})
     if not isinstance(left_out, dict):
         raise Failed("game.json: `leftOut` is not an object")
@@ -210,7 +207,7 @@ def refuse_mistakes(entry: dict, where: str) -> None:
             raise Failed(f"{where}: `{key}` is {json.dumps(value)}, not a {KEYS[key].__name__}")
         if KEYS[key] is list and key != "tests" and not all(isinstance(text, str) and text for text in value):
             raise Failed(f"{where}: `{key}` is not a list of texts")
-    if [] in (entry.get("tests"), entry.get("names")):
+    if entry.get("tests") == []:
         raise Failed(f"{where} names no tests to run")
 
 

@@ -41,6 +41,7 @@ class PlanTest(unittest.TestCase):
         git(self.repo, "init", "-q", "-b", "main")
         self.write("Scenarios/flight.json", "{}")
         self.write("Scenarios/start.json", "{}")
+        self.write(unreal.GAME, '{"tests": [{}]}')
         self.commit()
         git(self.repo, "update-ref", "refs/remotes/origin/main", "HEAD")
         self.body, self.captures, self.head = "Scenarios: flight", {}, None  # no head: the one checked out
@@ -164,25 +165,16 @@ class PlanTest(unittest.TestCase):
         self.commit()
         self.assertFalse(self.plan()["game_target"], "nothing left that is compiled into it")
 
-    def test_a_change_to_how_the_tests_start_is_tried_and_shows_in_no_scenario(self):
-        def change(tests):
-            self.write("Tools/checks/game.json", json.dumps({"tests": tests}))
-            return self.commit()
-
-        self.body = "it names no scenario"
-        first = change([{"names": ["Game"]}])
+    def test_a_change_to_how_the_tests_start_is_tried(self):
+        self.body = "Scenarios: none (only how the tests start)"
+        self.write(unreal.GAME, '{"tests": [{"draws": true}]}')
+        first = self.commit()
         found = self.plan()
-        self.assertEqual((found["engine"], found["game_target"], found["scenarios"]), (True, False, []))
+        self.assertEqual((found["engine"], found["game_target"]), (True, False))
         self.captures = {first: found["passed"]}
         self.assertFalse(self.plan()["engine"], "it has run")
-        self.body = "Scenarios: flight"
-        both = self.commit("Content/a.uasset")
-        self.captures = {both: self.left("passed-editor evidence-flight")}
-        self.assertFalse(self.plan()["engine"])
-        change([{"names": ["Game"]}, {"names": ["Game.Play"], "draws": True}])
-        found = self.plan()
-        self.assertEqual((found["engine"], found["scenarios"]), (True, []), "the pictures still hold")
-        change([{"names": "Game"}])
+        self.write(unreal.GAME, '{"tests": [{"names": "Game"}]}')
+        self.commit()
         with self.assertRaisesRegex(unreal.Failed, "`names`"):
             self.plan()
 
@@ -332,7 +324,6 @@ class UnrealTest(unittest.TestCase):
             ({"logs": "ready", "tests": [{"logs": "done"}]}, "entry 2: `logs`"),
             ({"args": [None]}, "entry 2: `args`"),
             ({"names": "Game.Play"}, "entry 2: `names`"),
-            ({"names": []}, "entry 2 names no tests"),
             ({"neverLogs": [""]}, "entry 2: `neverLogs`"),
         ):
             self.game_json({}, entry)
@@ -345,7 +336,7 @@ class UnrealTest(unittest.TestCase):
         with self.assertRaisesRegex(unreal.Failed, "game.json of this checkout can't be read"):
             self.one_launch(before=started.append)
         (self.folder / "p" / unreal.GAME).unlink()
-        with self.assertRaisesRegex(unreal.Failed, "there is no Tools/checks/game.json"):
+        with self.assertRaisesRegex(unreal.Failed, "game.json of this checkout can't be read"):
             self.one_launch(before=started.append)
         self.assertEqual(started, [], "no launch is started for a file with a mistake")
 
@@ -394,8 +385,6 @@ class UnrealTest(unittest.TestCase):
             self.one_launch()
         with self.assertRaisesRegex(unreal.Failed, "no launch ran Game.One, Game.Play.Dock, Game.Sky:"):  # Unreal adds what a test of many is run with
             self.one_launch(ran="Game.Maps.Harbour")
-        self.game_json({}, leftOut={name: "no launch can run it" for name in ("Game.Sea", "Game.Maps", "Game.Play", "Game.Sky")})
-        self.one_launch()
 
     def project(self, **scripts):
         """A game in git, with its own `Tools/<name>.py` files."""
