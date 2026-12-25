@@ -1,0 +1,673 @@
+"""Runs the installed command as real processes, as sessions on one computer do."""
+
+import json
+import os
+import signal
+import subprocess
+import sys
+import tempfile
+import time
+import unittest
+from pathlib import Path
+
+SOURCE = Path(__file__).parents[1] / "scripts" / "computer.py"
+PY = sys.executable
+
+
+class ComputerTest(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.home = Path(folder.name) / "home"
+        self.env = {**os.environ, "COMPUTER_HOME": str(self.home), "COMPUTER_POLL_SECONDS": "0.1", "COMPUTER_ASK_SECONDS": "0.2", "COMPUTER_CLOSE_SECONDS": "1", "COMPUTER_FAKE_GPU": "32000,30000,0"}
+        self.env.pop("COMPUTER_JOB", None)
+        done = subprocess.run([PY, SOURCE, "setup", "--yes", "--type", "gpu=1/1", "--type", "phone=1/1"], env=self.env, capture_output=True, text=True)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        # the machine that runs the tests may have little memory: only the GPU, which is pretended, is scarce
+        self.configure(graceMinutes=0.02, kinds={kind: {"memoryMiB": 1} for kind in ("headless", "picture", "editor")})
+
+    def configure(self, kinds=None, **values):
+        path = self.home / "computer.json"
+        now = json.loads(path.read_text())
+        for kind, each in (kinds or {}).items():
+            now.setdefault("kinds", {}).setdefault(kind, {}).update(each)
+        path.write_text(json.dumps({**now, **values}))
+
+    def start(self, *args):
+        process = subprocess.Popen([PY, self.home / "computer.py", *map(str, args)], env=self.env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+
+        def close():
+            process.terminate()  # which ends its job too
+            process.communicate()
+
+        self.addCleanup(close)
+        return process
+
+    def call(self, *args, code=0):
+        process = self.start(*args)
+        out, err = process.communicate(timeout=30)
+        self.assertEqual(process.returncode, code, out + err)
+        return out + err
+
+    def session(self):
+        process = subprocess.Popen([PY, "-c", "import time; time.sleep(60)"])
+        self.addCleanup(lambda: (process.kill(), process.wait()))
+        return process
+
+    def gate(self, item, needs, session):
+        return self.start("gate", item, "--needs", needs, "--session-pid", session.pid)
+
+    def state(self):
+        return json.loads(self.start("status", "--json").communicate(timeout=30)[0])
+
+    def until(self, check, seconds=10):
+        end = time.time() + seconds
+        while time.time() < end:
+            if check():
+                return
+            time.sleep(0.05)
+        self.fail("it never happened")
+
+    def held(self):
+        return sorted(p["item"] for p in self.state()["places"])
+
+    def waiting(self):
+        return [t["item"] for t in self.state()["waiting"]]
+
+    # --- places
+
+    def test_one_place_goes_to_one_item_in_order(self):
+        a, b, c = self.session(), self.session(), self.session()
+        self.assertIn("go ahead", self.gate("game/1", "gpu", a).communicate(timeout=10)[0])
+        second = self.gate("game/2", "gpu", b)
+        self.until(lambda: self.waiting() == ["game/2"])
+        third = self.gate("other/1", "gpu", c)
+        self.until(lambda: self.waiting() == ["game/2", "other/1"])
+        self.call("release", "game/1")
+        second.communicate(timeout=10)
+        self.assertEqual(self.held(), ["game/2"])
+        self.assertIsNone(third.poll())
+
+    def test_a_waiting_item_passes_an_earlier_one_only_if_they_share_no_type(self):
+        self.gate("g/1", "gpu", self.session()).communicate(timeout=10)
+        self.gate("g/2", "gpu,phone", self.session())
+        self.until(lambda: self.waiting() == ["g/2"])
+        phone = self.gate("g/3", "phone", self.session())
+        self.until(lambda: self.waiting() == ["g/2", "g/3"])
+        time.sleep(0.5)
+        self.assertIsNone(phone.poll(), "it took the phone the earlier item waits for")
+        self.configure(types={"gpu": {"inUse": 1, "away": 1}, "phone": {"inUse": 1, "away": 1}, "mic": {"inUse": 1, "away": 1}})
+        self.assertIn("go ahead", self.gate("g/4", "mic", self.session()).communicate(timeout=10)[0])
+
+    def test_needing_more_gives_everything_back_first(self):
+        a, b = self.session(), self.session()
+        self.gate("g/1", "gpu", a).communicate(timeout=10)
+        self.gate("g/2", "phone", b).communicate(timeout=10)
+        more = self.gate("g/1", "gpu,phone", a)
+        self.until(lambda: self.held() == ["g/2"] and self.waiting() == ["g/1"])
+        # the other way round would deadlock if either kept what it had
+        self.assertIn("go ahead", self.gate("g/2", "phone", b).communicate(timeout=10)[0])
+        self.call("release", "g/2")
+        more.communicate(timeout=10)
+        self.assertEqual(self.held(), ["g/1"])
+
+    def test_gate_again_is_harmless_and_moves_the_place_to_the_new_session(self):
+        old, new = self.session(), self.session()
+        self.gate("g/1", "gpu", old).communicate(timeout=10)
+        self.gate("g/1", "gpu", new).communicate(timeout=10)
+        old.kill(), old.wait()
+        time.sleep(2)
+        self.assertEqual(self.held(), ["g/1"])
+
+    def test_a_dead_session_loses_its_place_after_the_grace_time(self):
+        dead = self.session()
+        self.gate("g/1", "gpu", dead).communicate(timeout=10)
+        waiter = self.gate("g/2", "gpu", self.session())
+        dead.kill(), dead.wait()
+        self.assertIn("go ahead", waiter.communicate(timeout=15)[0])
+
+    def test_a_waiting_item_whose_session_died_gets_no_place(self):
+        self.gate("g/1", "gpu", self.session()).communicate(timeout=10)
+        dead = self.session()
+        self.configure(graceMinutes=5)
+        waiter = self.gate("g/2", "gpu", dead)
+        self.until(lambda: self.waiting() == ["g/2"])
+        dead.kill(), dead.wait()
+        self.call("release", "g/1")
+        time.sleep(0.5)
+        self.assertEqual(self.held(), [])
+        self.configure(graceMinutes=0.01)
+        self.assertEqual(waiter.wait(timeout=10), 2)
+
+    def test_a_cut_off_gate_command_keeps_its_turn(self):
+        self.configure(graceMinutes=5)
+        self.gate("g/1", "gpu", self.session()).communicate(timeout=10)
+        session = self.session()
+        cut = self.gate("g/2", "gpu", session)
+        self.until(lambda: self.waiting() == ["g/2"])
+        later = self.gate("g/3", "gpu", self.session())
+        self.until(lambda: self.waiting() == ["g/2", "g/3"])
+        cut.kill(), cut.wait()
+        self.call("release", "g/1")
+        time.sleep(0.5)
+        self.assertEqual(self.held(), [], "the later item took the turn")
+        again = self.gate("g/2", "gpu", session)
+        again.communicate(timeout=10)
+        self.assertEqual(self.held(), ["g/2"])
+        self.assertIsNone(later.poll())
+
+    def test_computer_and_files_need_no_place_and_unknown_types_are_refused(self):
+        self.assertIn("needs no place", self.call("gate", "g/1", "--needs", "computer,file:Content/Main.umap"))
+        self.assertIn("no type 'gpus'", self.call("gate", "g/1", "--needs", "gpus", code=2))
+        self.assertIn("<project>/<number>", self.call("gate", "41", "--needs", "gpu", code=2))
+
+    # --- jobs
+
+    def job(self, kind, code, *options):
+        return self.start("run", "--kind", kind, *options, "--", PY, "-c", code)
+
+    def test_passes_the_exit_code_and_output_through(self):
+        process = self.job("other", "print('hello'); raise SystemExit(7)")
+        out, _ = process.communicate(timeout=10)
+        self.assertEqual((out.strip(), process.returncode), ("hello", 7))
+        self.assertEqual(json.loads((self.home / "jobs.jsonl").read_text())["exit"], 7)
+        self.assertEqual(self.state()["jobs"], [])
+
+    def test_two_compiles_never_overlap_and_other_work_passes(self):
+        mark = Path(self.home) / "mark"
+        code = f"import os,time; p={str(mark)!r}; assert not os.path.exists(p); open(p,'w').close(); time.sleep(.6); os.remove(p)"
+        jobs = [self.job("compile", code) for _ in range(3)]
+        self.assertEqual(self.job("other", "pass").wait(timeout=5), 0)
+        for each in jobs:
+            _, err = each.communicate(timeout=20)
+            self.assertEqual(each.returncode, 0, err)
+
+    def test_one_changed_setting_of_a_kind_keeps_the_others(self):
+        self.configure(kinds={"compile": {"memoryMiB": 1}})
+        self.job("compile", "import time; time.sleep(30)")
+        self.until(lambda: len(self.state()["jobs"]) == 1)
+        self.job("compile", "pass")
+        self.until(lambda: len(self.state()["queue"]) == 1)
+        self.configure(kinds={"compile": {"memoryMiB": -1}})
+        self.assertIn("negative", self.call("status", code=2))
+
+    def test_other_programs_memory_counts_beside_what_jobs_may_still_take(self):
+        self.env["COMPUTER_FAKE_GPU"] = "24000,16000,0"  # 8000 used by other programs
+        self.job("picture", "import time; time.sleep(30)", "--memory-mib", 1, "--gpu-mib", 12000)
+        self.until(lambda: len(self.state()["jobs"]) == 1)
+        path = self.home / "state.json"
+        state = json.loads(path.read_text())
+        state["jobs"][0]["since"] -= 1000  # no longer young, and it took only 2000 of its 12000 so far
+        path.write_text(json.dumps(state))
+        self.env["COMPUTER_FAKE_GPU"] = "24000,14000,0"
+        self.job("picture", "pass", "--memory-mib", 1, "--gpu-mib", 8000)
+        self.until(lambda: len(self.state()["queue"]) == 1)
+
+    def test_a_gpu_that_cannot_be_read_holds_a_render_back(self):
+        self.env["COMPUTER_FAKE_GPU"] = "none"
+        job = self.job("picture", "pass", "--memory-mib", 1, "--gpu-mib", 100)
+        self.until(lambda: len(self.state()["queue"]) == 1)
+        time.sleep(0.5)
+        self.assertIsNone(job.poll())
+        self.configure(watchGpu=False)
+        self.assertEqual(job.wait(timeout=10), 0)
+
+    def test_gpu_memory_admits_what_fits(self):
+        wait = "import time; time.sleep(30)"
+        options = ("--memory-mib", 1, "--gpu-mib", 13000)
+        for _ in range(2):
+            self.job("picture", wait, *options)
+        self.until(lambda: len(self.state()["jobs"]) == 2)
+        self.job("picture", wait, *options)
+        self.until(lambda: len(self.state()["queue"]) == 1)
+        time.sleep(0.5)
+        self.assertEqual(len(self.state()["jobs"]), 2)
+        self.assertIn("never fits", self.call("run", "--kind", "picture", "--gpu-mib", 40000, "--memory-mib", 1, "--", PY, "-c", "pass", code=2))
+
+    def test_a_whole_computer_job_waits_for_others_and_holds_new_ones_back(self):
+        self.job("other", "import time; time.sleep(1.5)")
+        self.until(lambda: len(self.state()["jobs"]) == 1)
+        whole = self.job("measure", "import time; time.sleep(1)")
+        self.until(lambda: len(self.state()["queue"]) == 1)
+        late = self.job("other", "pass")
+        self.until(lambda: [j["kind"] for j in self.state()["jobs"]] == ["measure"])
+        self.assertIsNone(late.poll())
+        self.assertEqual(whole.wait(timeout=10), 0)
+        self.assertEqual(late.wait(timeout=10), 0)
+
+    def test_a_dead_runner_takes_its_children_along(self):
+        mark = Path(self.home) / "pid"
+        process = self.job("compile", f"import os,time; open({str(mark)!r},'w').write(str(os.getpid())); time.sleep(60)")
+        self.until(lambda: mark.exists() and mark.read_text() and self.state()["jobs"][0].get("child"))
+        process.kill(), process.wait()
+        self.until(lambda: self.state()["jobs"] == [])
+        self.until(lambda: not running(int(mark.read_text())))
+
+    def test_an_unused_editor_closes_for_a_job_that_needs_its_memory_and_a_busy_one_stays(self):
+        stop, busy = Path(self.home) / "stop", Path(self.home) / "busy"
+        busy.touch()
+        editor = f"import os,time\nwhile not os.path.exists({str(stop)!r}): time.sleep(.05)"
+        reclaim = [PY, "-c", f"import os,sys\nif os.path.exists({str(busy)!r}): sys.exit(1)\nopen({str(stop)!r},'w').close()"]
+        self.job("editor", editor, "--memory-mib", 1, "--gpu-mib", 20000, "--reclaim", json.dumps(reclaim))
+        self.until(lambda: len(self.state()["jobs"]) == 1)
+        capture = self.job("picture", "pass", "--memory-mib", 1, "--gpu-mib", 20000)
+        time.sleep(1)
+        self.assertIsNone(capture.poll())
+        self.assertFalse(stop.exists())
+        busy.unlink()
+        self.assertEqual(capture.wait(timeout=10), 0)
+
+    def test_an_editor_that_waits_is_cancelled_by_release_and_one_without_the_scarce_thing_stays(self):
+        reclaim = json.dumps([PY, "-c", "raise SystemExit(0)"])
+        self.job("picture", "import time; time.sleep(30)", "--memory-mib", 1, "--gpu-mib", 25000)
+        self.job("editor", "import time; time.sleep(30)", "--memory-mib", 1, "--gpu-mib", 0, "--reclaim", reclaim)
+        self.until(lambda: len(self.state()["jobs"]) == 2)
+        waiting = self.job("editor", "pass", "--memory-mib", 1, "--gpu-mib", 20000, "--item", "g/1", "--reclaim", reclaim)
+        self.until(lambda: len(self.state()["queue"]) == 1)
+        time.sleep(0.5)
+        self.assertFalse(any("asked" in j for j in self.state()["jobs"]))
+        self.call("release", "g/1")
+        self.assertEqual(waiting.wait(timeout=10), 2)
+
+    def test_what_a_killed_command_started_ends_too(self):
+        mark = Path(self.home) / "pid"
+        code = f"import os,subprocess,sys,time; p=subprocess.Popen([sys.executable,'-c','import time; time.sleep(60)']); open({str(mark)!r},'w').write(str(p.pid)); time.sleep(.2); os.abort()"
+        ended = self.job("compile", code).wait(timeout=20)
+        self.assertEqual(ended, ended if os.name == "nt" and ended else 128 + signal.SIGABRT)
+        self.until(lambda: not running(int(mark.read_text())))
+
+    def test_a_replaced_request_does_not_pass_with_the_new_ones_places(self):
+        self.gate("g/0", "gpu", self.session()).communicate(timeout=10)
+        session = self.session()
+        old = self.gate("g/1", "gpu", session)
+        self.until(lambda: self.waiting() == ["g/1"])
+        self.gate("g/1", "phone", session).communicate(timeout=10)
+        self.assertEqual(old.wait(timeout=10), 2)
+
+    def test_a_request_without_a_place_replaces_the_one_before(self):
+        self.gate("g/0", "gpu", self.session()).communicate(timeout=10)
+        old = self.gate("g/1", "gpu", self.session())
+        self.until(lambda: self.waiting() == ["g/1"])
+        self.gate("g/1", "computer,file:Map", self.session()).communicate(timeout=10)
+        self.call("release", "g/0")
+        self.assertEqual(old.wait(timeout=10), 2)
+
+    def test_an_editor_that_ends_anyway_spares_the_others(self):
+        self.configure(graceMinutes=0)
+        asked, session = Path(self.home) / "asked", self.session()
+        editor = ("editor", "import time; time.sleep(60)", "--memory-mib", 1, "--gpu-mib", 6000)
+        self.job(*editor, "--session-pid", session.pid, "--reclaim", json.dumps([PY, "-c", "import time; time.sleep(1)"]))
+        self.until(lambda: len(self.state()["jobs"]) == 1)
+        self.job(*editor, "--reclaim", json.dumps([PY, "-c", f"open({str(asked)!r}, 'w')"]))
+        self.until(lambda: len(self.state()["jobs"]) == 2)
+        session.kill(), session.wait()
+        picture = self.job("picture", "pass", "--memory-mib", 1, "--gpu-mib", 17000)
+        self.assertEqual(picture.wait(timeout=20), 0)
+        self.assertFalse(asked.exists())
+
+    def test_malformed_calls_are_refused(self):
+        for options in (("--reclaim", "[1]"), ("--reclaim", "{"), ("--memory-mib", "-5")):
+            self.assertIn("computer:", self.call("run", "--kind", "other", *options, "--", PY, "-c", "pass", code=2))
+        gone = self.session()
+        gone.kill(), gone.wait()
+        self.assertIn("not running", self.call("gate", "g/1", "--needs", "gpu", "--session-pid", gone.pid, code=2))
+
+    def test_status_ends_the_editor_of_a_dead_session(self):
+        session = self.session()
+        process = self.job("editor", "import time; time.sleep(60)", "--memory-mib", 1, "--gpu-mib", 1, "--session-pid", session.pid, "--reclaim", json.dumps([PY, "-c", "raise SystemExit(1)"]))
+        self.until(lambda: len(self.state()["jobs"]) == 1)
+        session.kill(), session.wait()
+        self.until(lambda: not self.state()["jobs"], 20)
+        process.wait(timeout=10)
+
+    def test_an_editor_must_say_how_it_closes_early(self):
+        self.call("run", "--kind", "editor", "--", PY, "-c", "pass", code=2)
+
+    def test_a_job_outside_a_measurement_asks_nothing_inside_it_to_close(self):
+        mark = Path(self.home) / "asked"
+        reclaim = json.dumps([PY, "-c", f"open({str(mark)!r}, 'w')"])
+        measure = self.job("measure", self.nested("editor", "import time; time.sleep(1.5)", "--memory-mib", "1", "--gpu-mib", "1", "--reclaim", reclaim))
+        self.until(lambda: len(self.state()["jobs"]) == 2)
+        self.assertEqual(self.job("compile", "pass").wait(timeout=20), 0)
+        self.assertEqual(measure.wait(timeout=10), 0)
+        self.assertFalse(mark.exists())
+
+    def test_an_editor_that_uses_another_jobs_memory_is_not_asked_to_close(self):
+        mark = Path(self.home) / "asked"
+        reclaim = json.dumps([PY, "-c", f"open({str(mark)!r}, 'w')"])
+        outer = self.job("headless", self.nested("editor", "import time; time.sleep(1.5)", "--memory-mib", "1", "--gpu-mib", "6000", "--reclaim", reclaim), "--gpu-mib", 20000)
+        self.until(lambda: len(self.state()["jobs"]) == 2)
+        self.assertEqual(self.job("picture", "pass", "--gpu-mib", 12000).wait(timeout=20), 0)
+        self.assertEqual(outer.wait(timeout=10), 0)
+        self.assertFalse(mark.exists())
+
+    def test_jobs_inside_one_job_close_for_each_other(self):
+        stop = str(Path(self.home) / "stop")
+        reclaim = json.dumps([PY, "-c", f"open({stop!r}, 'w')"])
+        editor = [PY, str(self.home / "computer.py"), "run", "--kind", "editor", "--gpu-mib", "6000", "--reclaim", reclaim, "--", PY, "-c", f"import os,time\nwhile not os.path.exists({stop!r}): time.sleep(.05)"]
+        picture = self.nested("picture", "pass", "--gpu-mib", "10240")
+        outer = self.job("headless", f"import subprocess,time; subprocess.Popen({editor!r}); time.sleep(1); {picture}", "--gpu-mib", 15000)
+        self.assertEqual(outer.wait(timeout=20), 0)
+
+    def test_an_editor_that_has_not_answered_is_not_asked_again(self):
+        asked = Path(self.home) / "asked"
+        reclaim = json.dumps([PY, "-c", f"import time; open({str(asked)!r}, 'a').write('x'); time.sleep(3)"])
+        self.job("editor", "import time; time.sleep(30)", "--gpu-mib", 1, "--reclaim", reclaim)
+        self.until(lambda: len(self.state()["jobs"]) == 1)
+        for _ in range(2):
+            self.job("measure", "pass")
+        self.until(asked.exists)
+        time.sleep(1.5)
+        self.assertEqual(asked.read_text(), "x")
+
+    def test_a_waiting_editor_whose_session_ended_never_opens(self):
+        session = self.session()
+        block = self.job("other", "import time; time.sleep(60)", "--gpu-mib", 25000)
+        self.until(lambda: len(self.state()["jobs"]) == 1)
+        editor = self.job("editor", "pass", "--gpu-mib", 9000, "--session-pid", session.pid, "--reclaim", '["x"]')
+        self.until(lambda: len(self.state()["queue"]) == 1)
+        session.kill(), session.wait()
+        self.assertEqual(editor.wait(timeout=10), 2)
+        self.assertIsNone(block.poll())
+
+    def test_a_session_that_takes_an_item_over_keeps_the_editor_about_to_be_ended(self):
+        old, new = self.session(), self.session()
+        mark = Path(self.home) / "asked"
+        reclaim = json.dumps([PY, "-c", f"import time; open({str(mark)!r}, 'w'); time.sleep(1.5); raise SystemExit(1)"])
+        editor = self.job("editor", "import time; time.sleep(60)", "--memory-mib", 1, "--gpu-mib", 1, "--item", "g/1", "--session-pid", old.pid, "--reclaim", reclaim)
+        self.until(lambda: len(self.state()["jobs"]) == 1)
+        old.kill(), old.wait()
+        self.state()
+        time.sleep(1.5)  # past the grace time
+        ending = self.start("status")
+        self.until(mark.exists)
+        self.gate("g/1", "gpu", new).communicate(timeout=10)
+        ending.communicate(timeout=20)
+        self.assertIsNone(editor.poll())
+        third = self.session()
+        self.gate("g/1", "computer", third).communicate(timeout=10)
+        self.assertEqual(self.state()["jobs"][0]["session"]["pid"], third.pid, "also when it needs no place")
+
+    def test_release_ends_the_items_editor(self):
+        process = self.job("editor", "import time; time.sleep(60)", "--memory-mib", 1, "--gpu-mib", 1, "--item", "g/1", "--reclaim", json.dumps([PY, "-c", "raise SystemExit(1)"]))
+        self.until(lambda: len(self.state()["jobs"]) == 1)
+        self.call("release", "g/1")
+        process.wait(timeout=10)
+
+    def test_a_job_inside_its_own_kind_does_not_wait_for_itself(self):
+        self.assertEqual(self.job("package", self.nested("compile", "pass")).wait(timeout=10), 0)
+        self.assertEqual(self.job("compile", self.nested("package", "pass")).wait(timeout=10), 2)
+        self.assertEqual(self.job("other", self.nested("measure", "pass")).wait(timeout=10), 2)
+        self.assertEqual(self.job("measure", self.nested("compile", "pass")).wait(timeout=10), 0)
+
+    def nested(self, kind, code, *options):
+        """Code for a job that runs another job."""
+        return f"import subprocess,sys; sys.exit(subprocess.run({[PY, str(self.home / 'computer.py'), 'run', '--kind', kind, *options, '--', PY, '-c', code]!r}).returncode)"
+
+    def test_jobs_three_deep_and_beside_a_waiting_measurement_go_on(self):
+        self.assertEqual(self.job("package", self.nested("compile", self.nested("compile", "pass"))).wait(timeout=10), 0)
+        go = Path(self.home) / "go"
+        wait = f"import os,time\nwhile not os.path.exists({str(go)!r}): time.sleep(.05)\n"
+        editor = self.job("other", wait + self.nested("compile", "pass"))
+        self.until(lambda: len(self.state()["jobs"]) == 1)
+        measure = self.job("measure", "pass")
+        self.until(lambda: len(self.state()["queue"]) == 1)
+        go.touch()
+        self.assertEqual(editor.wait(timeout=10), 0)
+        self.assertEqual(measure.wait(timeout=10), 0)
+
+    def test_a_job_inside_one_that_holds_nothing_takes_turns_with_all_others(self):
+        self.job("compile", "import time; time.sleep(1.5)")
+        self.until(lambda: len(self.state()["jobs"]) == 1)
+        inside = self.job("editor", self.nested("compile", "pass"), "--memory-mib", 1, "--gpu-mib", 1, "--reclaim", '["x"]')
+        self.until(lambda: len(self.state()["queue"]) == 1)
+        self.assertIn("compiler", self.state()["queue"][0]["takes"])
+        self.assertEqual(inside.wait(timeout=10), 0)
+
+    def test_what_a_measurement_runs_still_has_to_fit_in_memory(self):
+        picture = [PY, str(self.home / "computer.py"), "run", "--kind", "picture", "--memory-mib", "1", "--gpu-mib", "20000", "--", PY, "-c", "import time; time.sleep(5)"]
+        self.job("measure", f"import subprocess; ps=[subprocess.Popen({picture!r}) for _ in range(2)]; [p.wait() for p in ps]")
+        self.until(lambda: len(self.state()["queue"]) == 1 and len(self.state()["jobs"]) == 2)
+        time.sleep(0.5)
+        self.assertEqual([j["kind"] for j in self.state()["queue"]], ["picture"])
+
+    def test_a_killed_job_ends_the_jobs_inside_it(self):
+        mark = Path(self.home) / "pid"
+        inner = f"import os,time; open({str(mark)!r},'w').write(str(os.getpid())); time.sleep(60)"
+        outer = self.job("package", self.nested("compile", inner))
+        self.until(lambda: mark.exists() and mark.read_text())
+        outer.terminate(), outer.wait()
+        self.until(lambda: not running(int(mark.read_text())))
+        self.until(lambda: self.state()["jobs"] == [])
+
+    def test_a_measurement_gives_up_when_the_computer_stays_busy(self):
+        self.job("other", "import time; time.sleep(30)")
+        self.until(lambda: len(self.state()["jobs"]) == 1)
+        measure = self.job("measure", "pass", "--wait-minutes", 0.02)
+        self.assertEqual(measure.wait(timeout=10), 75)
+        self.assertEqual(self.job("other", "pass").wait(timeout=10), 0)
+
+    def test_a_job_that_waited_too_long_does_not_start(self):
+        self.env["COMPUTER_POLL_SECONDS"] = "0.5"
+        reclaim = json.dumps([PY, "-c", "import time; time.sleep(3)"])  # it agrees after the wait's end
+        self.job("editor", "import time; time.sleep(1.5)", "--gpu-mib", 25000, "--reclaim", reclaim)
+        self.until(lambda: len(self.state()["jobs"]) == 1)
+        mark = Path(self.home) / "started"
+        late = self.job("picture", f"open({str(mark)!r}, 'w')", "--gpu-mib", 9000, "--wait-minutes", 0.02)
+        self.assertEqual(late.wait(timeout=20), 75)
+        self.assertFalse(mark.exists())
+
+    def test_a_waiting_editor_goes_to_the_session_that_took_its_item_over(self):
+        old, new = self.session(), self.session()
+        self.gate("g/1", "gpu", old).communicate(timeout=10)
+        block = self.job("other", "import time; time.sleep(60)", "--gpu-mib", 25000)
+        self.until(lambda: len(self.state()["jobs"]) == 1)
+        self.job("editor", "import time; time.sleep(60)", "--gpu-mib", 9000, "--item", "g/1", "--session-pid", old.pid, "--reclaim", json.dumps([PY, "-c", "raise SystemExit(1)"]))
+        self.until(lambda: len(self.state()["queue"]) == 1)
+        self.gate("g/1", "gpu", new).communicate(timeout=10)
+        block.terminate(), block.wait()
+        self.until(lambda: [j["kind"] for j in self.state()["jobs"]] == ["editor"])
+        self.assertEqual(self.state()["jobs"][0]["session"]["pid"], new.pid)
+
+    def test_an_item_whose_session_ended_keeps_no_other_waiting(self):
+        self.configure(graceMinutes=30)
+        holder, gone, last = self.session(), self.session(), self.session()
+        self.gate("g/1", "gpu", holder).communicate(timeout=10)
+        self.gate("g/2", "gpu", gone)
+        self.until(lambda: self.state()["waiting"])
+        gone.kill(), gone.wait()
+        self.call("release", "g/1")
+        self.assertIn("holds gpu", self.gate("g/3", "gpu", last).communicate(timeout=10)[0])
+
+    def test_a_measurement_waits_while_another_program_uses_the_gpu(self):
+        self.env["COMPUTER_FAKE_GPU"] = "32000,30000,60"
+        measure = self.job("measure", "pass", "--wait-minutes", 0.02)
+        self.assertIn("another program uses 60%", measure.communicate(timeout=10)[1])
+        waiting = self.job("measure", "pass")
+        self.until(lambda: self.state()["queue"])
+        self.assertEqual(self.job("compile", "pass").wait(timeout=10), 0, "nobody knows when that program ends")
+        waiting.terminate(), waiting.wait()
+        self.env["COMPUTER_FAKE_GPU"] = "unreadable"
+        measure = self.job("measure", "pass", "--wait-minutes", 0.02)
+        self.assertIn("could not be read", measure.communicate(timeout=10)[1])
+        editor = self.job("editor", "import time; time.sleep(30)", "--memory-mib", 1, "--gpu-mib", 0, "--reclaim", json.dumps([PY, "-c", "raise SystemExit(0)"]))
+        self.until(lambda: len(self.state()["jobs"]) == 1)
+        measure = self.job("measure", "pass", "--wait-minutes", 0.02)
+        self.assertIn("could not be read", measure.communicate(timeout=10)[1])
+        self.assertNotIn("asked", self.state()["jobs"][0])
+        editor.terminate(), editor.wait()
+        self.env["COMPUTER_FAKE_GPU"] = "32000,30000,2"
+        self.assertEqual(self.job("measure", "pass").wait(timeout=10), 0)
+
+    def test_one_more_editor_leaves_room_for_a_render(self):
+        reclaim = json.dumps([PY, "-c", "raise SystemExit(1)"])
+        editor = ("editor", "import time; time.sleep(30)", "--memory-mib", 1, "--gpu-mib", 9000, "--reclaim", reclaim)
+        for _ in range(2):
+            self.job(*editor)
+        self.until(lambda: len(self.state()["jobs"]) == 1 and len(self.state()["queue"]) == 1)
+        self.assertEqual(self.job("picture", "pass", "--memory-mib", 1).wait(timeout=10), 0)
+
+    def test_an_editor_that_waits_to_leave_room_holds_no_render_back(self):
+        self.env["COMPUTER_FAKE_GPU"] = "32000,30000,0"
+        editor = ("editor", "import time; time.sleep(30)", "--memory-mib", 1, "--reclaim", json.dumps([PY, "-c", "raise SystemExit(1)"]))
+        self.job(*editor, "--gpu-mib", 9000)
+        self.until(lambda: len(self.state()["jobs"]) == 1)
+        self.job(*editor, "--gpu-mib", 9000)
+        self.until(lambda: len(self.state()["queue"]) == 1)
+        self.job(*editor, "--gpu-mib", 6144)
+        self.until(lambda: len(self.state()["jobs"]) + len(self.state()["queue"]) == 3)
+        self.assertEqual(self.job("picture", "pass", "--memory-mib", 1).wait(timeout=10), 0)
+
+    def test_a_slow_refusal_does_not_hide_an_editor_that_can_close(self):
+        stop = Path(self.home) / "stop"
+        slow = json.dumps([PY, "-c", "import time; time.sleep(.5); raise SystemExit(1)"])
+        closes = json.dumps([PY, "-c", f"open({str(stop)!r},'w').close()"])
+        self.configure(kinds={"picture": {"gpuMiB": 1}})
+        self.job("editor", "import time; time.sleep(30)", "--memory-mib", 1, "--gpu-mib", 12000, "--reclaim", slow)
+        self.until(lambda: len(self.state()["jobs"]) == 1)
+        self.job("editor", f"import os,time\nwhile not os.path.exists({str(stop)!r}): time.sleep(.05)", "--memory-mib", 1, "--gpu-mib", 12000, "--reclaim", closes)
+        self.until(lambda: len(self.state()["jobs"]) == 2)
+        self.assertEqual(self.job("picture", "pass", "--memory-mib", 1, "--gpu-mib", 12000).wait(timeout=15), 0)
+
+    def test_an_editor_in_use_holds_nobody_back_for_a_job_that_waits_for_it(self):
+        self.job("editor", "import time; time.sleep(30)", "--memory-mib", 1, "--gpu-mib", 20000, "--reclaim", json.dumps([PY, "-c", "raise SystemExit(1)"]))
+        self.until(lambda: len(self.state()["jobs"]) == 1)
+        self.job("measure", "pass")
+        self.until(lambda: len(self.state()["queue"]) == 1)
+        self.assertEqual(self.job("compile", "pass").wait(timeout=10), 0)
+        self.job("picture", "pass", "--memory-mib", 1, "--gpu-mib", 20000)
+        self.until(lambda: len(self.state()["queue"]) == 2)
+        self.assertEqual(self.job("picture", "pass", "--memory-mib", 1, "--gpu-mib", 2000).wait(timeout=10), 0)
+
+    def test_one_editor_closes_when_its_room_is_enough(self):
+        self.configure(kinds={"picture": {"gpuMiB": 1}})
+        asked = []
+        for i in range(2):
+            stop = Path(self.home) / f"stop{i}"
+            asked.append(stop)
+            code = f"import os,time\nwhile not os.path.exists({str(stop)!r}): time.sleep(.05)\ntime.sleep(.7)"  # it takes a while to close
+            # it leaves something running, which must not hold up who asked
+            closes = f"import subprocess,sys; open({str(stop)!r},'w').close(); subprocess.Popen([sys.executable,'-c','import time; time.sleep(5)'])"
+            self.job("editor", code, "--memory-mib", 1, "--gpu-mib", 12000, "--reclaim", json.dumps([PY, "-c", closes]))
+        self.until(lambda: len(self.state()["jobs"]) == 2)
+        self.assertEqual(self.job("picture", "pass", "--memory-mib", 1, "--gpu-mib", 12000).wait(timeout=4), 0)
+        self.assertEqual(sum(stop.exists() for stop in asked), 1)
+
+    def test_who_takes_an_item_over_takes_its_editor_too(self):
+        self.configure(graceMinutes=0.01)
+        old, new = self.session(), self.session()
+        self.gate("g/1", "gpu", old).communicate(timeout=10)
+        editor = self.job("editor", "import time; time.sleep(30)", "--memory-mib", 1, "--gpu-mib", 1, "--item", "g/1", "--session-pid", old.pid, "--reclaim", json.dumps([PY, "-c", "raise SystemExit(1)"]))
+        self.until(lambda: len(self.state()["jobs"]) == 1)
+        self.gate("g/1", "gpu", new).communicate(timeout=10)
+        old.kill(), old.wait()
+        time.sleep(1)
+        self.assertEqual(len(self.state()["jobs"]), 1)
+        self.assertIsNone(editor.poll())
+
+    def test_memory_another_program_gives_back_can_be_used(self):
+        self.env["COMPUTER_FAKE_GPU"] = "24000,4000,0"
+        self.job("picture", "import time; time.sleep(30)", "--memory-mib", 1, "--gpu-mib", 1500)
+        self.until(lambda: len(self.state()["jobs"]) == 1)
+        self.env["COMPUTER_FAKE_GPU"] = "24000,22000,0"
+        self.assertEqual(self.job("picture", "pass", "--memory-mib", 1, "--gpu-mib", 5000).wait(timeout=10), 0)
+
+    def test_a_state_file_of_an_older_copy_still_works(self):
+        (self.home / "state.json").write_text('{"next": 7, "places": [], "waiting": [], "jobs": [], "queue": []}')
+        self.assertEqual(self.job("picture", "pass", "--memory-mib", 1, "--gpu-mib", 1).wait(timeout=10), 0)
+
+    def test_a_command_that_runs_too_long_is_ended(self):
+        self.job("compile", "import time; time.sleep(1.5)")
+        self.until(lambda: len(self.state()["jobs"]) == 1)
+        # its wait for the first one does not count
+        self.assertEqual(self.job("compile", "pass", "--minutes", 0.02).wait(timeout=10), 0)
+        self.assertEqual(self.job("compile", "import time; time.sleep(30)", "--minutes", 0.01).wait(timeout=10), 124)
+
+    @unittest.skipUnless(sys.platform == "linux", "only there does a script run under its own name")
+    def test_a_job_finds_the_session_above_it(self):
+        session = Path(self.home) / "claude"
+        session.write_text(f"#!{PY}\nimport subprocess,sys; subprocess.run({[PY, str(self.home / 'computer.py'), 'run', '--kind', 'other', '--', PY, '-c', 'import time; time.sleep(30)']!r})")
+        session.chmod(0o755)
+        process = subprocess.Popen([session], env=self.env)
+        self.addCleanup(lambda: (process.kill(), process.wait(), self.start("status").wait()))
+        self.until(lambda: len(self.state()["jobs"]) == 1)
+        found = self.state()["jobs"][0]
+        self.assertEqual(found["session"]["pid"], process.pid)
+        runner = found["runner"]["pid"]
+        self.addCleanup(lambda: running(runner) and os.kill(runner, signal.SIGTERM))
+
+    def test_an_unreadable_gpu_asks_nobody_to_close(self):
+        self.env["COMPUTER_FAKE_GPU"] = "32000,30000,0"
+        self.configure(marginMiB=0)
+        free = self.state()["memoryMiB"][1]  # so that the two don't fit in memory side by side either
+        self.job("editor", "import time; time.sleep(30)", "--memory-mib", free * 2 // 3, "--gpu-mib", 1, "--reclaim", json.dumps([PY, "-c", "raise SystemExit(1)"]))
+        self.until(lambda: len(self.state()["jobs"]) == 1)
+        self.env["COMPUTER_FAKE_GPU"] = "none"
+        self.job("picture", "pass", "--memory-mib", free * 2 // 3, "--gpu-mib", 1)
+        self.until(lambda: len(self.state()["queue"]) == 1)
+        self.assertEqual(self.job("headless", "pass", "--memory-mib", free // 6).wait(timeout=10), 0, "nobody knows when it can be read again")
+        self.assertNotIn("asked", self.state()["jobs"][0])
+
+    def test_what_a_failed_command_started_ends_too(self):
+        mark = Path(self.home) / "pid"
+        code = f"import subprocess,sys; p=subprocess.Popen([sys.executable,'-c','import time; time.sleep(60)']); open({str(mark)!r},'w').write(str(p.pid)); sys.exit(1)"
+        self.assertEqual(self.job("compile", code).wait(timeout=20), 1)
+        self.until(lambda: not running(int(mark.read_text())))
+
+    def test_a_program_that_does_not_exist_is_refused(self):
+        self.assertIn("found no program", self.call("run", "--kind", "other", "--", "no-such-program", code=2))
+
+    def test_compiles_side_by_side_in_one_package_take_turns(self):
+        mark = Path(self.home) / "mark"
+        code = f"import os,time; p={str(mark)!r}; assert not os.path.exists(p); open(p,'w').close(); time.sleep(.5); os.remove(p)"
+        nested = [PY, str(self.home / "computer.py"), "run", "--kind", "compile", "--", PY, "-c", code]
+        both = f"import subprocess,sys; ps=[subprocess.Popen({nested!r}) for _ in range(2)]; sys.exit(sum(p.wait() for p in ps))"
+        self.assertEqual(self.job("package", both).wait(timeout=20), 0)
+
+    def test_many_at_once_never_hold_more_than_there_is(self):
+        sessions = [self.session() for _ in range(6)]
+        gates = [self.gate(f"g/{i}", "gpu", s) for i, s in enumerate(sessions)]
+        for _ in gates:
+            self.until(lambda: len(self.held()) == 1, 20)
+            item = self.held()[0]
+            self.assertEqual(gates[int(item[2:])].wait(timeout=10), 0)
+            self.call("release", item)
+        self.assertEqual(self.held(), [])
+
+    # --- setup
+
+    def test_setup_keeps_what_was_set_and_writes_nothing_without_yes(self):
+        fresh = {**self.env, "COMPUTER_HOME": str(self.home.parent / "other")}
+        out = subprocess.run([PY, SOURCE, "setup"], env=fresh, capture_output=True, text=True).stdout
+        self.assertIn("gpu: 1 / 2", out)
+        self.assertFalse(Path(fresh["COMPUTER_HOME"]).exists())
+        subprocess.run([PY, SOURCE, "setup", "--yes"], env=self.env, check=True, capture_output=True)
+        conf = json.loads((self.home / "computer.json").read_text())
+        self.assertEqual((conf["types"]["phone"], conf["graceMinutes"]), ({"inUse": 1, "away": 1}, 0.02))
+        self.assertTrue(conf["watchGpu"])
+        self.configure(watchGpu=False)
+        subprocess.run([PY, SOURCE, "setup", "--yes"], env=self.env, check=True, capture_output=True)
+        self.assertFalse(json.loads((self.home / "computer.json").read_text())["watchGpu"])
+        self.assertIn("use the installed copy", subprocess.run([PY, SOURCE, "status"], env=self.env, capture_output=True, text=True).stderr)
+
+    def test_the_installed_command_runs_by_its_own_name(self):
+        name = "computer.cmd" if os.name == "nt" else "computer"
+        out = subprocess.run([str(self.home / name), "run", "--kind", "other", "--", PY, "-c", "import sys; print(sys.argv[1:]); sys.exit(3)", "two words"], env=self.env, capture_output=True, text=True)
+        self.assertEqual((out.stdout.strip(), out.returncode), ("['two words']", 3), out.stderr)
+
+
+def running(pid):
+    try:
+        stat = Path(f"/proc/{pid}/stat")
+        if stat.exists():
+            return stat.read_text().rpartition(")")[2].split()[0] != "Z"
+        if os.name == "nt":
+            return str(pid) in subprocess.run(["tasklist", "/FI", f"PID eq {pid}"], capture_output=True, text=True).stdout
+        os.kill(pid, 0)
+        return True
+    except OSError:
+        return False
+
+
+if __name__ == "__main__":
+    unittest.main()
