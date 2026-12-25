@@ -1,6 +1,6 @@
 ---
 name: hdr-and-display
-description: "Get a game's picture onto the player's screen correctly: HDR output and calibration, UI in HDR, ultrawide and other aspect ratios, variable refresh, frame pacing, and what a screenshot can't show. Use when adding or fixing HDR in a game, when HDR looks washed out, dim, too bright, or the same as SDR, when setting paper white or peak brightness, when judging brightness or color from a capture, when a game stretches, crops, or loses UI on 21:9 or 32:9, or for tearing, stutter, V-Sync, G-SYNC, FreeSync, or Reflex settings. Details are for Unreal 5.9 on Windows; the principles fit any engine. Not for HDR photos or video, or for screens in web apps."
+description: "Get a game's picture onto the player's screen correctly. Use when adding or fixing HDR in a game, when it looks washed out, dim, too bright, or the same as SDR, when setting paper white or peak brightness, when judging brightness or color from a screenshot or capture, when a game stretches, crops, or loses UI on 21:9 or 32:9, or for tearing, uneven frame pacing, V-Sync, G-SYNC, FreeSync, or Reflex settings. Not for HDR photos or video, or for screens in web apps."
 ---
 
 # HDR and display

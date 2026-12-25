@@ -1,6 +1,6 @@
 ---
 name: game-assets
-description: "Get models, textures, and other art into a game in good order: choosing between scanned, bought, hand-made, scripted, and AI-generated assets, licences and provenance, Blender by script, import settings, and checks. Use when finding, generating, building, or importing meshes, textures, HDRIs, or animations for a game, when an asset arrives at the wrong size, rotation, or pivot, looks faceted, too dark, or broken up close, when working with Nanite, LODs, or collision, when judging an AI-generated model, or when recording where an asset came from. Import names are Unreal's; the rest fits any engine. Not for a surface's material values (skill \"physical-materials\") or audio (skill \"game-audio\")."
+description: "Get models, textures, and animations into a game. Use when finding, buying, generating, modeling, or importing art for a game, when choosing between those, when scripting Blender for one, when an asset arrives at the wrong size, rotation, or pivot, or looks faceted, too dark, or broken up close, when setting up Nanite, LODs, or collision, when judging an AI-generated model, or when an asset's licence or origin matters. Not for a surface's material values (skill \"physical-materials\") or audio (skill \"game-audio\")."
 ---
 
 # Game assets

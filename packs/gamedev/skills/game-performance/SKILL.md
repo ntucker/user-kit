@@ -1,6 +1,6 @@
 ---
 name: game-performance
-description: "Make a game fast and prove it: frame budgets, finding what a frame waits for, trying ideas cheaply on the slow part alone, and comparing two builds fairly. Use when a game or scene runs slowly, stutters, hitches, or misses its frame rate, when setting performance targets, when reading Unreal Insights, stat, or GPU profiler output, when measuring whether a change made it faster or slower, when benchmark numbers disagree between runs, or when frame generation or upscaling clouds the numbers. Tool names are Unreal's; the method fits any engine. Not for lowering the cost of a path-traced scene itself (skill \"path-tracing\") or for web page speed."
+description: "Make a game fast and prove it. Use when a game or scene runs slowly, stutters, hitches, or misses its frame rate, when setting performance targets, when reading Unreal Insights, stat, or GPU profiler output, when asking whether a change made a game faster or slower or what a feature costs, when benchmark numbers disagree between runs, or when frame generation or upscaling clouds them. Not for lowering the cost of a path-traced scene itself (skill \"path-tracing\") or for web page speed."
 ---
 
 # Game performance

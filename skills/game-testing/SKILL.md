@@ -1,6 +1,6 @@
 ---
 name: game-testing
-description: "Test games so that a pass means something: rules tested without the engine, simulations that replay exactly, scripted scenarios, and the smallest picture that answers the question. Use when writing or fixing tests for gameplay, physics, AI, or a game's visuals, when making a simulation deterministic or a replay match, when a bug can't be reproduced, when deciding how to check a change to a game, when judging screenshots or captures of a game, or when tests pass but the game is broken. Engine details are Unreal's; the methods fit any engine. Not for web or app testing, or for comparing speed (skill \"game-performance\")."
+description: "Test a game so that a pass means something. Use when writing or fixing tests for gameplay, physics, AI, or a game's visuals, when making a simulation deterministic or a replay match, when a game bug can't be reproduced, when deciding how to check a change to a game, when judging screenshots or captures of one, or when tests pass but the game is broken. Not for web or app testing, or for comparing speed (skill \"game-performance\")."
 ---
 
 # Game testing
