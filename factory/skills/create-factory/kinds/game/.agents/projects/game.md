@@ -78,7 +78,7 @@ The coordinator does these once, where [Project setup](setup.md) says:
 3. In a session on the resource computer, run `Tools/setup_game_computer.ps1`, go through what is missing with
    the person, then set up the `computer` command and have the person confirm its places. Set up the
    runners last, once they are signed in to GitHub.
-4. Queue the first level as an item and start a worker on it: make the level from its script, and open a PR
-   whose `Scenarios:` line names the first scenario. Then show the person the picture, and offer them the
+4. Have the worker queue the first level as an item, then start it like any other: make the level from its
+   script, and open a PR whose `Scenarios:` line names the first scenario. Then show the person the picture, and offer them the
    desktop shortcut (`Tools/play_latest.ps1 -Shortcut`, run from the checkout that stays, not a worktree).
 5. Create a daily scheduled task, after the night run, that reads its report as above.
