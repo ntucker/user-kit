@@ -11,8 +11,8 @@ copies.
   of theirs the coordinator attached), or the PR's `Plan piece: <plan>/<piece>` line names a piece
   of a plan in `docs/plans/` on `main`. A follow-up handed on from approved work ("Follow-ups"; named
   by a sign-off reviewer's, Bugbot's or the autoland review's comment on that PR, or by a scheduled
-  check whose findings the project's process files on `main` call follow-ups; the new PR links
-  either) may be built without asking. It lands like approved work only when it fixes, cleans up or
+  check or the task that reads it, when the project's process files on `main` call its findings
+  follow-ups; the new PR links the source) may be built without asking. It lands like approved work only when it fixes, cleans up or
   finishes what the person approved and adds no behavior they didn't ask for; otherwise ask the
   person once and wait for their yes. If `PROJECTS.md` names an idea review, a worker's own idea may
   be built once it passes ([Idea review](idea-review.md)); it still lands only after the person's yes.
@@ -64,7 +64,7 @@ Brief:
 > `AGENTS.md` from `main` (`git show origin/main:GOALS.md`), not the PR's copies: they say what
 > it is for and who uses it. If you approve, the PR merges with no person looking at it, so approve only
 > what you would merge yourself. Judge from the contract, the code at the head SHA you were given,
-> and the running project, not from what the PR says about itself. Don't edit, commit, push or post.
+> and the running project, not from what the PR says about itself, except where step 3 takes its account as evidence. Don't edit, commit, push or post.
 >
 > 1. Read the contract and note every interface it names: exports, props, file and data formats,
 >    routes, settings, and which module owns what.
@@ -87,7 +87,7 @@ Brief:
 >    behavior the contract contradicts.
 >    When `PROJECTS.md` on `main` names a resource computer, don't build or run what only that
 >    computer can. Judge that part from the evidence the required checks stored or reused for the
->    head, and from what else the project's process files on `main` accept as evidence; it blocks when behavior that only that computer can show is missing from the evidence.
+>    head, and from what else the project's process files on `main` accept as evidence, even the PR's own account; it blocks when behavior that only that computer can show is missing from the evidence.
 > 4. Every point Bugbot, the sign-off reviewer or the second reviewer you were told of, if any, made on the PR is fixed, or answered with a reason you
 >    agree with after checking the code; otherwise it blocks.
 > 5. Bugs at the interfaces (inputs the contract allows but the code mishandles, stale state, work

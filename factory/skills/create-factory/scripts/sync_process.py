@@ -220,7 +220,7 @@ def merge_all(repo: Path, base: dict[str, str], new: dict[str, str], tmp: Path) 
                 print(f"added     {target.label} (fill in this repository's values.{unmarked})")
             else:
                 kept = True
-                print(f"kept      {target.label} (new in the template, already here: rewrite it as the template with this repository's values, rules and added lines)")
+                print(f"kept      {target.label} (the template has it too, and this one is not from it: rewrite it as the template with this repository's values, rules and added lines)")
         elif not target.exists:
             print(f"skipped   {target.label} (the repository removed or renamed it" + (", or changed a marker line" if name in SECTIONS else "") + ")")
         elif base[name] != text:
