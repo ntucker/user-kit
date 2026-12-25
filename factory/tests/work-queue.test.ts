@@ -151,7 +151,7 @@ describe('needs, gate and approval', () => {
   });
 
   test('one file has one name, however its case and accents are written', () => {
-    for (const [one, other] of [['J\u030C', 'j\u030C'], ['caf\u00E9', 'CAFE\u0301'], ['\u039F\u03B4\u03CC\u03C2', '\u039F\u0394\u038C\u03A3']]) {
+    for (const [one, other] of [['J\u030C', 'j\u030C'], ['caf\u00E9', 'CAFE\u0301'], ['\u039F\u03B4\u03CC\u03C2', '\u039F\u0394\u038C\u03A3'], ['\u00DF', '\u1E9E']]) {
       const queue = add(holding, { needs: [`file:${one}.umap`] }).queue!;
       expect(() => add(queue, { needs: [`file:${other}.umap`] })).toThrow('#3 (New)');
     }

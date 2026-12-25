@@ -228,9 +228,9 @@ export function itemText(queue: Queue, n: number, today: string): string {
   return item ? itemLines(item, byN, today).join('\n') : `No item #${n}.`;
 }
 
-/** One key for every way to write a need: the computers that hold the files ignore case and how an accent is encoded. Upper case, as some letters have two lower-case forms; NFC last, as a change of case can change the encoding */
+/** One key for every way to write a need: the computers that hold the files ignore case and how an accent is encoded. Both cases in turn, as some letters have two forms of one; NFC last, as a change of case can change the encoding */
 const needKey = (need: string) =>
-  need.replace(/^file:\s+/, 'file:').trim().toUpperCase().normalize('NFC');
+  need.replace(/^file:\s+/, 'file:').trim().toLowerCase().toUpperCase().normalize('NFC');
 
 const isFile = (need: string) => need.startsWith('file:');
 
