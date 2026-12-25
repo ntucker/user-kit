@@ -479,14 +479,19 @@ def must_wait(mine: dict, now: dict, conf: dict, here: bool) -> str:
     return "; ".join(why)
 
 
+def adopt_jobs(item: str, session: dict, now: dict) -> None:
+    """What the item left open belongs to this session now."""
+    for job in now["jobs"] + now["queue"]:
+        if job["item"] == item:
+            job["session"] = session
+            job.pop("sessionGoneSince", None)
+            job.pop("ending", None)
+
+
 def take_turn(item: str, names: list[str], session: dict) -> dict | None:
     """The item's entry in the line for its places; None when it holds them already."""
     with state() as now:
-        for job in now["jobs"] + now["queue"]:  # what the item left open belongs to this session now
-            if job["item"] == item:
-                job["session"] = session
-                job.pop("sessionGoneSince", None)
-                job.pop("ending", None)
+        adopt_jobs(item, session, now)
         held = next((p for p in now["places"] if p["item"] == item), None)
         if held and set(names) <= set(held["needs"]):
             held["session"] = session  # the session came back, or a new one took the item over
@@ -508,6 +513,9 @@ def gate(item: str, needs: list[str], session: dict | None) -> None:
     conf = config()
     names = limited(needs, conf)
     if not names:
+        if session and alive(session):
+            with state() as now:
+                adopt_jobs(item, session, now)
         print(f"{item} needs no place: go ahead")
         return
     if session is None:
@@ -740,14 +748,16 @@ def closing(job: dict) -> bool:
 def to_ask(job: dict, now: dict, why: dict[str, str]) -> list[dict]:
     """Jobs that can close early and hold what the waiting `job` lacks: all of them for the whole computer,
     else one at a time, so no more closes than is needed, and the one asked longest ago first, so one
-    that is in use doesn't hide the others."""
+    that is in use doesn't hide the others. None while something is lacking that no close would bring."""
+    if any(need.endswith("?") for need in why):
+        return []
     clock = time.time()
     can = [j for j in now["jobs"] if j["reclaim"] and "ending" not in j]
     due = sorted((j for j in can if clock - j.get("asked", 0) > ASK_AGAIN and not closing(j)), key=lambda j: j.get("asked", 0))
     if "whole" not in why:
-        if any(map(closing, can)):
-            return []  # its room may be enough
         holders = [j for key in ("memoryMiB", "gpuMiB") if key in why or f"spare {key}" in why for j in sharers(job, key, now)]
+        if any(closing(j) for j in can if j in holders):
+            return []  # its room may be enough
         due = [j for j in due if j in holders][:1]
     for asked in due:
         asked["asked"] = clock

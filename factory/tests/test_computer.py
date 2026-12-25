@@ -363,6 +363,9 @@ class ComputerTest(unittest.TestCase):
         self.gate("g/1", "gpu", new).communicate(timeout=10)
         ending.communicate(timeout=20)
         self.assertIsNone(editor.poll())
+        third = self.session()
+        self.gate("g/1", "computer", third).communicate(timeout=10)
+        self.assertEqual(self.state()["jobs"][0]["session"]["pid"], third.pid, "also when it needs no place")
 
     def test_release_ends_the_items_editor(self):
         process = self.job("editor", "import time; time.sleep(60)", "--memory-mib", 1, "--gpu-mib", 1, "--item", "g/1", "--reclaim", json.dumps([PY, "-c", "raise SystemExit(1)"]))
@@ -557,10 +560,12 @@ class ComputerTest(unittest.TestCase):
 
     def test_an_unreadable_gpu_asks_nobody_to_close(self):
         self.env["COMPUTER_FAKE_GPU"] = "32000,30000,0"
-        self.job("editor", "import time; time.sleep(30)", "--memory-mib", 1, "--gpu-mib", 1, "--reclaim", json.dumps([PY, "-c", "raise SystemExit(1)"]))
+        self.configure(marginMiB=0)
+        free = self.state()["memoryMiB"][1]  # so that the two don't fit in memory side by side either
+        self.job("editor", "import time; time.sleep(30)", "--memory-mib", free * 2 // 3, "--gpu-mib", 1, "--reclaim", json.dumps([PY, "-c", "raise SystemExit(1)"]))
         self.until(lambda: len(self.state()["jobs"]) == 1)
         self.env["COMPUTER_FAKE_GPU"] = "none"
-        self.job("picture", "pass", "--memory-mib", 1, "--gpu-mib", 1)
+        self.job("picture", "pass", "--memory-mib", free * 2 // 3, "--gpu-mib", 1)
         self.until(lambda: len(self.state()["queue"]) == 1)
         time.sleep(0.5)
         self.assertNotIn("asked", self.state()["jobs"][0])
