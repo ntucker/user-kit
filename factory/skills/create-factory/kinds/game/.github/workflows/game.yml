@@ -26,14 +26,15 @@ jobs:
       game_target: ${{ steps.plan.outputs.game_target }}
       rules: ${{ steps.plan.outputs.rules }}
       scenarios: ${{ steps.plan.outputs.scenarios }}
-      reused: ${{ steps.plan.outputs.reused }}
-      checks: ${{ steps.plan.outputs.checks }}
+      passed: ${{ steps.plan.outputs.passed }}
+      evidence: ${{ steps.plan.outputs.evidence }}
     steps:
       - uses: actions/checkout@v6
         with:
           ref: ${{ github.event.pull_request.head.sha }}
           persist-credentials: false # what runs from here on is the pull request's code
           fetch-depth: 0
+          sparse-checkout: Scenarios # the plan reads only these and which files changed, so nothing else is downloaded
           path: game
       - uses: actions/checkout@v6
         with:
@@ -89,7 +90,7 @@ jobs:
       # so that a later run of the same game, such as after a new description, can skip all this
       - uses: actions/upload-artifact@v6
         with:
-          name: passed-${{ needs.plan.outputs.game_target == 'true' && 'game' || 'editor' }}.${{ fromJSON(needs.plan.outputs.checks) }}
+          name: ${{ needs.plan.outputs.passed }}
           path: ${{ runner.temp }}/results/tests/index.json
           if-no-files-found: error
           retention-days: 30
@@ -118,7 +119,7 @@ jobs:
       - uses: actions/upload-artifact@v6
         if: needs.plan.outputs.scenarios != '[]'
         with:
-          name: evidence-${{ join(fromJSON(needs.plan.outputs.scenarios), '+') }}.${{ fromJSON(needs.plan.outputs.checks) }}
+          name: ${{ needs.plan.outputs.evidence }}
           path: ${{ runner.temp }}/results/evidence
           if-no-files-found: error
           retention-days: 30

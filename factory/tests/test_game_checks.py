@@ -103,7 +103,9 @@ class PlanTest(unittest.TestCase):
     def test_a_capture_outlives_only_changes_that_cannot_affect_it(self):
         self.body = "Scenarios: flight, start"
         first = self.commit("Content/a.uasset")
-        self.captures = {first: self.left("passed-editor evidence-flight+start")}
+        names = self.plan()
+        self.assertEqual(f"{names['passed']} {names['evidence']}", self.left("passed-editor evidence-flight+start"))
+        self.captures = {first: f"{names['passed']} {names['evidence']}"}
         self.commit("README.md")
         found = self.plan()
         self.assertEqual((found["scenarios"], found["reused"], found["engine"]), ([], {"flight": first, "start": first}, False))
@@ -122,7 +124,7 @@ class PlanTest(unittest.TestCase):
         first = self.commit("Source/Game/Ship.cpp")
         self.captures = {first: self.left("passed-editor")}
         self.assertTrue(self.plan()["game_target"], "only the editor has compiled")
-        self.captures = {first: self.left("passed-game")}
+        self.captures = {first: self.plan()["passed"]}
         self.assertFalse(self.plan()["engine"])
         with mock.patch.object(plan, "checks_version", lambda: "newer"):
             self.assertTrue(self.plan()["engine"], "other checks may find something else")
@@ -175,7 +177,7 @@ class UnrealTest(unittest.TestCase):
         (project / "Game.uproject").write_text("{}")
         (project / "Scenarios/flight.json").write_text('{"size": [640, 360], "minutes": 1, "measure": true}')
         computer = self.folder / "computer.py"
-        computer.write_text("import subprocess,sys; sys.exit(subprocess.run(sys.argv[sys.argv.index('--')+1:]).returncode)")
+        computer.write_text("import os,sys; command=sys.argv[sys.argv.index('--')+1:]; os.execv(command[0], command)")
         speed = {"ms": 10, "result": None}
 
         old_leftover = builds / "unfinished-1"
@@ -232,7 +234,6 @@ class UnrealTest(unittest.TestCase):
             look()
             self.assertEqual((builds / "good.txt").read_text(), git(project, "rev-parse", "HEAD"), "it passed before, and is the last good one again")
             (builds / "good.txt").write_text(first["commit"])
-            self.assertEqual((builds / "good.txt").read_text(), first["commit"])
             for ms, result, why in ((1, {"ok": False, "why": "fell"}, "fell"), (2, {"ok": True}, "no frameMsP95"), (3, {"ok": True, "frameMsP95": "12.0"}, "no frameMsP95")):
                 speed["result"] = result
                 a_night(ms)

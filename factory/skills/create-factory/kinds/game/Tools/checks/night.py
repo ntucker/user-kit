@@ -32,7 +32,7 @@ WARM_START = 10  # minutes a build may need before its scenario begins, once it 
 SLOWER = 1.03  # a smaller difference is not told apart from noise in this many rounds
 KEEP = 5
 # why `computer run` did not give a comparison
-NOT_MEASURED = {75: "the computer stayed busy", 124: "it took too long", 76: "someone used the computer meanwhile"}
+NOT_MEASURED = {75: "the computer stayed busy", unreal.TOO_LONG: "it took too long", 76: "someone used the computer meanwhile"}
 
 
 def game_of(package: Path) -> Path:
@@ -57,7 +57,8 @@ def verdict(times: dict[str, list[float]]) -> dict:
 def frame_time(result: dict) -> float | None:
     """What a play measured; None when the game wrote nothing that can be compared."""
     found = result.get("frameMsP95")
-    return found if type(found) in (int, float) and 0 < found < float("inf") else None
+    # no game draws a frame in a hundredth of a millisecond
+    return found if type(found) in (int, float) and 0.01 < found < float("inf") else None
 
 
 def play_packaged(package: Path, scenario: dict, name: str, out: Path, shown: str, extra: list[str], start_up: float = unreal.START_UP) -> dict:
@@ -157,6 +158,7 @@ def drop_old(builds: Path, keep: set[str | None]) -> None:
     for package in packages[:-KEEP]:
         if package.name not in keep:
             gone = builds / f"unfinished-{package.name}"  # so one deleted in part is not taken for whole
+            shutil.rmtree(gone, ignore_errors=True)  # what an earlier night could not delete
             with contextlib.suppress(OSError):  # someone plays it: another night deletes it
                 package.rename(gone)
                 (gone / "built.json").unlink()

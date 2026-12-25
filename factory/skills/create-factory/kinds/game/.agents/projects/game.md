@@ -28,7 +28,9 @@ The check reads the line again whenever the description changes.
 - Close your editor before you push: the check needs the memory.
 - The pictures are in the run's `evidence-…` artifact, or in the earlier run that the `plan` job lists
   under `reused`. The last reviewer judges them, and `result.json` beside them, against the contract. A
-  picture can't show motion, sound or feel: the PR says how the worker checked those.
+  picture can't show motion, sound or feel, and the check plays without sound. The evidence for those is
+  the PR's account of the worker's own play: the commit, the scenario or steps, and what they saw, heard or
+  measured. It holds as long as a capture would; without it, such a change is blocked.
 - An earlier capture stays valid while nothing that could affect its scenario changed.
   `Tools/checks/reach.json` lists what can't affect one. Add a path only when you can say why.
 - When an unmergeable file conflicts with `main`, merge `main`, make the file again from its script, and
@@ -57,7 +59,7 @@ unless an open one covers it, for:
 - a run that failed, or no report for the newest commit on `main`.
 
 These items repair approved work, so they are follow-ups ([Autoland](autoland.md)). The PR links the night
-run, or the commit that had none, and the contract is that of the merged work that broke it; for the night
+run or, when there was none, the task's report that names the commit, and the contract is that of the merged work that broke it; for the night
 run itself, this section. The comparison stays with the last good package until the speed is back. If the
 person accepts the slower speed, a session on the resource computer writes the new commit into `good.txt`,
 beside the packages.
@@ -76,6 +78,7 @@ The coordinator does these once, after [Project setup](setup.md):
 3. In a session on the resource computer, run `Tools/setup_game_computer.ps1`, go through what is missing with
    the person, then set up the `computer` command and have the person confirm its places. Set up the
    runners last, once they are signed in to GitHub.
-4. Have that session make the level from its script, capture the first scenario, and open the PR with both.
-   Then show the person the picture, and offer them the desktop shortcut (`Tools/play_latest.ps1 -Shortcut`).
+4. Have that session make the level from its script, capture the first scenario, and push both for the PR.
+   Then show the person the picture, and offer them the desktop shortcut (`Tools/play_latest.ps1 -Shortcut`,
+   run from the checkout that stays, not from a worktree).
 5. Create a daily scheduled task, after the night run, that reads its report as above.

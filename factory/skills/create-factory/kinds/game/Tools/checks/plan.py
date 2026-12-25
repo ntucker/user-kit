@@ -6,8 +6,9 @@
 Run from the default branch's copy, so a pull request can't change what it is judged by. Prints
 `name=value` lines for GITHUB_OUTPUT: `engine` (needs the workstation), `game_target` (compile the
 game too, not only the editor), `rules` (test the engine-free rules), `scenarios` (a JSON list to
-capture), `reused` (scenario to run id, where an earlier capture still holds) and `checks` (the
-version of the checks, which the names of what a run leaves end with). Exits 1 with the reason when the pull request can't pass as it is. Needs `gh`, signed in through GH_TOKEN.
+capture), `reused` (scenario to run id, where an earlier capture still holds), and `passed` and
+`evidence` (the names of the artifacts to leave, by which a later run finds them). Exits 1 with the
+reason when the pull request can't pass as it is. Needs `gh`, signed in through GH_TOKEN.
 """
 
 from __future__ import annotations
@@ -120,7 +121,7 @@ def plan(repo: str, number: int, checkout: Path) -> dict:
     pull = api(f"repos/{repo}/pulls/{number}")
     base = f"origin/{pull['base']['ref']}"
     paths = changed(checkout, base)
-    result = {"rules": any(matches(p, ("Rules/*",)) for p in paths), "engine": False, "game_target": False, "scenarios": [], "reused": {}, "checks": checks_version()}
+    result = {"rules": any(matches(p, ("Rules/*",)) for p in paths), "engine": False, "game_target": False, "scenarios": [], "reused": {}, "passed": "", "evidence": ""}
     if not affecting(paths, reach):
         return result
     names = named_scenarios(pull["body"])
@@ -128,10 +129,13 @@ def plan(repo: str, number: int, checkout: Path) -> dict:
         if not (checkout / "Scenarios" / f"{name}.json").is_file():
             raise Refused(f"there is no Scenarios/{name}.json")
     native = any(matches(p, NATIVE) for p in paths)
-    result["reused"], proven = earlier_runs(repo, checkout, base, names, native, reach, result["checks"])
+    checks = checks_version()
+    result["reused"], proven = earlier_runs(repo, checkout, base, names, native, reach, checks)
     result["scenarios"] = [name for name in names if name not in result["reused"]]
     result["engine"] = bool(result["scenarios"]) or not proven
     result["game_target"] = result["engine"] and native
+    result["passed"] = f"passed-{'game' if native else 'editor'}.{checks}"
+    result["evidence"] = f"evidence-{'+'.join(result['scenarios'])}.{checks}"
     return result
 
 
@@ -147,7 +151,7 @@ def main() -> int:
         print(f"::error::{error}", file=sys.stderr)
         return 1
     for name, value in result.items():
-        print(f"{name}={json.dumps(value)}")
+        print(f"{name}={value if isinstance(value, str) else json.dumps(value)}")
     return 0
 
 

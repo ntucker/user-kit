@@ -87,7 +87,7 @@ Brief:
 >    behavior the contract contradicts.
 >    When `PROJECTS.md` on `main` names a resource computer, don't build or run what only that
 >    computer can. Judge that part from the evidence the required checks stored or reused for the
->    head; it blocks when behavior that only that computer can show is missing from the evidence.
+>    head, and from what else the project's process files on `main` accept as evidence; it blocks when behavior that only that computer can show is missing from the evidence.
 > 4. Every point Bugbot, the sign-off reviewer or the second reviewer you were told of, if any, made on the PR is fixed, or answered with a reason you
 >    agree with after checking the code; otherwise it blocks.
 > 5. Bugs at the interfaces (inputs the contract allows but the code mishandles, stale state, work

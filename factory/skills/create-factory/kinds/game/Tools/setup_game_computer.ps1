@@ -17,9 +17,9 @@ function Find-Command($name) { (Get-Command $name -CommandType Application -Erro
 function Update-Path {
     $env:Path = @([Environment]::GetEnvironmentVariable('Path', 'Machine'), [Environment]::GetEnvironmentVariable('Path', 'User')) -join ';'
 }
-function Get-Version($file, $arguments) {
+function Get-Version($file, $argument) {
     $ErrorActionPreference = 'Continue' # some tools print their version as an error
-    ((& $file @arguments 2>&1 | Out-String) -split "`n" | Where-Object { $_ -match '\d' } | Select-Object -First 1) -replace '\s+$', ''
+    ((& $file $argument 2>&1 | Out-String) -split "`n" | Where-Object { $_ -match '\d' } | Select-Object -First 1) -replace '\s+$', ''
 }
 
 # --- what an agent can install, after a yes ---

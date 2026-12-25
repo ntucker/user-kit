@@ -29,10 +29,12 @@ Templates come from a fresh clone of the kit, so the recorded version can be fou
 from __future__ import annotations
 
 import argparse
+import io
 import os
 import re
 import subprocess
 import sys
+import tarfile
 import tempfile
 from collections.abc import Iterable
 from pathlib import Path
@@ -88,7 +90,10 @@ def sets_of(repo: Path, kind: str | None) -> list[TemplateSet]:
 
 def files_of(kit: Path, tree: str) -> dict[str, str]:
     """The templates in a templates-folder tree, by path inside the folder."""
-    return {n: git(kit, "show", f"{tree}:{n}") for n in git(kit, "ls-tree", "-r", "--name-only", tree).splitlines()}
+    # without this setting, git on Windows may pack them with other line ends
+    packed = subprocess.run(["git", "-c", "core.autocrlf=false", "archive", tree], cwd=kit, check=True, capture_output=True).stdout
+    with tarfile.open(fileobj=io.BytesIO(packed)) as files:
+        return {each.name: files.extractfile(each).read().decode() for each in files if each.isfile()}
 
 
 def base_tree(kit: Path, templates: TemplateSet, recorded: str, base_commit: str | None) -> str:
@@ -200,23 +205,10 @@ def unresolved(repo: Path, names: Iterable[str]) -> list[str]:
     return [n for n in names if (repo / n).exists() and "<<<<<<< this repository" in (repo / n).read_text()]
 
 
-def add_all(repo: Path, new: dict[str, str]) -> bool:
-    """Copy in every template the repository lacks; False when it already had one of its own."""
+def merge_all(repo: Path, base: dict[str, str], new: dict[str, str], tmp: Path) -> bool:
+    """Merge what changed between two versions of the templates into the repository's files. The first copy has no
+    base. False when a new template met a file of the repository's own."""
     kept = False
-    for name, text in new.items():
-        target = Target(repo, name, bounds_of(name, text))
-        if target.exists:
-            kept = True
-            print(f"kept      {target.label} (already in the repository, not from the template)")
-            continue
-        unmarked = f" ({UNMARKED})" if target.appended else ""
-        target.add(text)
-        print(f"added     {target.label}{unmarked}")
-    return not kept
-
-
-def merge_all(repo: Path, base: dict[str, str], new: dict[str, str], tmp: Path) -> None:
-    """Merge what changed between two versions of the templates into the repository's files."""
     for name, text in new.items():
         now = bounds_of(name, text)
         took = bounds_of(name, base[name]) if name in base else now  # the markers the repository took
@@ -227,22 +219,22 @@ def merge_all(repo: Path, base: dict[str, str], new: dict[str, str], tmp: Path) 
                 target.add(text)
                 print(f"added     {target.label} (fill in this repository's values.{unmarked})")
             else:
+                kept = True
                 print(f"kept      {target.label} (new in the template, already here: rewrite it as the template with this repository's values, rules and added lines)")
         elif not target.exists:
             print(f"skipped   {target.label} (the repository removed or renamed it" + (", or changed a marker line" if name in SECTIONS else "") + ")")
-        elif base[name] == text:
-            continue
-        elif target.merge(base[name], text, tmp):
-            print(f"merged    {target.label}" + (f" ({REMARKED})" if target.last_moved else ""))
-        else:
-            print(f"CONFLICT  {target.label} (take the template's new wording with this repository's values; where the two disagree on a rule, keep the repository's rule and name the place in the pull request" + (f". {REMARKED}" if target.last_moved else "") + ")")
-        if name in base and target.exists and base[name] != text:
+        elif base[name] != text:
+            if target.merge(base[name], text, tmp):
+                print(f"merged    {target.label}" + (f" ({REMARKED})" if target.last_moved else ""))
+            else:
+                print(f"CONFLICT  {target.label} (take the template's new wording with this repository's values; where the two disagree on a rule, keep the repository's rule and name the place in the pull request" + (f". {REMARKED}" if target.last_moved else "") + ")")
             after = read(target.path)[0]
             for value in sorted(set(VALUE.findall(text)) - set(VALUE.findall(base[name]))):
                 if value in after:
                     print(f"fill      {target.label}: {value} (move it from any file that states it now, or write none where the value allows it; where this file already states it, delete the new line)")
     for name in base.keys() - new.keys():
         print(f"removed upstream: {label(name)} (carry this repository's values to the file that replaced it, then delete it unless the repository still uses it)")
+    return not kept
 
 
 def record_missing(repo: Path, latest: list[tuple[TemplateSet, str, dict[str, str]]]) -> None:
@@ -297,9 +289,8 @@ def main() -> None:
         bases = {t.record: files_of(kit, base_tree(kit, t, recorded[t.record], args.base)) for t in behind}
         kept = []
         for templates, new_id, new in due:
-            if templates.record in bases:
-                merge_all(repo, bases[templates.record], new, tmp)
-            elif not add_all(repo, new):
+            complete = merge_all(repo, bases.get(templates.record, {}), new, tmp)
+            if templates.record not in bases and not complete:
                 kept.append(templates)
                 continue
             write(repo / templates.record, new_id + "\n")
