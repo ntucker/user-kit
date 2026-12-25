@@ -38,6 +38,7 @@ TEST_MINUTES = 60
 TOO_LONG = 124  # what `computer run --minutes` exits with
 # a test's whole path, as the macros of Unreal's automation tests and specs take it
 TEST = re.compile(r'\b(?:IMPLEMENT_\w*AUTOMATION_TEST\w*|(?:BEGIN_)?DEFINE_SPEC)\s*\([^;")]*"([^".\n][^"\n]*[^".\n])"')
+KEYS = {"tests": list, "names": list, "args": list, "logs": list, "neverLogs": list, "map": str, "draws": bool, "sounds": bool, "leftOut": dict}  # of game.json
 QUIET = ["-unattended", "-nopause", "-nosplash", "-NoSound", "-NoEpicPortal"]
 
 
@@ -182,15 +183,21 @@ def launches(entry: dict, where: str = "game.json") -> list[dict]:
 
 
 def refuse_mistakes(entry: dict, where: str) -> None:
-    """Text in place of a list would be judged letter by letter, and a group without launches would go unnoticed."""
+    """Python would take most mistakes for something else, such as a text for a list of its letters, and the check
+    could pass without what the entry asks for."""
     if not isinstance(entry, dict):
         raise Failed(f"{where} is not an object")
-    for key in ("names", "args", "logs", "neverLogs"):
-        value = entry.get(key, [])
-        if not isinstance(value, list) or not all(isinstance(text, str) and text for text in value):
+    for key, value in entry.items():
+        if key.startswith("//"):
+            continue
+        if key not in KEYS:
+            raise Failed(f"{where}: there is no `{key}`; a note starts with //")
+        if not isinstance(value, KEYS[key]):
+            raise Failed(f"{where}: `{key}` is {json.dumps(value)}, not a {KEYS[key].__name__}")
+        if KEYS[key] is list and key != "tests" and not all(isinstance(text, str) and text for text in value):
             raise Failed(f"{where}: `{key}` is not a list of texts")
-    if "tests" in entry and not (isinstance(entry["tests"], list) and entry["tests"]):
-        raise Failed(f"{where} names no tests to run: `tests` is not a list with an entry for each launch")
+    if entry.get("tests") == []:
+        raise Failed(f"{where} names no tests to run")
 
 
 def with_shared(own: dict, shared: dict) -> dict:

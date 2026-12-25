@@ -309,7 +309,11 @@ class UnrealTest(unittest.TestCase):
         for entry, words in (
             ("Game.Play", "entry 2 is not an object"),
             ({"tests": ["Game.Play"]}, "entry 2, entry 1 is not an object"),
-            ({"tests": {}}, "entry 2 names no tests"),
+            ({"tests": {}}, "entry 2: `tests` is {}, not a list"),
+            ({"map": ["/Game/Sea"]}, "entry 2: `map`"),
+            ({"draws": "false"}, "entry 2: `draws`"),
+            ({"leftOut": None}, "entry 2: `leftOut` is null"),
+            ({"neverLog": ["Fatal error"]}, "entry 2: there is no `neverLog`"),
             ({"tests": []}, "entry 2 names no tests"),
             ({"logs": "ready", "tests": [{"logs": "done"}]}, "entry 2: `logs`"),
             ({"args": [None]}, "entry 2: `args`"),
@@ -361,7 +365,7 @@ class UnrealTest(unittest.TestCase):
             DEFINE_LATENT_AUTOMATION_COMMAND(FWait); Say("Game.Words");
         """)
         git(project, "add", "-A")
-        self.game_json({}, leftOut={"Game.Sea": "needs two players"})
+        self.game_json({"// why": "a note"}, leftOut={"Game.Sea": "needs two players"})
         self.assertEqual([line.split()[0] for line in self.one_launch().splitlines()], ["::warning::Game.Maps", "::warning::Game.Play.Dock", "::warning::Game.Sky"])
         self.assertNotIn("Game.Maps", self.one_launch(ran="Game.Maps.Harbour"), "Unreal adds what a test of many is run with")
 
