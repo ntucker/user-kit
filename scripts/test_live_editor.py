@@ -385,6 +385,7 @@ class LiveEditor(unittest.TestCase):
         self.assertFalse((self.checkout / "Saved/LiveEditor/ended.txt").exists(), "a closed editor has nothing unsaved")
 
     def test_a_hung_editor_is_ended_and_its_log_kept(self):
+        self.environment["LIVE_EDITOR_MINUTE"] = "2"  # in a shorter one, idle threads on a slow machine can pass for work
         self.start()
         said = self.run_it("call", "Any", "Hang", fails=True)
         self.assertIn("The last editor hung", said)
