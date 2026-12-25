@@ -25,11 +25,11 @@ Assumes Unreal 5.9 on Windows with the `ModelContextProtocol` and toolset plugin
    - `--view none` for code and data, `small` (the default) to see where things are, `full` to judge a look.
    - `--item <project>/<number>` when the editor serves a work item, so that it closes with the item.
    - After `--`, flags the project needs.
-3. It prints the address once the editor answers a real call, usually within a minute. Any MCP client can use that address. A session that can't add a server after it started uses `call` and `python` of the same script; `call` alone lists the toolsets, and with a toolset's name describes it.
+3. It returns once the editor answers a real call, usually within a minute. Work through `call` and `python` of the same script: `call` alone lists the toolsets, and with a toolset's name describes it. An MCP client can call the editor itself at what `address` prints. The script can't see such calls, so the editor then stays open until you `stop` it.
 
 `--help` lists the rest. The script has run against a stand-in editor only, not yet against Unreal: if it fails there, its flags and calls are in one short file to correct.
 
-It opens at an address of its own for each checkout, because the default port, 8000, may be another project's editor. It is hidden and draws to no window, so it can't take the mouse from someone at the computer.
+It opens at an address of its own for each checkout, the same every time, because the default port, 8000, may be another project's editor. It is hidden and draws to no window, so it can't take the mouse from someone at the computer.
 
 ## What it holds
 
@@ -44,7 +44,7 @@ Never drive an editor someone else opened, and never build a checkout while its 
 
 ## Compile into it
 
-`live_editor.py compile` saves, because a live compile can crash the editor, then compiles and reports the compiler's output.
+`live_editor.py compile` saves, because a live compile can crash the editor, then compiles and reports the compiler's output. If something can't be saved, it compiles nothing and names it. Starting a game in the editor does the same.
 
 - The first one turns Live Coding on. From then until the editor closes, normal builds of **every** checkout on that engine install are refused unless the computer is set up to allow them.
 - It suits function bodies, and headers in most cases. Constructors, default values of objects that already exist, new modules, and build-rule changes need a restart. New source files are untested here.
@@ -56,7 +56,7 @@ Never drive an editor someone else opened, and never build a checkout while its 
 Silence can be a long shader build, a modal dialog, or a hang. The script's hidden process asks for a sign of life every minute. After five silent minutes it looks at the processor use of the editor and its helpers, and at the log:
 
 - Neither moves: it is hung. The process keeps the log, ends the editor, and your command says so. Start a new one.
-- Either moves: your command returns and says so, and what to do is yours to decide. Read the log first. After 30 minutes with no answer and no new log line it is ended.
+- Either moves: your command returns and says so, and what to do is yours to decide. Read the log first. After 30 minutes with no answer and no new log line it is ended, unless `keep` asks for longer.
 
 If the same command hangs it twice, the command is the problem.
 
