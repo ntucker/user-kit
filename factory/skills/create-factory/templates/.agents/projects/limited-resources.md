@@ -65,9 +65,9 @@ on. If it can't, a new thread takes the item over. It first sets the item's thre
 the old one from starting again at step 1. It starts nothing until the earlier session on the computer
 has ended, as two sessions in one worktree overwrite each other: the earlier thread ends it with
 `stop_remote_control`, or else the person does, in the app. Then it works on from the item's branch and PR and starts at step 1, so the place, if still held, passes
-to its session. That session has an open editor save its unsaved changes, or asks the person if it can't tell what
-they are, and closes it if a queued job needs its memory. It waits for the item's running and queued
-jobs that end by themselves. Then it reviews what the earlier one left in the worktree before it commits any of it.
+to its session. That session closes the item's editor, and any that opens while it waits, which
+saves the changes into the worktree; it asks the person if they can't be saved. It waits for the item's running and queued
+jobs. Only then does it review what the earlier one left in the worktree before it commits any of it.
 
 The same task compares the queue with `computer status`, read by a session on the computer, when an item
 that needs a type ended, or for an hour has waited at the gate or only for the person. If such an item
