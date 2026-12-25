@@ -710,6 +710,10 @@ def uses(job: dict) -> set[str]:
     return {"whole", *job["takes"], *sizes, *(f"spare {k}" for k in sizes if job["reclaim"])}
 
 
+def memory_lacked(why: dict[str, str]) -> list[str]:
+    return [k for k in ("memoryMiB", "gpuMiB") if k in why or f"spare {k}" in why]
+
+
 def refused(job: dict) -> bool:
     """Whether this job was asked to close and is still in use, so nobody can say when it ends."""
     return bool(job["reclaim"]) and job.get("answer", {}).get("agreed") is False
@@ -722,7 +726,7 @@ def endless(job: dict, why: dict[str, str], now: dict) -> bool:
         return True
     if "whole" in why and any(map(refused, beside)):
         return True
-    holders = [sharers(job, key, now) for key in ("memoryMiB", "gpuMiB") if key in why]
+    holders = [sharers(job, key, now) for key in memory_lacked(why)]
     return any(held and all(map(refused, held)) for held in holders)
 
 
@@ -766,7 +770,7 @@ def to_ask(job: dict, now: dict, why: dict[str, str]) -> list[dict]:
     can = [j for j in now["jobs"] if j["reclaim"] and not ending(j)]
     due = sorted((j for j in can if clock - j.get("asked", 0) > ASK_AGAIN and not closing(j)), key=lambda j: j.get("asked", 0))
     if "whole" not in why:
-        holders = [j for key in ("memoryMiB", "gpuMiB") if key in why or f"spare {key}" in why for j in sharers(job, key, now)]
+        holders = [j for key in memory_lacked(why) for j in sharers(job, key, now)]
         if any(ending(j) or closing(j) for j in holders):
             return []  # its room may be enough
         due = [j for j in due if j in holders][:1]

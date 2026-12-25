@@ -507,6 +507,17 @@ class ComputerTest(unittest.TestCase):
         self.until(lambda: len(self.state()["jobs"]) == 1 and len(self.state()["queue"]) == 1)
         self.assertEqual(self.job("picture", "pass", "--memory-mib", 1).wait(timeout=10), 0)
 
+    def test_an_editor_that_waits_to_leave_room_holds_no_render_back(self):
+        self.env["COMPUTER_FAKE_GPU"] = "32000,30000,0"
+        editor = ("editor", "import time; time.sleep(30)", "--memory-mib", 1, "--reclaim", json.dumps([PY, "-c", "raise SystemExit(1)"]))
+        self.job(*editor, "--gpu-mib", 9000)
+        self.until(lambda: len(self.state()["jobs"]) == 1)
+        self.job(*editor, "--gpu-mib", 9000)
+        self.until(lambda: len(self.state()["queue"]) == 1)
+        self.job(*editor, "--gpu-mib", 6144)
+        self.until(lambda: len(self.state()["jobs"]) + len(self.state()["queue"]) == 3)
+        self.assertEqual(self.job("picture", "pass", "--memory-mib", 1).wait(timeout=10), 0)
+
     def test_a_slow_refusal_does_not_hide_an_editor_that_can_close(self):
         stop = Path(self.home) / "stop"
         slow = json.dumps([PY, "-c", "import time; time.sleep(.5); raise SystemExit(1)"])

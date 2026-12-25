@@ -62,7 +62,7 @@ A job can run others inside it, and they use what it already has. For example, a
 
 The memory numbers are starting guesses. `~/.factory-computer/jobs.jsonl` lists each job that ran. Set better numbers for a kind under `kinds` in `~/.factory-computer/computer.json`, or for one job with `--memory-mib` and `--gpu-mib`.
 
-A job that can close early, such as an open editor, starts with `--reclaim '["command", "argument"]'`. When another job needs its memory, `computer` runs that command. Give it full paths, because it runs in the environment of the session that needs the memory. The command exits with 0 if the job was unused and closes. `COMPUTER_RECLAIM` in its environment says why it is asked: `needed`, or `released` and `session-gone`, which mean that its item is over. Then the job ends after a minute, whatever the answer. An editor that is in use holds back only the job that needs its memory, not the jobs behind it.
+A job that can close early, such as an open editor, starts with `--reclaim '["command", "argument"]'`. When another job needs its memory, `computer` runs that command. Give it full paths, because it runs in the environment of the session that needs the memory. It can be run again while an earlier run of it still works. The command exits with 0 if the job was unused and closes. `COMPUTER_RECLAIM` in its environment says why it is asked: `needed`, or `released` and `session-gone`, which mean that its item is over. Then the job ends after a minute, whatever the answer. An editor that is in use holds back only the job that needs its memory, not the jobs behind it.
 
 ## Settings
 
