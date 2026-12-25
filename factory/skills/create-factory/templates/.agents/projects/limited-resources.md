@@ -55,14 +55,15 @@ work to a machine that can't show the result.
 
 An hourly scheduled task ([Project setup](setup.md)) looks for a running item whose thread ended or has
 been silent for an hour without saying what it waits for. The coordinator first asks that thread to go
-on. If it can't, it gives the item to a new thread, which works on from the item's branch and PR: it sets
-the item's thread to itself and starts at step 1, so the place, if still held, passes to its session.
-The earlier session may still work, though its thread ended. So the new one first looks in
-`computer status` and in the item's worktree, twice some minutes apart, and starts only when no job of
-the item runs and no file changes; then it commits and pushes the work it finds. While it can't tell,
-the item waits and the thread says so.
+on. If it can't, a new thread takes the item over, but only once the earlier session on the computer has
+ended, as two sessions in one worktree overwrite each other: the earlier thread ends it with
+`stop_remote_control`, or else the person does, in the app. The new thread sets the item's thread to
+itself, works on from the item's branch and PR and starts at step 1, so the place, if still held, passes
+to its session. That session waits for a job of the item that `computer status` still shows, then
+reviews what the earlier one left in the worktree before it commits any of it.
 
 The same task compares the queue with `computer status`, read by a session on the computer, when an item
-that needs a type ended, has waited at the gate for an hour or waits only for the person. An item that is done, dropped or waiting
-for the person and still holds a place is released by that session. One the queue shows at the gate and the computer
+that needs a type ended, or for an hour has waited at the gate or only for the person. If such an item
+is done, dropped or waiting for the person, still holds a place and has no job running, that session
+releases it. One that the queue shows at the gate and the computer
 doesn't goes to its thread, which asks again.
