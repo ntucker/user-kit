@@ -94,5 +94,5 @@ The coordinator does these once, where [Project setup](setup.md) says:
    run every night, and with their yes set `GAME_NIGHT` to `on`. Offer them the desktop shortcut
    (`Tools/play_latest.ps1 -Shortcut`), made from the checkout of step 3, not a worktree.
 7. Create a daily scheduled task, after the night run, that reads its report as "Every night" says. If the
-   first report after a later merge lacks the speed of a scenario with `measure`, that is an item at once:
-   nothing has proven the comparison on this computer before.
+   first report after a later merge lacks the speed of a scenario with `measure` that is not new, that is an
+   item at once: nothing has proven the comparison on this computer before.

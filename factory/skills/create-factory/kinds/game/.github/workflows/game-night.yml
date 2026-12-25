@@ -22,7 +22,7 @@ jobs:
     steps:
       - if: vars.GAME_CHECK != 'on'
         run: |
-          echo "::error::the night run is off: set the repository variable GAME_CHECK to on, once a runner is online"; exit 1
+          echo "::error::the night run is off: once a runner is online, and with the person's yes, set the repository variable GAME_CHECK to on"; exit 1
       - id: look
         env:
           GH_TOKEN: ${{ github.token }}
