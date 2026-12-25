@@ -1,6 +1,6 @@
 ---
 name: game-audio
-description: "Make a game's sound, from source to mix: recording, generating, or synthesizing sources, layers that follow the simulation, loops, positioning and spatial cues, music, loudness, and proof of rights. Use when adding or improving sound effects, engines, ambience, impacts, voices, or music in a game, when sounds feel thin, repetitive, synthetic, or muddy, when a loop clicks, when players can't tell where a threat is, when generating audio with ElevenLabs or another service for a game, or when setting loudness and mixing. Names Unreal's tools; the craft fits any engine. Not for podcasts, video voice-over, or web app sounds."
+description: "Make a game's sound. Use when adding, generating, or improving sound effects, engines, ambience, impacts, voices, or music in a game, when sounds feel thin, repetitive, synthetic, or muddy, when a loop clicks, when players can't tell where a sound comes from, when setting loudness or mixing, when a sound's rights matter, or when an action, hit, or place in a game feels weak or lifeless, even if the user never mentions sound. Not for podcasts, video voice-over, or web app sounds."
 ---
 
 # Game audio

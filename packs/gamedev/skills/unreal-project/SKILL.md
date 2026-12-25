@@ -1,6 +1,6 @@
 ---
 name: unreal-project
-description: "Conventions and traps for Unreal Engine projects: what belongs in C++, Blueprint, or data assets, naming, repository and LFS setup, and why builds, cooks, packages, and automation tests fail or pass falsely. Use when starting or structuring an Unreal project, deciding where logic or tuning lives, compiling with UnrealBuildTool, packaging with BuildCookRun, running automation tests from the command line, building several checkouts on one computer, or when it works in the editor but not in the packaged game, a cook fails, an asset is missing, or a test run reports success without running. Assumes Unreal 5. Not for operating a running editor (skill \"unreal-live-editor\")."
+description: "Structure, build, package, and test Unreal Engine projects. Use when starting or structuring one, setting up its repository or LFS, deciding whether logic or tuning lives in C++, Blueprint, or data assets, naming assets, compiling with UnrealBuildTool, packaging with BuildCookRun, running automation tests from the command line, or building several checkouts on one computer, or when it works in the editor but not in the packaged game, a build or cook fails, an asset is missing, or a test run reports success without running. Not for operating a running editor (skill \"unreal-live-editor\")."
 ---
 
 # Unreal projects

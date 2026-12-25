@@ -1,6 +1,6 @@
 ---
 name: look-development
-description: "Develop how a game looks, from real references to a verdict in motion: effects, environments, weather, vehicles, creatures, lighting moods. Use when creating or improving anything a player sees in a game, when choosing a technique for a visual effect, when gathering or judging visual references or concept art, when something looks fake, flat, cartoonish, dirty, or video-gamey, or when deciding whether a look is finished, even if the request is only \"make it look better\". Not for web or app interfaces, and not for values of one surface material (skill \"physical-materials\")."
+description: "Develop how a game looks. Use when creating or improving anything a player sees in a game (effects, environments, weather, vehicles, creatures, lighting), when choosing a technique for a visual effect, when gathering or judging visual references or concept art, when something looks fake, flat, cartoonish, dirty, or video-gamey, or when deciding whether a look is finished, even if the request is only \"make it look better\". Not for web or app interfaces, or for the values of one surface material (skill \"physical-materials\")."
 ---
 
 # Look development

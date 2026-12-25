@@ -1,6 +1,6 @@
 ---
 name: physical-materials
-description: "Physically based materials for games: plausible base colour, roughness, metal and normal values, coatings and layers, wear where use would cause it, fine scratches, and one material identity that drives picture, sound, and physics together. Use when authoring, reviewing, or debugging a surface, texture set, shader, or material instance, when something looks like plastic, chalk, or a video-game asset, when adding wear, dirt, wetness, or scratches, or when footsteps, impacts, friction, or breakage should match what a surface is made of. Node and setting names are Unreal's; the values and method apply to any PBR engine."
+description: "Make game surfaces look and behave like what they are made of. Use when authoring, reviewing, or debugging a surface, texture set, shader, or material instance for a game, when choosing base colour, roughness, metal, or normal values, when something looks like plastic, chalk, or a video-game asset, when adding wear, dirt, wetness, coatings, or scratches, or when footsteps, impacts, friction, or breakage should match a surface."
 ---
 
 # Physical materials
