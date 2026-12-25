@@ -42,7 +42,9 @@ instructions.
 3. The session works in a worktree of its own, on the item's branch: the existing one when the item
    has one, else a new one from a freshly fetched `origin/main`. It runs each heavy command (a compile,
    a package, an engine, an editor, a measurement) with
-   `computer run --kind <kind> --item <item> -- <command>`, and commits and pushes what it makes.
+   `computer run --kind <kind> --item <item> -- <command>`, commits and pushes what it makes, and
+   reports the branch's commit before and after each push. For the review after a push, the thread
+   fetches the branch and passes those two commits as the range, in a checkout of the second.
 4. Once the PR merges, closes, or waits only for the person, have the session push what is left, remove
    its worktree and run `computer release <item>`, then end it with `stop_remote_control`. Later work
    on the item starts again at step 1, as does a session that was away: `computer gate` returns at once
@@ -59,8 +61,9 @@ on. If it can't, a new thread takes the item over, but only once the earlier ses
 ended, as two sessions in one worktree overwrite each other: the earlier thread ends it with
 `stop_remote_control`, or else the person does, in the app. The new thread sets the item's thread to
 itself, works on from the item's branch and PR and starts at step 1, so the place, if still held, passes
-to its session. That session waits for a job of the item that `computer status` still shows, then
-reviews what the earlier one left in the worktree before it commits any of it.
+to its session. That session waits for the item's running jobs that end by themselves. An open editor
+doesn't: the session has it save its unsaved changes, and asks the person if it can't tell what they are.
+Then it reviews what the earlier one left in the worktree before it commits any of it.
 
 The same task compares the queue with `computer status`, read by a session on the computer, when an item
 that needs a type ended, or for an hour has waited at the gate or only for the person. If such an item
