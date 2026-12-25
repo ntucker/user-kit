@@ -42,7 +42,7 @@ Measured in the same game, once open. Peaks were not measured.
 
 At that size the GPU was 41% busy without a frame cap, 16% at 30 frames a second, and 6% at 10, so GPU memory limits how many small editors fit side by side. With `--view none`, creating a new material failed.
 
-A computer that several agents share may have the factory plugin's `computer` command, set up in `~/.factory-computer`. The script then opens the editor through it, once there is memory. It reserves 7 GB for an editor with no picture, well above the table, and the computer's own setting for one with a picture. Once you have measured your editor's peak, give that with `--memory-mib` and `--gpu-mib`.
+A computer that several agents share may have the factory plugin's `computer` command, set up in `~/.factory-computer`. The script then opens the editor through it, once there is memory. It reserves 4 GB for an editor with no picture, and the computer's own setting for one with a picture. Once you have measured your editor's peak, give that with `--memory-mib` and `--gpu-mib`.
 
 ## Compile into it
 
