@@ -201,6 +201,25 @@ def this_run() -> str | None:
     return "{}/{}/actions/runs/{}".format(*parts) if all(parts) else None
 
 
+def last_good(good: Path, project: Path, builds: Path) -> str | None:
+    """The commit of the package to compare with. None is right only for the first package ever checked."""
+    commit = read_commit(good, project, builds)
+    if commit:
+        game_of(builds / commit)  # a package without its game compares nothing
+    elif good.exists() or any(checked(p.parent) for p in builds.glob("*/built.json")):
+        raise unreal.Failed(f"{good} names no package that is still here, so a slower game would go unnoticed. With the person's yes, write the commit of the package to compare with into it or, if none is left, delete it")
+    return commit
+
+
+def repeat(seen: dict, accepted: bool, report: dict) -> None:
+    """Tell again what an earlier night found in the same package."""
+    report.update(seen)
+    report["note"] = "Nothing has merged since the run that played and compared everything" + (f", which kept its pictures for 14 days: {seen['run']}" if seen["run"] else "")
+    if accepted:  # a person made it the good one, with what was slower in it
+        for each in report["scenarios"].values():
+            each.pop("speed", None)
+
+
 def look(project: Path, builds: Path, out: Path, report: dict) -> None:
     """Fill `report` step by step, so that what was found before a failure is in it."""
     commit = report["commit"] = unreal.commit_of(project)
@@ -209,20 +228,11 @@ def look(project: Path, builds: Path, out: Path, report: dict) -> None:
     scenarios = sorted((project / "Scenarios").glob("*.json"))
     if not scenarios:
         raise unreal.Failed("Scenarios/ is empty, so there is nothing to play")
-    before = read_commit(good, project, builds)
-    # nothing to compare with is right only for the first package ever checked
-    if before is None and (good.exists() or any(checked(p.parent) for p in builds.glob("*/built.json"))):
-        raise unreal.Failed(f"{good} names no package that is still here, so a slower game would go unnoticed. With the person's yes, write the commit of the package to compare with into it or, if none is left, delete it")
-    if before:
-        game_of(builds / before)  # a package without its game compares nothing
+    before = last_good(good, project, builds)
     make_package(project, builds, commit, out / "package.log")
     seen = checked(package)
     if seen and before in (commit, seen["since"]):  # not when it was compared with another package
-        report.update(seen)
-        report["note"] = "Nothing has merged since the run that played and compared everything" + (f", which kept its pictures for 14 days: {seen['run']}" if seen.get("run") else "")
-        if before == commit:  # it is the good one now, so a person accepted what was slower in it
-            for each in report["scenarios"].values():
-                each.pop("speed", None)
+        repeat(seen, before == commit, report)
         accept_unless_slower(good, commit, report)  # the branch may have gone back to it
         return
     report["since"], report["merges"], report["run"] = before, newest_first(project, before), this_run()

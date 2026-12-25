@@ -201,6 +201,12 @@ def judge_capture(folder: Path, scenario: str) -> dict:
     return {**result, "pictures": pictures}
 
 
+def why_it_ended(logs: list[Path]) -> str:
+    """The first line in which the engine says that it crashed."""
+    lines = (line for log in logs for line in tail(log, 1000).splitlines())
+    return next((line[:300] for line in lines if "Fatal error" in line or "Assertion failed" in line), "")
+
+
 def play(program: list, scenario: dict, name: str, cwd: Path, folder: Path, extra: list[str], start_up: float = START_UP) -> dict:
     empty(folder)
     folder.mkdir(parents=True)
@@ -209,8 +215,7 @@ def play(program: list, scenario: dict, name: str, cwd: Path, folder: Path, extr
     code = run("picture", command, cwd, folder / "game.log", start_up + scenario["minutes"])
     if code:
         logs = [log for log in (folder / "unreal.log", folder / "game.log") if log.exists()]  # only the first tells why it crashed
-        why = next((line[:300] for log in logs for line in tail(log, 1000).splitlines() if "Fatal error" in line or "Assertion failed" in line), "")
-        raise Failed(f"{name} ended with {code}: {why}\n" + "\n".join(map(tail, logs)))
+        raise Failed(f"{name} ended with {code}: {why_it_ended(logs)}\n" + "\n".join(map(tail, logs)))
     return judge_capture(folder, name)
 
 

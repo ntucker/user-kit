@@ -51,7 +51,7 @@ class PlanTest(unittest.TestCase):
             return {"base": {"ref": "main"}, "head": {"sha": self.head or git(self.repo, "rev-parse", "HEAD")}, "body": self.body}
         if path.startswith("actions/workflows/game.yml/runs?"):
             self.assertIn("event=pull_request_target", path)  # a run whose workflow the pull request could write proves nothing
-            return {"workflow_runs": [{"id": commit, "head_sha": "a commit of main", "display_title": f"Game {commit}"} for commit in self.captures]}
+            return {"workflow_runs": [{"id": run, "head_sha": "a commit of main", "display_title": f"Game {run.partition(':')[0]}"} for run in self.captures]}
         run = path.split("/")[2]
         return {"artifacts": [{"name": name, "expired": False} for name in self.captures[run].split()]}
 
@@ -148,6 +148,13 @@ class PlanTest(unittest.TestCase):
         git(self.repo, "rm", "-q", "Tools/install_vendor.ps1")
         self.commit()
         self.assertFalse(self.plan()["game_target"], "nothing left that is compiled into it")
+
+    def test_two_runs_of_one_commit_each_keep_what_they_captured(self):
+        self.body = "Scenarios: flight, start"
+        commit = self.commit("Content/a.uasset")
+        self.captures = {f"{commit}:2": self.left("evidence-start"), f"{commit}:1": self.left("passed-editor evidence-flight")}
+        found = self.plan()
+        self.assertEqual((found["reused"], found["engine"]), ({"flight": f"{commit}:1", "start": f"{commit}:2"}, False))
 
     def test_the_same_game_is_not_built_twice(self):
         self.body = "Scenarios: none (only a log line changed)"

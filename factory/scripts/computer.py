@@ -45,6 +45,8 @@ SESSIONS = ("claude", "codex")
 # seconds before its end in which a program's own input is not the person's: a packaged Unreal game changes
 # the last-input time about half a second before it closes, each time (seen with UE 5.9 on Windows)
 CLOSING = 2
+# seconds within which two readings of the clocks are the same moment: they differ by a few milliseconds
+SAME_MOMENT = 0.2
 # exit codes of `run` that are not the command's: the wait took too long, --alone was not kept, the command took too long
 GAVE_UP, NOT_ALONE, TOO_LONG = 75, 76, 124
 # above this share of the GPU's time, another program is drawing something that would skew a timing
@@ -921,11 +923,22 @@ class Inputs:
             self.known = False
             return
         moment = time.time() - idle * 60
-        if moment > (self.moments[-1] if self.moments else self.since) + 0.2:  # the clocks differ by a few milliseconds
+        if moment > (self.moments[-1] if self.moments else self.since) + SAME_MOMENT:
             self.moments.append(moment)
 
     def from_a_person(self, closings: list[float]) -> bool:
-        return any(not any(end - CLOSING <= moment <= end + 0.2 for end in closings) for moment in self.moments)
+        return any(not any(end - CLOSING <= moment <= end + SAME_MOMENT for end in closings) for moment in self.moments)
+
+
+def note_closing(job: dict) -> list[float]:
+    """When the games in this job closed, and it itself just now. A game's own end is also written down in the
+    job around it that has the whole computer, which would else take its last input for a person's."""
+    ended = time.time()
+    with state() as now:
+        for outer in ancestors(job, now):
+            if job["kind"] == "picture" and outer["whole"]:
+                outer.setdefault("closings", []).append(ended)
+        return [ended, *(end for j in now["jobs"] if j["ticket"] == job["ticket"] for end in j.get("closings", []))]
 
 
 def wait_for(child: subprocess.Popen, minutes: float | None, inputs: Inputs | None) -> int:
@@ -979,20 +992,14 @@ def start(job: dict, command: list[str], args: argparse.Namespace) -> int:
         bind_children(False)
     else:  # it failed, crashed or was killed, which look alike on Windows: what it started has no owner
         end_all()
-    ended, closings = time.time(), []
-    with state() as now:
-        for entry in now["jobs"]:
-            if entry["ticket"] == job["ticket"]:
-                closings = [*entry.get("closings", []), ended]
-            elif job["kind"] == "picture" and any(entry["ticket"] == outer["ticket"] and outer["whole"] for outer in ancestors(job, now)):
-                entry.setdefault("closings", []).append(ended)
+    closings, disturbed = note_closing(job), False
     if inputs:
         inputs.look()
-    disturbed = bool(inputs) and inputs.from_a_person(closings)
-    if args.alone and not (inputs.known if inputs else idle_minutes() is not None):
-        say("whether someone used this computer during the job could not be told")
-    if disturbed:
-        say("someone used this computer during the job, so its timings may be off")
+        disturbed = inputs.from_a_person(closings)
+        if args.alone and not inputs.known:
+            say("whether someone used this computer during the job could not be told")
+        if disturbed:
+            say("someone used this computer during the job, so its timings may be off")
     line = {k: job[k] for k in ("kind", "item", "memoryMiB", "gpuMiB", "command")}
     line |= {"started": round(job["since"]), "seconds": round(time.time() - job["since"], 1), "exit": code}
     with contextlib.suppress(OSError), open(LOG, "a", encoding="utf-8") as log:
