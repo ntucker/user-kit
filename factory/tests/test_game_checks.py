@@ -269,7 +269,7 @@ class UnrealTest(unittest.TestCase):
                 a_night(4)
         self.assertFalse(fixed["scenarios"]["flight"]["speed"]["slower"])
         self.assertEqual(fixed["since"], first["commit"], "it compares with the last good build, not the slower one")
-        self.assertEqual(len(fixed["merges"]), 7)
+        self.assertEqual(len(fixed["merges"]), 8)
         self.assertIn("frame time 10.0 to 10.1 ms", night.as_text(fixed))
 
     def test_a_night_that_fails_still_reports(self):
