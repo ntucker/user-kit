@@ -228,9 +228,9 @@ export function itemText(queue: Queue, n: number, today: string): string {
   return item ? itemLines(item, byN, today).join('\n') : `No item #${n}.`;
 }
 
-/** One key for every way to write a need: the computers that hold the files ignore case and how an accent is encoded. Both cases in turn, as some letters have two forms of one; NFC last, as a change of case can change the encoding */
+/** One key for every way to write a need: the computers that hold the files ignore case and how an accent is encoded. Both cases in turn, as some letters have two forms of one, on letters split from their accents, which a change of case can move */
 const needKey = (need: string) =>
-  need.replace(/^file:\s+/, 'file:').trim().toLowerCase().toUpperCase().normalize('NFC');
+  need.replace(/^file:\s+/, 'file:').trim().normalize('NFD').toLowerCase().toUpperCase().normalize('NFC');
 
 const isFile = (need: string) => need.startsWith('file:');
 
@@ -544,11 +544,12 @@ function checkFiles(before: Queue, after: Queue) {
     const [a, b] = items;
     // a running item's waits don't count, so the one that doesn't run waits
     const later = items.find(item => item.state !== 'running') ?? items.find(starts);
-    const [first, waiter] = [later, later === a ? b : a].map(item => item && was.get(item.n));
+    const [wasA, wasB] = [was.get(a.n), was.get(b.n)];
+    const first = wasA && wasB && (waitsFor(was, wasA, wasB) ? b : waitsFor(was, wasB, wasA) ? a : undefined);
     assert(
       known.has(pair) && !items.some(starts),
       `#${a.n} (${a.title}) and #${b.n} (${b.title}) would both change ${need} at once, which can't be merged: ${
-        first && waiter && waitsFor(was, waiter, first) ? `finish #${first.n} first, which the other waits for`
+        first ? `finish #${first.n} first, which the other waits for`
         : later ?
           `put the work in one item, or first add a wait to #${later.n} on #${(later === a ? b : a).n}`
         : 'both run, so end one or take the file out of its needs'

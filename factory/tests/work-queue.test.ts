@@ -92,6 +92,10 @@ describe('needs, gate and approval', () => {
     expect(() =>
       runTool(waiting, { action: 'update', n: 3, state: 'running', thread: { title: 'T' } }, TODAY, []),
     ).toThrow('finish #1 first');
+    const running = { ...waiting, items: waiting.items.map(each => (each.n === 1 ? { ...each, state: 'running' as const } : each)) };
+    expect(() =>
+      runTool(running, { action: 'update', n: 3, state: 'running', thread: { title: 'T' } }, TODAY, []),
+    ).toThrow('finish #1 first');
     expect(() =>
       runTool(waiting, { action: 'update', n: 3, clearWaits: [{ kind: 'item', item: 1 }] }, TODAY, []),
     ).toThrow('#1 (Flame)');
@@ -151,7 +155,7 @@ describe('needs, gate and approval', () => {
   });
 
   test('one file has one name, however its case and accents are written', () => {
-    for (const [one, other] of [['J\u030C', 'j\u030C'], ['caf\u00E9', 'CAFE\u0301'], ['\u039F\u03B4\u03CC\u03C2', '\u039F\u0394\u038C\u03A3'], ['\u00DF', '\u1E9E']]) {
+    for (const [one, other] of [['J\u030C', 'j\u030C'], ['caf\u00E9', 'CAFE\u0301'], ['\u039F\u03B4\u03CC\u03C2', '\u039F\u0394\u038C\u03A3'], ['\u00DF', '\u1E9E'], ['\u1FB3\u0301', '\u1FB4']]) {
       const queue = add(holding, { needs: [`file:${one}.umap`] }).queue!;
       expect(() => add(queue, { needs: [`file:${other}.umap`] })).toThrow('#3 (New)');
     }
