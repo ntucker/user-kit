@@ -236,6 +236,12 @@ class UnrealTest(unittest.TestCase):
     def restore_vendor_with(self, *command):
         self.about(restore=[{"folder": "Plugins/Vendor", "run": command}])
 
+    def program(self, path):
+        """A program that makes the vendor's folder where it is started."""
+        path.parent.mkdir(parents=True)
+        path.write_text("#!/bin/sh\nmkdir -p Plugins/Vendor\n")
+        path.chmod(0o755)
+
     def files(self, project):
         return {path.relative_to(project).as_posix() for path in project.rglob("*") if path.is_file() and ".git" not in path.parts}
 
@@ -275,13 +281,25 @@ class UnrealTest(unittest.TestCase):
     @unittest.skipIf(os.name == "nt", "the stand-in program is a Unix script")
     def test_a_restore_can_use_a_program_of_the_games_own(self):
         project = self.project_with_a_vendor_folder()
-        (project / "make").write_text("#!/bin/sh\nmkdir -p Plugins/Vendor\n")
-        (project / "make").chmod(0o755)
-        git(project, "add", "make")
-        self.restore_vendor_with("make")
+        self.program(project / "Tools/make")
+        git(project, "add", "Tools")
+        self.restore_vendor_with("Tools/make")
         with mock.patch.object(unreal.subprocess, "run", wraps=subprocess.run) as started:
             unreal.clean(project)
-        self.assertEqual(started.call_args.args[0], [project / "make"], "by its full path, wherever the caller is")
+        self.assertEqual(started.call_args.args[0], [str(project / "Tools/make")], "by its full path, wherever the caller is")
+
+    @unittest.skipIf(os.name == "nt", "the program is a Unix script")
+    def test_a_restore_never_uses_the_program_of_the_callers_folder(self):
+        project, caller = self.project_with_a_vendor_folder(), self.folder / "caller"
+        self.program(caller / "Tools/make")
+        self.addCleanup(os.chdir, os.getcwd())
+        os.chdir(caller)
+        self.restore_vendor_with("Tools/make")
+        with self.assertRaisesRegex(unreal.Failed, "no Tools/make in this checkout"):
+            unreal.clean(project)
+        self.restore_vendor_with("no-such-program")
+        with self.assertRaisesRegex(unreal.Failed, "no no-such-program on PATH"):
+            unreal.clean(project)
 
     def test_a_capture_needs_a_picture_and_the_games_own_ok(self):
         judge = lambda: unreal.judge_capture(self.folder, "flight")

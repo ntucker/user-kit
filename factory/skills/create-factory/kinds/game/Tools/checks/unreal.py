@@ -105,10 +105,13 @@ def clean(project: Path) -> None:
 
 def restore(project: Path, folder: str, command: list[str]) -> None:
     """Make a folder again from nothing, since an earlier pull request may have changed any of it, caches too."""
+    name, *rest = command
+    is_path = Path(name).name != name
+    program = shutil.which(str(project / name) if is_path else name)  # Windows would look for a path from the caller's folder
+    if not program:
+        raise Failed(f"{folder} can't be restored: there is no {name} {'in this checkout' if is_path else 'on PATH'}")
     subprocess.run([*CLEAN, "--", folder], cwd=project, check=True)
-    program, *rest = command
-    own = project / program  # Windows would look for it from the caller's folder
-    code = subprocess.run([own if own.is_file() else shutil.which(program) or program, *rest], cwd=project).returncode
+    code = subprocess.run([program, *rest], cwd=project).returncode
     if code or not (project / folder).is_dir():
         raise Failed(f"{folder} was not restored: `{subprocess.list2cmdline(command)}` ended with {code}")
 
@@ -137,7 +140,7 @@ def judge_tests(report: Path, names: list[str]) -> int:
     ran = [(test["fullTestPath"], test["state"]) for test in found["tests"]]  # one path can have two results
     problems = [f"{path} ended as {state}" for path, state in ran if not state.startswith("Success")]
     problems += [f"{name} never ran" for name in names if not any(is_under(path, name) for path, _ in ran)]
-    if not problems:  # the totals must agree with the list
+    if not problems:  # the totals can still tell of a test that did not pass and is not in the list
         problems = [f"{found[count]} tests counted as {count}" for count in ("failed", "notRun", "inProcess") if found.get(count)]
     if problems:
         raise Failed("not every test passed: " + ", ".join(problems))

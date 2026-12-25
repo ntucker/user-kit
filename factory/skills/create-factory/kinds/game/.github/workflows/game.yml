@@ -65,15 +65,19 @@ jobs:
   workstation:
     needs: plan
     if: needs.plan.outputs.engine == 'true'
-    concurrency: # so that a newer commit also ends a repeated run's work, and never the other way round
-      group: game-workstation-${{ github.event.pull_request.number }}
-      cancel-in-progress: ${{ github.run_attempt == 1 && github.event.action != 'edited' }}
     runs-on: [self-hosted, windows, unreal]
     timeout-minutes: 720 # most of it may be waiting for the computer
     defaults:
       run:
         shell: pwsh
     steps:
+      # a newer commit does not cancel a repeated run, which may also use a plan from before that commit
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          $pull = Invoke-RestMethod "$env:GITHUB_API_URL/repos/$env:GITHUB_REPOSITORY/pulls/${{ github.event.pull_request.number }}" -Headers @{ Authorization = "Bearer $env:GH_TOKEN" }
+          if ($pull.head.sha -ne $env:HEAD) { "::error::the pull request is now at $($pull.head.sha), so this run for $env:HEAD stops"; exit 1 }
       - uses: actions/checkout@v6
         with:
           ref: ${{ github.event.pull_request.head.sha }}
