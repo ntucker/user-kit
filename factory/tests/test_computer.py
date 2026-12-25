@@ -255,7 +255,8 @@ class ComputerTest(unittest.TestCase):
     def test_what_a_killed_command_started_ends_too(self):
         mark = Path(self.home) / "pid"
         code = f"import os,subprocess,sys,time; p=subprocess.Popen([sys.executable,'-c','import time; time.sleep(60)']); open({str(mark)!r},'w').write(str(p.pid)); time.sleep(.2); os.abort()"
-        self.assertNotEqual(self.job("compile", code).wait(timeout=20), 0)
+        ended = self.job("compile", code).wait(timeout=20)
+        self.assertEqual(ended, ended if os.name == "nt" and ended else 128 + signal.SIGABRT)
         self.until(lambda: not running(int(mark.read_text())))
 
     def test_a_replaced_request_does_not_pass_with_the_new_ones_places(self):

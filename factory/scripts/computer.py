@@ -707,7 +707,7 @@ def start(job: dict, command: list[str], conf: dict) -> int:
     line |= {"started": round(job["since"]), "seconds": round(time.time() - job["since"], 1), "exit": code}
     with contextlib.suppress(OSError), open(LOG, "a", encoding="utf-8") as log:
         log.write(json.dumps(line) + "\n")
-    return code
+    return 128 - code if code < 0 else code  # as a shell reports a signal
 
 
 # --- setup and status --------------------------------------------------------------------------------
