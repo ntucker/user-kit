@@ -159,6 +159,9 @@ class UnrealTest(unittest.TestCase):
         (self.folder / "result.json").write_text('{"ok": false, "why": "fell through the floor"}')
         with self.assertRaisesRegex(unreal.Failed, "fell through the floor"):
             judge()
+        (self.folder / "result.json").write_text('{"ok": tr')
+        with self.assertRaisesRegex(unreal.Failed, "can't be read"):
+            judge()
         (self.folder / "result.json").write_text('{"ok": true}')
         self.assertEqual(judge()["pictures"], ["1.png"])
 
@@ -207,9 +210,13 @@ class UnrealTest(unittest.TestCase):
             self.assertEqual(look()["scenarios"], slower["scenarios"], "a slowdown is told until it is fixed or accepted")
             (builds / "good.txt").unlink()
             self.assertEqual(look()["scenarios"], slower["scenarios"], "a lost file accepts nothing")
+            self.assertIn("good.txt names no package", night.as_text({"placeholders": [], **a_night(12.05)}), "nor on the next commit")
+            self.assertFalse((builds / "good.txt").exists())
+            git(project, "checkout", "-q", slower["commit"])
             (builds / "good.txt").write_text(slower["commit"][:9] + "\n", encoding="utf-16")
             self.assertEqual(look()["scenarios"], {})
             back = slower["commit"]
+            git(project, "checkout", "-q", "main")
             self.assertFalse(a_night(12.1)["scenarios"]["flight"]["speed"]["slower"])
             git(project, "checkout", "-q", back)
             self.assertFalse(look()["scenarios"]["flight"]["speed"]["slower"], "compared with the good package of today")
@@ -240,7 +247,7 @@ class UnrealTest(unittest.TestCase):
                 a_night(4)
         self.assertFalse(fixed["scenarios"]["flight"]["speed"]["slower"])
         self.assertEqual(fixed["since"], first["commit"], "it compares with the last good build, not the slower one")
-        self.assertEqual(len(fixed["merges"]), 6)
+        self.assertEqual(len(fixed["merges"]), 7)
         self.assertIn("frame time 10.0 to 10.1 ms", night.as_text(fixed))
 
     def test_a_night_that_fails_still_reports(self):

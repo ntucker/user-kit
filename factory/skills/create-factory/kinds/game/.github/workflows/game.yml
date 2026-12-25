@@ -91,6 +91,7 @@ jobs:
         with:
           name: passed-${{ needs.plan.outputs.game_target == 'true' && 'game' || 'editor' }}.${{ fromJSON(needs.plan.outputs.checks) }}
           path: ${{ runner.temp }}/results/tests/index.json
+          if-no-files-found: error
           retention-days: 30
           overwrite: true
       # every scenario in one job, since another runner's folder would compile everything again
@@ -119,6 +120,7 @@ jobs:
         with:
           name: evidence-${{ join(fromJSON(needs.plan.outputs.scenarios), '+') }}.${{ fromJSON(needs.plan.outputs.checks) }}
           path: ${{ runner.temp }}/results/evidence
+          if-no-files-found: error
           retention-days: 30
           overwrite: true
 

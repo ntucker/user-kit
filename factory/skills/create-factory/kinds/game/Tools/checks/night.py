@@ -75,7 +75,7 @@ def read_commit(file: Path, project: Path, builds: Path) -> str | None:
     """The commit a file names, if its package and its place in the history are still there."""
     raw = file.read_bytes() if file.exists() else b""
     # PowerShell 5.1 writes UTF-16 with `>`
-    named = raw.decode("utf-16" if raw[:2] in (b"\xff\xfe", b"\xfe\xff") else "utf-8-sig", errors="replace").strip()
+    named = raw.decode("utf-16" if raw[:2] in (b"\xff\xfe", b"\xfe\xff") else "utf-8-sig", errors="replace").replace("\0", "").strip()
     if not named:
         return None
     # a person may have written a short one
@@ -131,7 +131,7 @@ def drop_old(builds: Path, keep: set[str | None]) -> None:
             shutil.rmtree(left, ignore_errors=True)
 
 
-def play_and_compare(project: Path, builds: Path, out: Path, path: Path, before: str | None, commit: str) -> dict:
+def play_and_compare(project: Path, builds: Path, out: Path, path: Path, before: str | None, lost: bool, commit: str) -> dict:
     """What one scenario showed in tonight's package."""
     name, scenario, package = path.stem, unreal.read_scenario(project, path.stem), builds / commit
     try:
@@ -142,6 +142,8 @@ def play_and_compare(project: Path, builds: Path, out: Path, path: Path, before:
         return {"played": True}
     if not (result.get("frameMsP95") or 0) > 0:
         return {"played": False, "why": "it has `measure`, but its result.json has no frameMsP95"}
+    if lost:
+        return {"played": True, "speed": {"unfinished": "good.txt names no package that is still here: write the commit to compare with into it"}}
     if before in (None, commit):
         return {"played": True}
     if not plan.git(project, "ls-tree", "--name-only", before, f"Scenarios/{path.name}"):
@@ -171,9 +173,11 @@ def look(project: Path, builds: Path, out: Path, report: dict) -> None:
             report.update(seen)
             accept_unless_slower(good, commit, report)  # the branch may have gone back to it
         return
+    # nothing to compare with is right only for the first package ever checked
+    lost = before is None and any("checked" in json.loads(p.read_text()) for p in builds.glob("*/built.json"))
     report["since"], report["merges"] = before, newest_first(project, before)
     for path in sorted((project / "Scenarios").glob("*.json")):
-        report["scenarios"][path.stem] = play_and_compare(project, builds, out, path, before, commit)
+        report["scenarios"][path.stem] = play_and_compare(project, builds, out, path, before, lost, commit)
     if not report["scenarios"]:
         raise unreal.Failed("Scenarios/ is empty, so nothing was played")
     found = report["scenarios"].values()
