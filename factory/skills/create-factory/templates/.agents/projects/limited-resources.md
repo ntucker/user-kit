@@ -4,8 +4,9 @@ For queue items with `needs`: work that holds something other work also wants.
 
 - `file:<path>`: a file whose edits can't be merged. The queue refuses two open items that could
   change it at once and names the other one. If that item is queued or its PR is still a draft, and
-  both would land by the same rule, the request joins it: add it to that item's brief and, if the item
-  runs, message its thread. Otherwise the new item waits on it. The rest of this page is not about files.
+  both would land by the same rule, the request joins it: add it to that item's brief, with its files in
+  the item's `needs`, and message the item's thread if it runs. Otherwise the new item waits on it. The
+  rest of this page is not about files.
 - `computer`: the work runs on the resource computer `PROJECTS.md` names, and holds no place there.
 - A type that computer has, such as `gpu`: the work holds one place of it from the gate until its PR
   no longer needs the computer. `computer status` there lists the types.
@@ -15,7 +16,7 @@ these stays an ordinary item.
 
 Several projects may share the computer, so everything there goes through its `computer` command
 (`~/.factory-computer/computer`; `computer --help` explains it). There an item is
-`<repository's name>/<item number>`, such as `my-game/41`, spelled the same every time.
+`<owner>/<repository>/<item number>`, such as `acme/my-game/41`, spelled the same every time.
 
 ## Starting one
 
@@ -57,5 +58,5 @@ the item's thread to itself and starts at step 1, so the place, if still held, p
 
 The same task compares the queue with `computer status`, read by a session on the computer, when an item
 that needs a type ended or has waited at the gate for an hour. An item that is done, dropped or waiting
-for the person and still holds a place is released. One the queue shows at the gate and the computer
+for the person and still holds a place is released by that session. One the queue shows at the gate and the computer
 doesn't goes to its thread, which asks again.

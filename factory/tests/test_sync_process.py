@@ -80,6 +80,12 @@ class SyncTest(unittest.TestCase):
         self.kit_file("kinds/game/.agents/projects/game.md", "one\n")
         self.assertIn("added     .agents/projects/game.md", self.sync("--kind", "game"))
 
+    def test_a_kind_whose_record_would_not_be_found_again_is_refused(self):
+        for kind in ("Game", "game_v2", "..", ""):
+            self.kit_file("kinds/Game/.agents/projects/Game.md", "one\n")
+            self.assertIn("in lower case", self.sync("--kind", kind, code=2))
+        self.assertEqual(git(self.repo, "status", "--porcelain"), "")
+
     def test_an_unknown_kind_changes_nothing(self):
         self.assertIn("kinds/toaster", self.sync("--kind", "toaster", code=1))
         self.assertEqual([p.name for p in self.repo.iterdir()], [".git"])
