@@ -149,7 +149,8 @@ def look(project: Path, builds: Path, out: Path, report: dict) -> None:
     make_package(project, builds, commit, out / "package.log")
     # `checked` says that a night saw everything play: until then, each night plays the package again
     before = read_commit(good, project, builds)
-    if seen := json.loads((package / "built.json").read_text()).get("checked"):
+    seen = json.loads((package / "built.json").read_text()).get("checked")
+    if seen and (before == commit or before == seen["since"]):  # else it was compared with another package
         report["note"] = "nothing has merged since the last run, which played and compared everything"
         if before != commit:  # it was slower, which stays true until it is fixed or accepted
             report.update(seen)

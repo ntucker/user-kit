@@ -207,6 +207,11 @@ class UnrealTest(unittest.TestCase):
             self.assertEqual(look()["scenarios"], slower["scenarios"], "a slowdown is told until it is fixed or accepted")
             (builds / "good.txt").write_text(slower["commit"])
             self.assertEqual(look()["scenarios"], {})
+            back = slower["commit"]
+            self.assertFalse(a_night(12.1)["scenarios"]["flight"]["speed"]["slower"])
+            git(project, "checkout", "-q", back)
+            self.assertFalse(look()["scenarios"]["flight"]["speed"]["slower"], "compared with the good package of today")
+            git(project, "checkout", "-q", "main")
             (builds / "good.txt").write_text(first["commit"])
             self.assertEqual((builds / "good.txt").read_text(), first["commit"])
             for ms, result, why in ((1, {"ok": False, "why": "fell"}, "fell"), (2, {"ok": True}, "no frameMsP95")):
@@ -231,7 +236,7 @@ class UnrealTest(unittest.TestCase):
                 a_night(4)
         self.assertFalse(fixed["scenarios"]["flight"]["speed"]["slower"])
         self.assertEqual(fixed["since"], first["commit"], "it compares with the last good build, not the slower one")
-        self.assertEqual(len(fixed["merges"]), 5)
+        self.assertEqual(len(fixed["merges"]), 6)
         self.assertIn("frame time 10.0 to 10.1 ms", night.as_text(fixed))
 
     def test_a_night_that_fails_still_reports(self):
