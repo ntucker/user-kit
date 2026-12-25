@@ -12,7 +12,8 @@
 
 A scenario is `Scenarios/<name>.json`: {"size": [width, height], "minutes": <longest it may run>}.
 The game plays it when started with `-Scenario=<name> -CaptureDir=<folder>`: it runs at a fixed step
-from a fixed seed, writes pictures and `result.json` there, and exits by itself. At least one picture is a .png, which
+from a fixed seed, writes pictures and `result.json` there ({"ok": true}, or false with "why"; for a scenario with
+"measure": true also "frameMsMedian" and "frameMsP95"), and exits by itself. At least one picture is a .png, which
 every reviewer can open.
 
 Windows, Python 3.9 or later, standard library only.
@@ -200,19 +201,32 @@ def judge_capture(folder: Path, scenario: str) -> dict:
     return {**result, "pictures": pictures}
 
 
+def why_it_ended(logs: list[Path]) -> str:
+    """The first line in which the engine says that it crashed."""
+    lines = (line for log in logs for line in tail(log, 1000).splitlines())
+    return next((line[:300] for line in lines if "Fatal error" in line or "Assertion failed" in line), "")
+
+
 def play(program: list, scenario: dict, name: str, cwd: Path, folder: Path, extra: list[str], start_up: float = START_UP) -> dict:
     empty(folder)
     folder.mkdir(parents=True)
     width, height = scenario["size"]
-    command = [*program, f"-Scenario={name}", f"-CaptureDir={folder}", f"-ResX={width}", f"-ResY={height}", "-ForceRes", *QUIET, *extra]
+    command = [*program, f"-Scenario={name}", f"-CaptureDir={folder}", f"-ResX={width}", f"-ResY={height}", "-ForceRes", f"-AbsLog={folder / 'unreal.log'}", *QUIET, *extra]
     code = run("picture", command, cwd, folder / "game.log", start_up + scenario["minutes"])
     if code:
-        raise Failed(f"{name} ended with {code}:\n{tail(folder / 'game.log')}")
+        logs = [log for log in (folder / "unreal.log", folder / "game.log") if log.exists()]  # only the first tells why it crashed
+        raise Failed(f"{name} ended with {code}: {why_it_ended(logs)}\n" + "\n".join(map(tail, logs)))
     return judge_capture(folder, name)
 
 
 def read_scenario(project: Path, name: str) -> dict:
-    return json.loads((project / "Scenarios" / f"{name}.json").read_text(encoding="utf-8-sig"))
+    file = project / "Scenarios" / f"{name}.json"
+    if not file.is_file():
+        raise Failed(f"there is no Scenarios/{name}.json")
+    try:
+        return json.loads(file.read_text(encoding="utf-8-sig"))
+    except ValueError as error:
+        raise Failed(f"Scenarios/{name}.json can't be read: {error}") from None
 
 
 def commit_of(project: Path) -> str:

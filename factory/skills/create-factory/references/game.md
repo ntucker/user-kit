@@ -22,7 +22,7 @@ The scaffold is a small lit place with a camera, nothing more. `GOALS.md` also s
 - **Sound**: made or generated ahead of time and shipped with the game, which never needs a network to play.
 - **Files**: One File Per Actor, Git LFS for binary assets (marked `-merge` in `.gitattributes`), and a private repository, which runners on the person's own computer require.
 - **Baked files come from scripts**: the level is made by an editor Python script in the repository, so a thread without the engine can change it. The made level is committed too, as the checks and packages use it; after a merge conflict it is made again.
-- **Scenarios**: `Scenarios/<name>.json` gives `size`, `minutes`, and `measure` when its speed is watched. Started with `-Scenario=<name> -CaptureDir=<folder>`, the game plays it from a fixed seed at a fixed step, writes pictures (one at least a `.png`) and `result.json` (`ok`, `why` when not, `frameMsP95`), and exits.
+- **Scenarios**: `Scenarios/<name>.json` gives `size`, `minutes`, and `measure` when its speed is watched. Started with `-Scenario=<name> -CaptureDir=<folder>`, the game plays it from a fixed seed at a fixed step, writes pictures (one at least a `.png`) and `result.json` (`ok`, `why` when not, `frameMsMedian` and `frameMsP95`, the median and 95th percentile of the frame times), and exits.
 
 ## Building it
 
@@ -45,11 +45,11 @@ Beyond what every factory's `AGENTS.md` has, it carries the choices above that l
 
 ## What its process files add
 
-In the repository's own copies, since the shared text fits an app:
+In the repository's own copies, since the shared text fits an app, and also where the game already existed:
 
 - `PROJECTS.md`, "This repository": the required checks are `Game` and `Cursor Bugbot`; the PR preview is none; `Tools/checks/` waits for the person besides autoland's paths; the resource computer, second reviewer and idea review have the answers from above. Add the line `- Game work and its review: read [Game process](.agents/projects/game.md).`
 - `PROJECTS.md`, "PR descriptions": replace the line on visible UI changes with "A change that can be seen or heard names its scenarios ([Game process](.agents/projects/game.md))."
-- `PROJECTS.md`, "Roles and models", and `.agents/projects/setup.md`, steps 4 and 5: the game pack, `user-kit-gamedev`, in place of the web pack.
+- `PROJECTS.md`, "Roles and models", and `.agents/projects/setup.md`, step 4: the game pack, `user-kit-gamedev`, in place of the web pack.
 - `.agents/projects/setup.md`: before "Limited resources", which needs what it installs, add the step "Do Project setup in [Game process](game.md)", and number the steps again.
 - `Tools/checks/game.json`: how Unreal must be started for the game's tests.
 - `Tools/restore.py`, only when the game needs something that is not in git, such as a licensed plugin: makes it again. Every check runs it in the checkout, after deleting what git does not track. Keep what it uses in `Tools/` too, so that a change to it compiles the game. It must not write into the `Binaries`, `Intermediate` or `DerivedDataCache` beside a `.uproject` or `.uplugin` that git tracks: a clean keeps those.
@@ -57,4 +57,4 @@ In the repository's own copies, since the shared text fits an app:
 
 ## In the pull request
 
-This pull request gets no `Game` check, because the workflow runs from `main` and is not there yet. No picture yet: say that the first session on their computer compiles it, makes the level and captures the first scenario, once the project is set up.
+This pull request gets no `Game` check, because the workflow runs from `main` and is not there yet. Say that no picture exists yet: the first session on their computer compiles the game and makes the level in a pull request of its own, whose `Game` check captures the first scenario.

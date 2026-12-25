@@ -42,6 +42,11 @@ ASK_AGAIN = float(os.environ.get("COMPUTER_ASK_SECONDS", "20"))
 CLOSE_WAIT = float(os.environ.get("COMPUTER_CLOSE_SECONDS", "60"))
 # the processes that are an agent's session: a place belongs to the nearest one above the command
 SESSIONS = ("claude", "codex")
+# seconds before its end in which a program's own input is not the person's: a packaged Unreal game changes
+# the last-input time about half a second before it closes, each time (seen with UE 5.9 on Windows)
+CLOSING = 2
+# seconds within which two readings of the clocks are the same moment: they differ by a few milliseconds
+SAME_MOMENT = 0.2
 # exit codes of `run` that are not the command's: the wait took too long, --alone was not kept, the command took too long
 GAVE_UP, NOT_ALONE, TOO_LONG = 75, 76, 124
 # above this share of the GPU's time, another program is drawing something that would skew a timing
@@ -906,9 +911,54 @@ def launch(command: list[str], env: dict, record) -> subprocess.Popen:
         os.close(go)
 
 
+class Inputs:
+    """When someone used the computer during a job, apart from what a game does as it closes."""
+
+    def __init__(self, since: float) -> None:
+        self.since, self.moments, self.known = since, [], True
+
+    def look(self) -> None:
+        idle = idle_minutes()
+        if idle is None:
+            self.known = False
+            return
+        moment = time.time() - idle * 60
+        if moment > (self.moments[-1] if self.moments else self.since) + SAME_MOMENT:
+            self.moments.append(moment)
+
+    def from_a_person(self, closings: list[float]) -> bool:
+        return any(not any(end - CLOSING <= moment <= end + SAME_MOMENT for end in closings) for moment in self.moments)
+
+
+def note_closing(job: dict) -> list[float]:
+    """When the games in this job closed, and it itself just now. A game's own end is also written down in the
+    job around it that has the whole computer, which would else take its last input for a person's."""
+    ended = time.time()
+    with state() as now:
+        if job["kind"] == "picture":
+            for outer in ancestors(job, now):
+                if outer["whole"]:
+                    outer.setdefault("closings", []).append(ended)
+        return [ended, *(end for j in now["jobs"] if j["ticket"] == job["ticket"] for end in j.get("closings", []))]
+
+
+def wait_for(child: subprocess.Popen, minutes: float | None, inputs: Inputs | None) -> int:
+    """The command's exit code. Looks at the input all the while, since the computer only knows the last one."""
+    if not inputs:
+        return child.wait(None if minutes is None else minutes * 60)
+    until = float("inf") if minutes is None else time.monotonic() + minutes * 60
+    while True:
+        with contextlib.suppress(subprocess.TimeoutExpired):
+            return child.wait(max(0, min(0.5, until - time.monotonic())))
+        inputs.look()
+        if time.monotonic() >= until:
+            raise subprocess.TimeoutExpired(child.args, minutes * 60)
+
+
 def start(job: dict, command: list[str], args: argparse.Namespace) -> int:
     bind_children(True)
     child = None
+    inputs = Inputs(job["since"]) if job["whole"] else None
 
     def end_all() -> None:
         """The command and what it started, also jobs inside it, which lead process groups of their own."""
@@ -931,7 +981,7 @@ def start(job: dict, command: list[str], args: argparse.Namespace) -> int:
         if hasattr(signal, name):
             signal.signal(getattr(signal, name), stop)
     try:
-        code = launch(command, {**os.environ, "COMPUTER_JOB": str(job["ticket"])}, record).wait(args.minutes and args.minutes * 60)
+        code = wait_for(launch(command, {**os.environ, "COMPUTER_JOB": str(job["ticket"])}, record), args.minutes, inputs)
     except subprocess.TimeoutExpired:
         say(f"{job['kind']} had not ended after {args.minutes:g} minutes, so it was ended")
         code = TOO_LONG
@@ -943,12 +993,14 @@ def start(job: dict, command: list[str], args: argparse.Namespace) -> int:
         bind_children(False)
     else:  # it failed, crashed or was killed, which look alike on Windows: what it started has no owner
         end_all()
-    idle = idle_minutes()
-    disturbed = job["whole"] and idle is not None and idle * 60 < time.time() - job["since"]
-    if args.alone and idle is None:
-        say("whether someone used this computer during the job could not be told")
-    if disturbed:
-        say("someone used this computer during the job, so its timings may be off")
+    closings, disturbed = note_closing(job), False
+    if inputs:
+        inputs.look()
+        disturbed = inputs.from_a_person(closings)
+        if args.alone and not inputs.known:
+            say("whether someone used this computer during the job could not be told")
+        if disturbed:
+            say("someone used this computer during the job, so its timings may be off")
     line = {k: job[k] for k in ("kind", "item", "memoryMiB", "gpuMiB", "command")}
     line |= {"started": round(job["since"]), "seconds": round(time.time() - job["since"], 1), "exit": code}
     with contextlib.suppress(OSError), open(LOG, "a", encoding="utf-8") as log:

@@ -53,18 +53,21 @@ differently when it is checked.
 ## Every night
 
 The workflow `Game night run` packages `main`, plays every scenario, and compares its speed with the last
-good package. The scheduled project task reads its report and the pictures beside it, and queues an item,
-unless an open one covers it, for:
+good package. The scheduled project task reads its report and the pictures beside it, and has a worker queue
+an item, unless an open one covers it, for:
 
 - each scenario that broke, became slower, or shows a defect. The item names the merges since the last good
   package, and the worker who takes it finds which one did it;
+- a scenario that is not new and whose speed was not compared two nights in a row;
 - a run that failed, or no report for the newest commit on `main`.
 
 These items repair approved work, so they are follow-ups ([Autoland](autoland.md)). The PR links the night
-run or, when there was none, the task's report that names the commit, and the contract is that of the merged work that broke it; for the night
-run itself, this section. The comparison stays with the last good package until the speed is back. If the
-person accepts the slower speed, a session on the resource computer writes the new commit into `good.txt`,
-beside the packages.
+run or, when there was none, the task's report that names the commit. Its contract is that of the merged
+work that broke it or, for the night run itself, this section.
+
+Each night compares with the last good package until the speed is back. If the person accepts the slower
+speed, or a new package in place of one that can't be compared, a session on the resource computer writes the
+new commit into `good.txt`, beside the packages.
 
 `Tools/play_latest.ps1` starts the newest package and shows its commit. What the person says about it in the
 project chat becomes a queue item with that commit.
@@ -75,12 +78,21 @@ The coordinator does these once, where [Project setup](setup.md) says:
 
 1. Ask the person to allow the resource computer's folder for sessions without a prompt, and to allow
    `*.blob.core.windows.net` in the cloud environment, where GitHub keeps run artifacts.
-2. In a worker, confirm that the `user-kit-gamedev:` skills load, as setup.md does for the web pack, which a
-   game can turn off.
-3. In a session on the resource computer, run `Tools/setup_game_computer.ps1`, go through what is missing with
-   the person, then set up the `computer` command and have the person confirm its places. Set up the
-   runners last, once they are signed in to GitHub.
-4. Have the worker queue the first level as an item, then start it like any other: make the level from its
-   script, and open a PR whose `Scenarios:` line names the first scenario. Then show the person the picture, and offer them the
-   desktop shortcut (`Tools/play_latest.ps1 -Shortcut`, run from the checkout that stays, not a worktree).
-5. Create a daily scheduled task, after the night run, that reads its report as above.
+2. Start a worker that does this step to step 6. It confirms that the `user-kit-gamedev:` skills load, unless
+   the game turned that pack off.
+3. In a session on the resource computer, see that the folder `PROJECTS.md` names holds a checkout of the
+   repository, and that the `factory` plugin and the same pack load there. Run
+   `Tools/setup_game_computer.ps1`, go through what is missing with the person, then set up the `computer`
+   command and have the person confirm its places.
+4. Set up the runners, once the person is signed in to GitHub there. When one is online, ask the person
+   whether PRs may now start jobs on this computer, and with their yes set the repository variable
+   `GAME_CHECK` to `on`. Until then, `Game` fails every PR that needs the computer.
+5. Queue the first scenario as an item and start it like any other: a small level or, for a game that already
+   exists, what is there now. When `Game` has passed on the PR's head with a picture, show the person the
+   picture and leave the merge to them, because this PR is the first proof that the check works.
+6. After that merge, start `Game night run` by hand. When every scenario played, ask the person whether it may
+   run every night, and with their yes set `GAME_NIGHT` to `on`. Offer them the desktop shortcut
+   (`Tools/play_latest.ps1 -Shortcut`), made from the checkout of step 3, not a worktree.
+7. Create a daily scheduled task, after the night run, that reads its report as "Every night" says. If the
+   first report after a later merge lacks the speed of a scenario with `measure` that is not new, that is an
+   item at once: nothing has proven the comparison on this computer before.

@@ -30,6 +30,9 @@ import unreal
 ROUNDS = 6  # both builds play each scenario this often, after one warm-up each
 WARM_START = 10  # minutes a build may need before its scenario begins, once it has played before
 SLOWER = 1.03  # a smaller difference is not told apart from noise in this many rounds
+# The usual frame and the slow ones. Either alone can hide a slowdown: in one test, 5 ms more work in each
+# frame took the median from 1.8 to 5.5 ms, but evened out the spikes that made up the 95th percentile.
+TIMES = {"frameMsMedian": "median", "frameMsP95": "95th percentile"}
 KEEP = 5
 # why `computer run` did not give a comparison
 NOT_MEASURED = {75: "the computer stayed busy", unreal.TOO_LONG: "it took too long", 76: "someone used the computer meanwhile"}
@@ -48,17 +51,20 @@ def order(rounds: int) -> list[str]:
     return [each for pair in pairs for each in pair]
 
 
-def verdict(times: dict[str, list[float]]) -> dict:
-    """Compare the medians of each build's rounds, without the warm-up round."""
-    old, new = (statistics.median(times[each][1:]) for each in ("old", "new"))
-    return {"oldMs": round(old, 3), "newMs": round(new, 3), "ratio": round(new / old, 4), "slower": new / old >= SLOWER}
+def verdict(times: dict[str, list[dict[str, float]]]) -> dict:
+    """Compare the medians of each build's rounds, without the warm-up round. One slower time is enough."""
+    found = {}
+    for key in TIMES:
+        old, new = (statistics.median(play[key] for play in times[each][1:]) for each in ("old", "new"))
+        found[key] = {"oldMs": round(old, 3), "newMs": round(new, 3), "ratio": round(new / old, 4), "slower": new / old >= SLOWER}
+    return {"times": found, "slower": any(each["slower"] for each in found.values())}
 
 
-def frame_time(result: dict) -> float | None:
-    """What a play measured; None when the game wrote nothing that can be compared."""
-    found = result.get("frameMsP95")
+def frame_times(result: dict) -> dict[str, float] | None:
+    """What a play measured; None when the game did not write every time that is compared."""
+    found = {key: result.get(key) for key in TIMES}
     # no game draws a frame in a hundredth of a millisecond
-    return found if type(found) in (int, float) and 0.01 < found < float("inf") else None
+    return found if all(type(each) in (int, float) and 0.01 < each < float("inf") for each in found.values()) else None
 
 
 def play_packaged(package: Path, scenario: dict, name: str, out: Path, shown: str, extra: list[str], start_up: float = unreal.START_UP) -> dict:
@@ -70,16 +76,16 @@ def play_packaged(package: Path, scenario: dict, name: str, out: Path, shown: st
 
 def measure(old: Path, new: Path, scenario: dict, name: str, out: Path) -> dict:
     """Play both builds in turn. The caller holds the whole computer, so nothing else runs meanwhile."""
-    times: dict[str, list[float]] = {"old": [], "new": []}
+    times: dict[str, list[dict[str, float]]] = {"old": [], "new": []}
     for i, which in enumerate(order(ROUNDS)):
         package = old if which == "old" else new
         start_up = unreal.START_UP if i < 2 else WARM_START  # the first two warm each build up
         try:
-            result = play_packaged(package, scenario, name, out, f"speed/{name}-{i}-{which}", [], start_up)
+            result = play_packaged(package, scenario, name, out, f"speed/{name}-{i}-{which}", ["-windowed"], start_up)  # else it takes the desktop's size
         except unreal.Failed as error:
             return {"unfinished": f"{package.name[:9]} broke in it: {str(error).splitlines()[0]}"}
-        if (took := frame_time(result)) is None:
-            return {"unfinished": f"{package.name[:9]} wrote no frameMsP95"}
+        if (took := frame_times(result)) is None:
+            return {"unfinished": f"{package.name[:9]} did not write {' and '.join(TIMES)}"}
         times[which].append(took)
     return verdict(times)
 
@@ -147,12 +153,6 @@ def checked(package: Path) -> dict | None:
     return json.loads((package / "built.json").read_text()).get("checked")
 
 
-def last_compared(packages: list[Path]) -> set[str]:
-    """The package checked last, and the one it was compared with, which may be the good one."""
-    last = max(packages, key=lambda p: (p / "built.json").stat().st_mtime, default=None)
-    return {last.name, checked(last)["since"]} if last else set()
-
-
 def drop_old(builds: Path, keep: set[str | None]) -> None:
     packages = sorted((p for p in builds.iterdir() if (p / "built.json").is_file()), key=lambda p: p.stat().st_mtime)
     for package in packages[:-KEEP]:
@@ -171,7 +171,7 @@ def drop_unfinished(builds: Path) -> None:
             shutil.rmtree(left, ignore_errors=True)
 
 
-def play_and_compare(project: Path, builds: Path, out: Path, path: Path, before: str | None, lost: bool, commit: str) -> dict:
+def play_and_compare(project: Path, builds: Path, out: Path, path: Path, before: str | None, commit: str) -> dict:
     """What one scenario showed in tonight's package."""
     name, scenario, package = path.stem, unreal.read_scenario(project, path.stem), builds / commit
     try:
@@ -180,10 +180,8 @@ def play_and_compare(project: Path, builds: Path, out: Path, path: Path, before:
         return {"played": False, "why": str(error)}
     if not scenario.get("measure"):
         return {"played": True}
-    if frame_time(result) is None:
-        return {"played": False, "why": "it has `measure`, but its result.json has no frameMsP95"}
-    if lost:
-        return {"played": True, "speed": {"unfinished": "good.txt names no package that is still here: write the commit to compare with into it"}}
+    if frame_times(result) is None:
+        return {"played": False, "why": f"it has `measure`, but its result.json does not give {' and '.join(TIMES)}"}
     if before in (None, commit):
         return {"played": True}
     earlier = plan.git(project, "ls-tree", "--name-only", before, f"Scenarios/{path.name}")
@@ -197,38 +195,55 @@ def accept_unless_slower(good: Path, commit: str, report: dict) -> None:
         good.write_text(commit)
 
 
+def this_run() -> str | None:
+    """The address of the workflow run this is part of."""
+    parts = [os.environ.get(name) for name in ("GITHUB_SERVER_URL", "GITHUB_REPOSITORY", "GITHUB_RUN_ID")]
+    return "{}/{}/actions/runs/{}".format(*parts) if all(parts) else None
+
+
+def last_good(good: Path, project: Path, builds: Path) -> str | None:
+    """The commit of the package to compare with. None is right only for the first package ever checked."""
+    commit = read_commit(good, project, builds)
+    if commit:
+        game_of(builds / commit)  # a package without its game compares nothing
+    elif good.exists() or any(checked(p.parent) for p in builds.glob("*/built.json")):
+        raise unreal.Failed(f"{good} names no package that is still here, so a slower game would go unnoticed. With the person's yes, write the commit of the package to compare with into it or, if none is left, delete it")
+    return commit
+
+
+def repeat(seen: dict, accepted: bool, report: dict) -> None:
+    """Tell again what an earlier night found in the same package."""
+    report.update(seen)
+    report["note"] = "Nothing has merged since the run that played and compared everything" + (f", which kept its pictures for 14 days: {seen['run']}" if seen["run"] else "")
+    if accepted:  # a person made it the good one, with what was slower in it
+        for each in report["scenarios"].values():
+            each.pop("speed", None)
+
+
 def look(project: Path, builds: Path, out: Path, report: dict) -> None:
     """Fill `report` step by step, so that what was found before a failure is in it."""
     commit = report["commit"] = unreal.commit_of(project)
     report["placeholders"] = placeholders.lines(project)
     good, package = builds / "good.txt", builds / commit
+    scenarios = sorted((project / "Scenarios").glob("*.json"))
+    if not scenarios:
+        raise unreal.Failed("Scenarios/ is empty, so there is nothing to play")
+    before = last_good(good, project, builds)
     make_package(project, builds, commit, out / "package.log")
-    before = read_commit(good, project, builds)
     seen = checked(package)
-    # Not when it was compared with another package. Without a last good package the verdict stays:
-    # playing this one alone would make a slower one the good one.
-    if seen and before in (None, commit, seen["since"]):
-        report["note"] = "nothing has merged since the last run, which played and compared everything"
-        if before != commit:  # it was slower, which stays true until it is fixed or accepted
-            report.update(seen)
-            if before:  # a pass against a package since replaced says nothing about the one that is lost
-                accept_unless_slower(good, commit, report)  # the branch may have gone back to it
+    if seen and before in (commit, seen["since"]):  # not when it was compared with another package
+        repeat(seen, before == commit, report)
+        accept_unless_slower(good, commit, report)  # the branch may have gone back to it
         return
-    # nothing to compare with is right only for the first package ever checked
-    earlier = [] if before else [p.parent for p in builds.glob("*/built.json") if checked(p.parent)]
-    lost = before is None and bool(earlier or good.exists())
-    report["since"], report["merges"] = before, newest_first(project, before)
-    for path in sorted((project / "Scenarios").glob("*.json")):
-        report["scenarios"][path.stem] = play_and_compare(project, builds, out, path, before, lost, commit)
-    if not report["scenarios"]:
-        raise unreal.Failed("Scenarios/ is empty, so nothing was played")
+    report["since"], report["merges"], report["run"] = before, newest_first(project, before), this_run()
+    for path in scenarios:
+        report["scenarios"][path.stem] = play_and_compare(project, builds, out, path, before, commit)
     found = report["scenarios"].values()
     speeds = [each.get("speed", {}) for each in found]
     if all(each["played"] for each in found) and not any("unfinished" in speed for speed in speeds):
-        (package / "built.json").write_text(json.dumps({"commit": commit, "checked": {k: report[k] for k in ("since", "merges", "scenarios")}}))
+        (package / "built.json").write_text(json.dumps({"commit": commit, "checked": {k: report[k] for k in ("since", "merges", "scenarios", "run")}}))
         accept_unless_slower(good, commit, report)
-    # until good.txt names one, the last checked package stays, or this would look like a first night
-    drop_old(builds, {*last_compared(earlier), commit, before, read_commit(builds / "latest.txt", project, builds)})
+    drop_old(builds, {commit, before, read_commit(builds / "latest.txt", project, builds)})
 
 
 def as_text(report: dict) -> str:
@@ -240,8 +255,8 @@ def as_text(report: dict) -> str:
     for name, each in report["scenarios"].items():
         speed = each.get("speed", {})
         told = "failed: " + each["why"].splitlines()[0] if not each["played"] else "plays"
-        if "ratio" in speed:
-            told += f"; frame time {speed['oldMs']} to {speed['newMs']} ms" + (" (SLOWER)" if speed["slower"] else "")
+        if "times" in speed:
+            told += "".join(f"; {TIMES[key]} frame {time['oldMs']} to {time['newMs']} ms" + (" (SLOWER)" if time["slower"] else "") for key, time in speed["times"].items())
         elif each.get("new"):
             told += "; new, renamed or not timed in the last good package, so its speed was not compared"
         elif speed:

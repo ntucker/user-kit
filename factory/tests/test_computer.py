@@ -2,6 +2,7 @@
 
 import json
 import os
+import shutil
 import signal
 import subprocess
 import sys
@@ -16,9 +17,14 @@ PY = sys.executable
 
 class ComputerTest(unittest.TestCase):
     def setUp(self):
-        folder = tempfile.TemporaryDirectory()
-        self.addCleanup(folder.cleanup)
-        self.home = Path(folder.name) / "home"
+        folder = tempfile.mkdtemp()
+
+        def delete():  # on Windows, a job that was ended a moment ago can still hold a file open
+            shutil.rmtree(folder, ignore_errors=True)
+            return not os.path.exists(folder)
+
+        self.addCleanup(self.until, delete)
+        self.home = Path(folder) / "home"
         self.env = {**os.environ, "COMPUTER_HOME": str(self.home), "COMPUTER_POLL_SECONDS": "0.1", "COMPUTER_ASK_SECONDS": "0.2", "COMPUTER_CLOSE_SECONDS": "1", "COMPUTER_FAKE_GPU": "32000,30000,0"}
         self.env.pop("COMPUTER_JOB", None)
         done = subprocess.run([PY, SOURCE, "setup", "--yes", "--type", "gpu=1/1", "--type", "phone=1/1"], env=self.env, capture_output=True, text=True)
@@ -417,11 +423,12 @@ class ComputerTest(unittest.TestCase):
         self.assertEqual(measure.wait(timeout=10), 0)
 
     def test_a_job_inside_one_that_holds_nothing_takes_turns_with_all_others(self):
-        self.job("compile", "import time; time.sleep(1.5)")
+        go = Path(self.home) / "go"
+        self.job("compile", f"import os,time\nwhile not os.path.exists({str(go)!r}): time.sleep(.05)")
         self.until(lambda: len(self.state()["jobs"]) == 1)
         inside = self.job("editor", self.nested("compile", "pass"), "--memory-mib", 1, "--gpu-mib", 1, "--reclaim", '["x"]')
-        self.until(lambda: len(self.state()["queue"]) == 1)
-        self.assertIn("compiler", self.state()["queue"][0]["takes"])
+        self.until(lambda: any("compiler" in job["takes"] for job in self.state()["queue"]))
+        go.touch()
         self.assertEqual(inside.wait(timeout=10), 0)
 
     def test_what_a_measurement_runs_still_has_to_fit_in_memory(self):
@@ -540,6 +547,7 @@ class ComputerTest(unittest.TestCase):
         self.assertEqual(self.job("picture", "pass", "--memory-mib", 1, "--gpu-mib", 2000).wait(timeout=10), 0)
 
     def test_one_editor_closes_when_its_room_is_enough(self):
+        self.env["COMPUTER_CLOSE_SECONDS"] = "10"  # a slow machine takes over a second to end a job that agreed to close
         self.configure(kinds={"picture": {"gpuMiB": 1}})
         asked = []
         for i in range(2):
@@ -649,6 +657,20 @@ class ComputerTest(unittest.TestCase):
         subprocess.run([PY, SOURCE, "setup", "--yes"], env=self.env, check=True, capture_output=True)
         self.assertFalse(json.loads((self.home / "computer.json").read_text())["watchGpu"])
         self.assertIn("use the installed copy", subprocess.run([PY, SOURCE, "status"], env=self.env, capture_output=True, text=True).stderr)
+
+    def test_a_game_that_closes_is_not_a_person_who_used_the_computer(self):
+        touched = self.home / "last-input"  # stands in for what Windows tells: the time of the last input only
+        touched.write_text(str(time.time() - 3600))
+        command = self.home / "computer.py"
+        source = command.read_text(encoding="utf-8")
+        pretend = f"def idle_minutes():\n    return (time.time() - float(open({str(touched)!r}).read() or time.time())) / 60\n\n\n"
+        command.write_text(source.replace('if __name__ == "__main__":', pretend + 'if __name__ == "__main__":'), encoding="utf-8")
+        touch = f"open({str(touched)!r}, 'w').write(str(time.time()))"
+        game = f"import time; time.sleep(1.2); {touch}; time.sleep(0.4)"  # it changes the last input as it closes
+        for between, code in (("", 0), (f"time.sleep(1); {touch}; time.sleep(3)", 76)):  # a person's comes long before a close
+            touched.write_text(str(time.time() - 3600))
+            plays = f"import subprocess, sys, time\nfor i in range(2):\n    subprocess.run([sys.executable, {str(command)!r}, 'run', '--kind', 'picture', '--', sys.executable, '-c', {game!r}], check=True)\n    {between or 'pass'}"
+            self.call("run", "--kind", "measure", "--alone", "--", PY, "-c", plays, code=code)
 
     def test_the_installed_command_runs_by_its_own_name(self):
         name = "computer.cmd" if os.name == "nt" else "computer"

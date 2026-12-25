@@ -3,6 +3,11 @@ name: Game
 # One required check, `Game`, that always reports. `pull_request_target` runs this file and Tools/checks
 # as they are on the default branch, so a pull request can't change what it is judged by. It would
 # also run a stranger's code with this repository's rights, so nothing here runs in a public one.
+#
+# A change that needs the workstation fails at once until the repository variable GAME_CHECK is `on`: set it
+# once a runner is online (.agents/projects/game.md, "Project setup").
+run-name: Game ${{ github.event.pull_request.head.sha }} # Tools/checks/plan.py finds earlier results by it
+
 on:
   pull_request_target:
     types: [opened, synchronize, reopened, ready_for_review, edited]
@@ -64,7 +69,7 @@ jobs:
 
   workstation:
     needs: plan
-    if: needs.plan.outputs.engine == 'true'
+    if: needs.plan.outputs.engine == 'true' && vars.GAME_CHECK == 'on'
     runs-on: [self-hosted, windows, unreal]
     timeout-minutes: 720 # most of it may be waiting for the computer
     defaults:
@@ -121,7 +126,7 @@ jobs:
           path: |
             ${{ runner.temp }}/results/*.log
             ${{ runner.temp }}/results/tests/*/index.json
-            ${{ runner.temp }}/results/evidence/*/game.log
+            ${{ runner.temp }}/results/evidence/*/*.log
           if-no-files-found: ignore
           retention-days: 14
       - uses: actions/upload-artifact@v6
@@ -144,8 +149,12 @@ jobs:
           PLAN: ${{ needs.plan.result }}
           RULES: ${{ needs.plan.outputs.rules }} ${{ needs.rules.result }}
           WORKSTATION: ${{ needs.plan.outputs.engine }} ${{ needs.workstation.result }}
+          ON: ${{ vars.GAME_CHECK }}
         run: |
           [ "$PLAN" = success ] || { echo "::error::plan: $PLAN"; exit 1; }
+          if [ "$ON" != on ] && [ "$WORKSTATION" = "true skipped" ]; then
+            echo "::error::the workstation's part is off: once a runner is online, and with the person's yes, set the repository variable GAME_CHECK to on"; exit 1
+          fi
           for each in RULES WORKSTATION; do
             case "${!each}" in
               "true success" | "false skipped") echo "$each: ${!each}" ;;
