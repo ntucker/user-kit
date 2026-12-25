@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run Unreal on the project for a check. Every heavy step goes through the shared `computer` command.
+"""Run Unreal on the project for a check. Every heavy step goes through one job guard.
 
     python unreal.py clean --project <checkout>
     python unreal.py build --project <checkout> [--game-target]
@@ -9,6 +9,15 @@
 `clean` deletes everything in the checkout that git does not track, except caches, and then runs the game's own
 `Tools/restore.py`, if there is one: it makes what the game needs that is not in git, such as a licensed plugin.
 `Tools/checks/game.json` in the checkout says how the game's tests are started.
+
+The job guard keeps jobs from overloading the computer. It is the `computer` command or, for a game whose computer has
+a guard of its own, a `guard.py` beside this file, which is started the same way:
+
+    python guard.py run --kind <kind> --minutes <limit> [--alone] -- <command>
+
+It waits for room, runs the command, hands on its output and exits with its code, or with 75 when no room came up and
+124 when it ended the command at the limit, which counts from the command's start. `--alone`, for the night run's speed
+comparison, keeps other jobs out but not those the command starts, and exits with 76 when a person used the computer.
 
 A scenario is `Scenarios/<name>.json`: {"size": [width, height], "minutes": <longest it may run>}.
 The game plays it when started with `-Scenario=<name> -CaptureDir=<folder>`: it runs at a fixed step
@@ -32,10 +41,11 @@ import time
 from pathlib import Path, PurePosixPath
 
 GAME = "Tools/checks/game.json"
+OWN_GUARD = Path(__file__).with_name("guard.py")
 COMPUTER = Path(os.environ.get("COMPUTER_HOME") or Path.home() / ".factory-computer") / "computer.py"
 START_UP = 60  # minutes a game may need before its scenario begins: the first run compiles all shaders
 TEST_MINUTES = 60
-TOO_LONG = 124  # what `computer run --minutes` exits with
+TOO_LONG = 124  # what the guard exits with when it ended a command
 # a test's whole path, as the macros of Unreal's automation tests and specs take it
 TEST = re.compile(r'\b(?:IMPLEMENT_\w*AUTOMATION_TEST\w*|(?:BEGIN_)?DEFINE_SPEC)\s*\([^;")]*"([^".\n][^"\n]*[^".\n])"')
 KEYS = {"tests": list, "names": list, "args": list, "logs": list, "neverLogs": list, "map": str, "draws": bool, "sounds": bool}  # of a launch or a group in game.json
@@ -75,10 +85,15 @@ def engine_of(uproject: Path) -> Path:
     raise Failed(f"Unreal {version}, which {uproject.name} names, is not installed on this computer")
 
 
+def guard() -> Path:
+    """What every heavy job goes through. Two guards on one computer would not see each other's jobs."""
+    return OWN_GUARD if OWN_GUARD.is_file() else COMPUTER
+
+
 def run(kind: str, command: list, cwd: Path, log: Path, minutes: float) -> int:
     """One job, its output in `log`. The time counts from its start, not from the wait for the computer."""
     log.parent.mkdir(parents=True, exist_ok=True)
-    whole = [sys.executable, COMPUTER, "run", "--kind", kind, "--minutes", minutes, "--", *command]
+    whole = [sys.executable, guard(), "run", "--kind", kind, "--minutes", minutes, "--", *command]
     print(f"{kind}: {subprocess.list2cmdline(map(str, command))}", flush=True)
     with open(log, "wb") as out:
         code = subprocess.run([str(part) for part in whole], cwd=cwd, stdout=out, stderr=subprocess.STDOUT).returncode

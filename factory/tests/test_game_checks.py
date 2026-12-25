@@ -567,6 +567,18 @@ class UnrealTest(unittest.TestCase):
         self.assertEqual(report["commit"], git(project, "rev-parse", "HEAD"))
         self.assertTrue(report["failed"])
 
+    def test_every_job_goes_through_the_games_own_guard(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        folder = Path(folder.name)
+        log = folder / "job.log"
+        with mock.patch.object(unreal, "OWN_GUARD", folder / "guard.py"):
+            self.assertEqual(unreal.guard(), unreal.COMPUTER)
+            write(folder / "guard.py", "import sys; print(*sys.argv[1:]); sys.exit(75)")
+            self.assertEqual(unreal.run("compile", ["build", "it"], folder, log, 5), 75)
+            self.assertEqual(log.read_text().strip(), "run --kind compile --minutes 5 -- build it")
+            self.assertEqual(night.compare(folder, folder, folder, "flight", 1, "a", "b"), {"unfinished": "the computer stayed busy"})
+
     def test_builds_take_turns_going_first(self):
         self.assertEqual(night.order(3), ["new", "old", "old", "new", "new", "old", "old", "new"])
 
