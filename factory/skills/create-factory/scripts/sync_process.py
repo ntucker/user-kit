@@ -287,13 +287,13 @@ def main() -> None:
             return record_missing(repo, latest)
 
         recorded = {t.record: (repo / t.record).read_text().strip() for t, _, _ in latest if (repo / t.record).exists()}
-        behind = [t.record for t, new_id, _ in latest if recorded.get(t.record, new_id) != new_id]
+        due = [(t, new_id, new) for t, new_id, new in latest if recorded.get(t.record) != new_id]
+        behind = [t for t, _, _ in due if t.record in recorded]
         if behind and git(repo, "status", "--porcelain", "--", *names, *recorded).strip():
             sys.exit("Commit the process files first, so the merge can be reviewed and undone.")
 
-        due = [(t, new_id, new) for t, new_id, new in latest if recorded.get(t.record) != new_id]
         # every base is found before anything is written, so a run that can't finish changes nothing
-        bases = {t.record: files_of(kit, base_tree(kit, t, recorded[t.record], args.base)) for t, _, _ in due if t.record in recorded}
+        bases = {t.record: files_of(kit, base_tree(kit, t, recorded[t.record], args.base)) for t in behind}
         kept = []
         for templates, new_id, new in due:
             if templates.record in bases:
@@ -307,7 +307,7 @@ def main() -> None:
         if behind:
             print(AFTER_UPDATE)
         if kept:
-            again = " ".join(["--record", *(f"--kind {args.kind}" for t in kept if t.record.endswith(f"-{args.kind}"))])
+            again = "--record" + (f" --kind {args.kind}" if args.kind else "")
             sys.exit(f"Not recorded ({', '.join(t.record for t in kept)}): bring what was kept level with the template, then rerun with {again}.")
         if unresolved(repo, names):
             sys.exit(1)
