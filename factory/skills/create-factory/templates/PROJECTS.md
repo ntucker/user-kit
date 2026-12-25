@@ -77,7 +77,7 @@ The queue is `/mnt/project-files/work-queue/work-queue.json`, shared by every se
 
 - Add: a self-contained brief, its source (the review comment's URL, else the PR), waits and priority. Name each item (number and title) in your reply. Once a plan is approved, its author queues one item per unbuilt piece.
 - Take: the coordinator has no `queue` tool and only reads the file. It starts every ready item (`queued`, and each wait cleared: PR merged, item ended, an event's date reached or the event removed, decision removed), in the file's `order`, then priority, then age, naming the item in the brief. With none ready, it starts one worker at a time on the repository's oldest open issue no item links; that worker queues it.
-- Work: `get` your item. If it is already `running`, stop and tell the coordinator; otherwise mark it `running` with your thread and check that its premise still holds.
+- Work: `get` your item. If it is already `running` in another thread, stop and tell the coordinator; otherwise mark it `running` with your thread and check that its premise still holds.
 - End: mark it `done` with the PR once that merges, or `dropped` with a reason, closing a stale item's issue as not planned. The PR names the item and repeats its source, and says `Closes #N` only for a GitHub issue it ends; autoland checks both.
 
 An item with `needs` works with something limited: a resource computer, or a file whose edits can't be merged. Before you add, start or work on one, read [Limited resources](.agents/projects/limited-resources.md).
