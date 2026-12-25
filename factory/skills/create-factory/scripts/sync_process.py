@@ -244,6 +244,17 @@ def merge_all(repo: Path, base: dict[str, str], new: dict[str, str], tmp: Path) 
         print(f"removed upstream: {label(name)} (carry this repository's values to the file that replaced it, then delete it unless the repository still uses it)")
 
 
+def record_missing(repo: Path, latest: list[tuple[TemplateSet, str, dict[str, str]]]) -> None:
+    """Write the current version of each set that has none recorded."""
+    missing = [(templates, new_id) for templates, new_id, _ in latest if not (repo / templates.record).exists()]
+    for templates, _ in missing:
+        if not (repo / templates.always).exists():
+            sys.exit(f"Not recorded: this repository has no {templates.always}, so it never took these templates. Run without --record first.")
+    for templates, new_id in missing:
+        write(repo / templates.record, new_id + "\n")
+        print(f"recorded  {templates.record}")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("checkout", type=Path)
@@ -272,20 +283,14 @@ def main() -> None:
         left = unresolved(repo, names)
         if left:
             sys.exit("Resolve the conflict markers first: " + ", ".join(left))
+        if args.record:
+            return record_missing(repo, latest)
+
         recorded = {t.record: (repo / t.record).read_text().strip() for t, _, _ in latest if (repo / t.record).exists()}
         behind = [t.record for t, new_id, _ in latest if recorded.get(t.record, new_id) != new_id]
-        if behind and not args.record and git(repo, "status", "--porcelain", "--", *names, *recorded).strip():
+        if behind and git(repo, "status", "--porcelain", "--", *names, *recorded).strip():
             sys.exit("Commit the process files first, so the merge can be reviewed and undone.")
 
-        if args.record:
-            missing = [(t, new_id) for t, new_id, _ in latest if t.record not in recorded]
-            for templates, _ in missing:
-                if not (repo / templates.always).exists():
-                    sys.exit(f"Not recorded: this repository has no {templates.always}, so it never took these templates. Run without --record first.")
-            for templates, new_id in missing:
-                write(repo / templates.record, new_id + "\n")
-                print(f"recorded  {templates.record}")
-            return
         due = [(t, new_id, new) for t, new_id, new in latest if recorded.get(t.record) != new_id]
         # every base is found before anything is written, so a run that can't finish changes nothing
         bases = {t.record: files_of(kit, base_tree(kit, t, recorded[t.record], args.base)) for t, _, _ in due if t.record in recorded}
