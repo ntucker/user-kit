@@ -96,10 +96,10 @@ this prompt:
 
 ## 7. Limited resources
 
-Skip this when `PROJECTS.md` names no resource computer. Otherwise read
+Skip this until `PROJECTS.md` names a resource computer; when it later names one, do it then. Read
 [Limited resources](limited-resources.md), check in a session on that computer that `computer status`
 answers there (if not, the README of `factory` in `ntucker/user-kit` says how to set it up, and the person
 approves the numbers), and create an hourly scheduled task with this prompt:
 
 > Do "When one stalls" in `.agents/projects/limited-resources.md` on `main` of this project's
-> repository. If no item is stalled, end with no message.
+> repository. If there was nothing to do, end with no message.

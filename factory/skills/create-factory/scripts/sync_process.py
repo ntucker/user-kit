@@ -42,7 +42,7 @@ TEMPLATES = "factory/skills/create-factory/templates"
 FORMER = ("skills/create-factory/templates",)  # where older kit commits keep them
 KINDS = "factory/skills/create-factory/kinds"
 RECORD = ".agents/projects/template-version"
-KIND_RECORD = re.compile(r"template-version-([a-z0-9]+(?:-[a-z0-9]+)*)")
+KIND = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
 SECTIONS = ("README.md",)
 UNMARKED = "If the file already had this section without the marker lines, move its values and added lines into the new copy and delete the old one."
 REMARKED = "Its last line changed: if this repository had added lines to the section after the old last line, move them inside the closing marker."
@@ -80,8 +80,8 @@ class TemplateSet:
 
 def sets_of(repo: Path, kind: str | None) -> list[TemplateSet]:
     """The sets this repository takes: the shared one, and each kind it has a record of or now asks for."""
-    records = (repo / RECORD).parent.glob("template-version-*")
-    kinds = {found[1] for path in records if (found := KIND_RECORD.fullmatch(path.name))}
+    recorded = {path.name.removeprefix("template-version-") for path in (repo / RECORD).parent.glob("template-version-*")}
+    kinds = {name for name in recorded if KIND.fullmatch(name)}
     return [TemplateSet(), *map(TemplateSet, sorted(kinds | ({kind} if kind else set())))]
 
 
@@ -239,7 +239,7 @@ def merge_all(repo: Path, base: dict[str, str], new: dict[str, str], tmp: Path) 
             after = read(target.path)[0]
             for value in sorted(set(VALUE.findall(text)) - set(VALUE.findall(base[name]))):
                 if value in after:
-                    print(f"fill      {target.label}: {value} (move it from any file that states it now; where this file already states it, delete the new line)")
+                    print(f"fill      {target.label}: {value} (move it from any file that states it now, or write none where the value allows it; where this file already states it, delete the new line)")
     for name in base.keys() - new.keys():
         print(f"removed upstream: {label(name)} (carry this repository's values to the file that replaced it, then delete it unless the repository still uses it)")
 
@@ -253,6 +253,8 @@ def main() -> None:
     how.add_argument("--base")
     args = parser.parse_args()
     repo = args.checkout.resolve()
+    if args.kind is not None and not KIND.fullmatch(args.kind):
+        parser.error(f"--kind {args.kind}: a kind is a folder name in lower case, such as game")
     if not (repo / ".git").exists():
         sys.exit(f"{repo} is not the top of a git checkout.")
     with tempfile.TemporaryDirectory() as tmp_name:
@@ -276,11 +278,11 @@ def main() -> None:
             sys.exit("Commit the process files first, so the merge can be reviewed and undone.")
 
         if args.record:
-            for templates, new_id, _ in latest:
-                if templates.record in recorded:
-                    continue
+            missing = [(t, new_id) for t, new_id, _ in latest if t.record not in recorded]
+            for templates, _ in missing:
                 if not (repo / templates.always).exists():
                     sys.exit(f"Not recorded: this repository has no {templates.always}, so it never took these templates. Run without --record first.")
+            for templates, new_id in missing:
                 write(repo / templates.record, new_id + "\n")
                 print(f"recorded  {templates.record}")
             return
