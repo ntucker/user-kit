@@ -92,14 +92,14 @@ def about_game() -> dict:
 
 def clean(project: Path) -> None:
     """Leave what git has, the compiler's and the engine's caches, and a new copy of what the game restores."""
-    subprocess.run(["git", "clean", "-ffdx", "--quiet", "-e", "Intermediate", "-e", "Binaries", "-e", "DerivedDataCache"], cwd=project, check=True)
+    remove = ["git", "clean", "-ffdx", "--quiet"]  # on Windows, unlike shutil, it also deletes read-only files
+    subprocess.run([*remove, "-e", "Intermediate", "-e", "Binaries", "-e", "DerivedDataCache"], cwd=project, check=True)
     for each in about_game()["restore"]:
-        folder = project / each["folder"]
-        # git kept the caches inside it, and an earlier pull request may have changed any of it
-        empty(folder)
+        # with the caches inside it, since an earlier pull request may have changed any of it
+        subprocess.run([*remove, "--", each["folder"]], cwd=project, check=True)
         command = [shutil.which(each["run"][0]) or each["run"][0], *each["run"][1:]]
         code = subprocess.run(command, cwd=project).returncode
-        if code or not folder.is_dir():
+        if code or not (project / each["folder"]).is_dir():
             raise Failed(f"{each['folder']} was not restored: `{subprocess.list2cmdline(each['run'])}` ended with {code}")
 
 
@@ -118,9 +118,9 @@ def judge_tests(report: Path, names: list[str]) -> int:
     if not report.is_file():
         raise Failed("the test run wrote no report")
     found = json.loads(report.read_text(encoding="utf-8-sig"))
-    ran = {test["fullTestPath"]: test["state"] for test in found["tests"]}
-    problems = [f"{path} ended as {state}" for path, state in ran.items() if not state.startswith("Success")]
-    problems += [f"{name} never ran" for name in names if not any(f"{path}.".lower().startswith(f"{name}.".lower()) for path in ran)]
+    ran = [(test["fullTestPath"], test["state"]) for test in found["tests"]]  # one path can have two results
+    problems = [f"{path} ended as {state}" for path, state in ran if not state.startswith("Success")]
+    problems += [f"{name} never ran" for name in names if not any(f"{path}.".lower().startswith(f"{name}.".lower()) for path, _ in ran)]
     if not problems:  # the totals must agree with the list
         problems = [f"{found[count]} tests counted as {count}" for count in ("failed", "notRun", "inProcess") if found.get(count)]
     if problems:
@@ -129,7 +129,7 @@ def judge_tests(report: Path, names: list[str]) -> int:
 
 
 def launch_tests(uproject: Path, engine: Path, launch: dict, log: Path, report: Path) -> int:
-    names = launch.get("names", [uproject.stem])
+    names = launch.get("names") or [uproject.stem]
     where = {"editor": [], "game": ["-game"]}[launch["in"]]
     kind, view, minutes = ("picture", "-RenderOffscreen", START_UP + TEST_MINUTES) if launch["draws"] else ("headless", "-NullRHI", TEST_MINUTES)
     command = [
@@ -137,6 +137,8 @@ def launch_tests(uproject: Path, engine: Path, launch: dict, log: Path, report: 
         f"-ReportExportPath={report}", view, *QUIET, "-stdout", "-FullStdOutLogOutput",
     ]
     code = run(kind, command, uproject.parent, log, minutes)
+    if code and not (report / "index.json").is_file():
+        raise Failed(f"the engine ended with {code} before it wrote a report:\n{tail(log)}")
     passed = judge_tests(report / "index.json", names)
     if code:
         raise Failed(f"the tests passed but the engine ended with {code}:\n{tail(log)}")

@@ -158,17 +158,17 @@ class UnrealTest(unittest.TestCase):
         self.folder = Path(folder.name)
 
     def report(self, states, **counts):
-        """An index.json as Unreal 5.9 writes it, from test path to state."""
+        """An index.json as Unreal 5.9 writes it, from pairs of a test's path and state."""
         path = self.folder / "index.json"
-        path.write_text(json.dumps({"succeeded": 0, "succeededWithWarnings": 0, "failed": 0, "notRun": 0, "inProcess": 0, **counts, "tests": [{"fullTestPath": name, "state": state} for name, state in states.items()]}), encoding="utf-8-sig")
+        path.write_text(json.dumps({"succeeded": 0, "succeededWithWarnings": 0, "failed": 0, "notRun": 0, "inProcess": 0, **counts, "tests": [{"fullTestPath": name, "state": state} for name, state in states]}), encoding="utf-8-sig")
         return path
 
     def test_only_a_run_in_which_every_test_passed_is_a_pass(self):
-        fine = {"Game.Flight": "Success", "Game.Play.Dock": "Success"}
+        fine = [("Game.Flight", "Success"), ("Game.Play.Dock", "Success")]
         self.assertEqual(unreal.judge_tests(self.report(fine), ["Game.Flight", "game.play"]), 2)
         for states, counts, names, words in (
-            ({}, {}, ["Game"], "Game never ran"),
-            *(({**fine, "Game.Hull": state}, {}, ["Game"], f"Game.Hull ended as {state}") for state in ("Skipped", "Fail", "NotRun", "InProcess")),
+            ([], {}, ["Game"], "Game never ran"),
+            *(([("Game.Hull", state), ("Game.Hull", "Success"), *fine], {}, ["Game"], f"Game.Hull ended as {state}") for state in ("Skipped", "Fail", "NotRun", "InProcess")),
             (fine, {}, ["Game", "Game.Play.Race"], "Game.Play.Race never ran"),
             (fine, {}, ["Game.Fli"], "Game.Fli never ran"),
             (fine, {"notRun": 1}, ["Game"], "1 tests counted as notRun"),
@@ -191,10 +191,14 @@ class UnrealTest(unittest.TestCase):
             command = [str(part) for part in command]
             self.assertEqual("/Game/Sea?Calm" in command, command[2] == "/Game/Sea?Calm", "Unreal opens a map only right after the project")
             started.append((kind, [part for part in ("-game", "-NullRHI", "-RenderOffscreen", "-Fast") if part in command]))
+            log.parent.mkdir(exist_ok=True)
+            log.write_text("Fatal error: no GPU")
+            if "crash" in states:
+                return 3
             report = Path(next(part for part in command if part.startswith("-ReportExportPath=")).partition("=")[2])
             report.mkdir(parents=True)
             asked = next(part for part in command if part.startswith("-ExecCmds=")).split("RunTests ")[1].split(";")[0].split("+")
-            self.report({f"{name}.One": states.get(name, "Success") for name in asked}).rename(report / "index.json")
+            self.report([(f"{name}.One", states.get(name, "Success")) for name in asked]).rename(report / "index.json")
             return 0
 
         look = lambda: unreal.test(self.folder / "Game.uproject", self.folder, self.folder / "out")
@@ -203,6 +207,9 @@ class UnrealTest(unittest.TestCase):
             self.assertEqual(started, [("headless", ["-NullRHI"]), ("picture", ["-game", "-RenderOffscreen", "-Fast"])])
             states.update({"Game": "Fail", "Game.Sky": "Skipped"})
             with self.assertRaisesRegex(unreal.Failed, r"(?s)launch 1: .*Game.One ended as Fail.*launch 2: .*Game.Sky.One ended as Skipped"):
+                look()
+            states["crash"] = True
+            with self.assertRaisesRegex(unreal.Failed, r"(?s)ended with 3 before.*no GPU"):
                 look()
             self.about()
             with self.assertRaisesRegex(unreal.Failed, "names no tests"):
