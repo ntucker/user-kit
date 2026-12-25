@@ -79,9 +79,10 @@ The coordinator does these once, where [Project setup](setup.md) says:
    `*.blob.core.windows.net` in the cloud environment, where GitHub keeps run artifacts.
 2. In a worker, confirm that the `user-kit-gamedev:` skills load, as setup.md does for the web pack, which a
    game can turn off.
-3. In a session on the resource computer, run `Tools/setup_game_computer.ps1`, go through what is missing with
-   the person, then, unless the game has its own `Tools/checks/guard.py`, set up the `computer` command and
-   have the person confirm its places. Set up the runners last, once they are signed in to GitHub.
+3. In a session on the resource computer, run `Tools/setup_game_computer.ps1` and go through what is
+   missing with the person. Then, unless the game has its own guard (`Tools/checks/guard.py`), set up
+   the `computer` command and have the person confirm its places. Set up the runners last, once the person is
+   signed in to GitHub.
 4. Have the worker queue the first level as an item, then start it like any other: make the level from its
    script, and open a PR whose `Scenarios:` line names the first scenario. Then show the person the picture, and offer them the
    desktop shortcut (`Tools/play_latest.ps1 -Shortcut`, run from the checkout that stays, not a worktree).

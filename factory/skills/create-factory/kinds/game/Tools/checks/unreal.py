@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run Unreal on the project for a check. Every heavy step goes through one job guard.
+"""Run Unreal on the project for a check. Every heavy step is a job of one guard.
 
     python unreal.py clean --project <checkout>
     python unreal.py build --project <checkout> [--game-target]
@@ -10,14 +10,15 @@
 `Tools/restore.py`, if there is one: it makes what the game needs that is not in git, such as a licensed plugin.
 `Tools/checks/game.json` in the checkout says how the game's tests are started.
 
-The job guard keeps jobs from overloading the computer. It is the `computer` command or, for a game whose computer has
-a guard of its own, a `guard.py` beside this file, which is started the same way:
+The guard keeps jobs from overloading the computer. It is the `computer` command or, in a game whose computer already
+has another guard, a `guard.py` beside this file, which is started the same way:
 
     python guard.py run --kind <kind> --minutes <limit> [--alone] -- <command>
 
-It waits for room, runs the command, hands on its output and exits with its code, or with 75 when no room came up and
-124 when it ended the command at the limit, which counts from the command's start. `--alone`, for the night run's speed
-comparison, keeps other jobs out but not those the command starts, and exits with 76 when a person used the computer.
+It waits until there is room, runs the command, passes on its output and exits with its code. It exits with 75 when no
+room came up, and with 124 when it ended the command at the limit, which counts from the command's start.
+Kind `measure`, the night run's speed comparison, has the computer to itself, except for the jobs its own command starts.
+With `--alone`, it exits with 76 when a person used the computer meanwhile.
 
 A scenario is `Scenarios/<name>.json`: {"size": [width, height], "minutes": <longest it may run>}.
 The game plays it when started with `-Scenario=<name> -CaptureDir=<folder>`: it runs at a fixed step
