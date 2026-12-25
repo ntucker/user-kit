@@ -134,9 +134,10 @@ def play_and_compare(project: Path, builds: Path, out: Path, path: Path, before:
         return {"played": True}
     if not (result.get("frameMsP95") or 0) > 0:
         return {"played": False, "why": "it has `measure`, but its result.json has no frameMsP95"}
-    # the last good game can't play a scenario that is newer than it
-    if before in (None, commit) or not plan.git(project, "ls-tree", "--name-only", before, f"Scenarios/{path.name}"):
+    if before in (None, commit):
         return {"played": True}
+    if not plan.git(project, "ls-tree", "--name-only", before, f"Scenarios/{path.name}"):
+        return {"played": True, "new": True}  # the last good game can't play it
     return {"played": True, "speed": compare(project, builds, out, name, before, commit)}
 
 
@@ -178,6 +179,8 @@ def as_text(report: dict) -> str:
         told = "failed: " + each["why"].splitlines()[0] if not each["played"] else "plays"
         if "ratio" in speed:
             told += f"; frame time {speed['oldMs']} to {speed['newMs']} ms" + (" (SLOWER)" if speed["slower"] else "")
+        elif each.get("new"):
+            told += "; new or renamed since the last good package, so its speed was not compared"
         elif speed:
             told += "; speed not compared: " + (speed["unfinished"])
         lines.append(f"- {name}: {told}")

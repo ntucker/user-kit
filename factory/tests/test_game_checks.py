@@ -224,7 +224,7 @@ class UnrealTest(unittest.TestCase):
                 self.assertIn("no frameMsP95", night.measure(builds / first["commit"], builds / first["commit"], {}, "flight", out)["unfinished"])
             self.assertEqual(list(builds.glob("unfinished-*")), [])
             (project / "Scenarios/dock.json").write_text('{"size": [640, 360], "minutes": 1, "measure": true}')
-            self.assertEqual(a_night(10)["scenarios"]["dock"], {"played": True}, "the good game from before has no such scenario")
+            self.assertEqual(a_night(10)["scenarios"]["dock"], {"played": True, "new": True}, "the good game from before has no such scenario")
             (project / "Scenarios/flight.json").unlink()
             (project / "Scenarios/dock.json").unlink()
             with self.assertRaisesRegex(unreal.Failed, "nothing was played"):
