@@ -22,6 +22,7 @@ if ($Shortcut) {
 
 $latestFile = Join-Path $builds 'latest.txt'
 $commit = if (Test-Path $latestFile) { (Get-Content $latestFile -Raw).Trim() }
+if ($commit -and !(Test-Path (Join-Path $builds "$commit\built.json"))) { $commit = $null }  # its package is gone
 git -C $project fetch --quiet origin
 if ($LASTEXITCODE) { 'Could not reach the server, so there may be newer changes than this knows of.' }
 $newest = git -C $project rev-parse origin/HEAD

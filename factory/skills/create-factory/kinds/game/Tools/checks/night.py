@@ -31,7 +31,7 @@ WARM_START = 10  # minutes a build may need before its scenario begins, once it 
 SLOWER = 1.03  # a smaller difference is not told apart from noise in this many rounds
 KEEP = 5
 # why `computer run` did not give a comparison
-NOT_MEASURED = {75: "the computer stayed busy", 76: "someone used the computer meanwhile"}
+NOT_MEASURED = {75: "the computer stayed busy", 124: "it took too long", 76: "someone used the computer meanwhile"}
 
 
 def game_of(package: Path) -> Path:
@@ -84,10 +84,12 @@ def read_commit(file: Path, project: Path, builds: Path) -> str | None:
     return commit if commit and (builds / commit / "built.json").exists() else None
 
 
-def compare(project: Path, builds: Path, out: Path, name: str, before: str, commit: str) -> dict:
+def compare(project: Path, builds: Path, out: Path, name: str, minutes: float, before: str, commit: str) -> dict:
     """One scenario's speed beside the last good package's, or why that is not known."""
     again = [sys.executable, __file__, "--measure", name, "--project", project, "--out", out, "--old", builds / before, "--new", builds / commit]
-    code = subprocess.run([sys.executable, unreal.COMPUTER, "run", "--kind", "measure", "--alone", "--", *again]).returncode
+    # each play has its own limit, but not its wait for memory, and meanwhile nobody else can use the computer
+    limit = 2 * (unreal.START_UP + minutes) + 2 * ROUNDS * (WARM_START + minutes)
+    code = subprocess.run([sys.executable, unreal.COMPUTER, "run", "--kind", "measure", "--alone", "--minutes", str(limit), "--", *again]).returncode
     if code:
         return {"unfinished": NOT_MEASURED.get(code, f"the comparison ended with {code}")}
     return json.loads((out / f"{name}-speed.json").read_text())
@@ -148,7 +150,7 @@ def play_and_compare(project: Path, builds: Path, out: Path, path: Path, before:
         return {"played": True}
     if not plan.git(project, "ls-tree", "--name-only", before, f"Scenarios/{path.name}"):
         return {"played": True, "new": True}  # the last good game can't play it
-    return {"played": True, "speed": compare(project, builds, out, name, before, commit)}
+    return {"played": True, "speed": compare(project, builds, out, name, scenario["minutes"], before, commit)}
 
 
 def accept_unless_slower(good: Path, commit: str, report: dict) -> None:
@@ -174,7 +176,8 @@ def look(project: Path, builds: Path, out: Path, report: dict) -> None:
             accept_unless_slower(good, commit, report)  # the branch may have gone back to it
         return
     # nothing to compare with is right only for the first package ever checked
-    lost = before is None and any("checked" in json.loads(p.read_text()) for p in builds.glob("*/built.json"))
+    checked = [p for p in builds.glob("*/built.json") if "checked" in json.loads(p.read_text())]
+    lost = before is None and bool(checked)
     report["since"], report["merges"] = before, newest_first(project, before)
     for path in sorted((project / "Scenarios").glob("*.json")):
         report["scenarios"][path.stem] = play_and_compare(project, builds, out, path, before, lost, commit)
@@ -185,7 +188,9 @@ def look(project: Path, builds: Path, out: Path, report: dict) -> None:
     if all(each["played"] for each in found) and not any("unfinished" in speed for speed in speeds):
         (package / "built.json").write_text(json.dumps({"commit": commit, "checked": {k: report[k] for k in ("since", "merges", "scenarios")}}))
         accept_unless_slower(good, commit, report)
-    drop_old(builds, {commit, before, read_commit(builds / "latest.txt", project, builds)})
+    # until good.txt names one, the last checked package stays, or this would look like a first night
+    kept = max(checked, key=lambda p: p.stat().st_mtime).parent.name if lost else None
+    drop_old(builds, {kept, commit, before, read_commit(builds / "latest.txt", project, builds)})
 
 
 def as_text(report: dict) -> str:

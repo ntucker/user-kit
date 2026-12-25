@@ -126,6 +126,8 @@ def judge_capture(folder: Path, scenario: str) -> dict:
         result = json.loads((folder / "result.json").read_text(encoding="utf-8-sig"))
     except ValueError as error:
         raise Failed(f"{scenario} wrote a result.json that can't be read: {error}") from None
+    if not isinstance(result, dict):
+        raise Failed(f"{scenario} wrote a result.json that is not an object")
     if result.get("ok") is not True:
         raise Failed(f"{scenario} failed: {result.get('why', 'result.json does not say ok')}")
     return {**result, "pictures": pictures}
