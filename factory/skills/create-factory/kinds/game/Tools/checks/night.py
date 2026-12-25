@@ -55,8 +55,8 @@ def verdict(times: dict[str, list[float]]) -> dict:
 
 def frame_time(result: dict) -> float | None:
     """What a play measured; None when the game wrote nothing that can be compared."""
-    found = result.get("frameMsP95") or 0
-    return found if found > 0 else None
+    found = result.get("frameMsP95")
+    return found if type(found) in (int, float) and 0 < found < float("inf") else None
 
 
 def play_packaged(package: Path, scenario: dict, name: str, out: Path, shown: str, extra: list[str], start_up: float = unreal.START_UP) -> dict:

@@ -233,7 +233,7 @@ class UnrealTest(unittest.TestCase):
             self.assertEqual((builds / "good.txt").read_text(), git(project, "rev-parse", "HEAD"), "it passed before, and is the last good one again")
             (builds / "good.txt").write_text(first["commit"])
             self.assertEqual((builds / "good.txt").read_text(), first["commit"])
-            for ms, result, why in ((1, {"ok": False, "why": "fell"}, "fell"), (2, {"ok": True}, "no frameMsP95")):
+            for ms, result, why in ((1, {"ok": False, "why": "fell"}, "fell"), (2, {"ok": True}, "no frameMsP95"), (3, {"ok": True, "frameMsP95": "12.0"}, "no frameMsP95")):
                 speed["result"] = result
                 a_night(ms)
                 self.assertIn(why, look()["scenarios"]["flight"]["why"], "a failure is told every night, not once")
