@@ -61,10 +61,10 @@ work to a machine that can't show the result.
 
 An hourly scheduled task ([Project setup](setup.md)) looks for a running item whose thread ended or has
 been silent for an hour without saying what it waits for. The coordinator first asks that thread to go
-on. If it can't, a new thread takes the item over, but only once the earlier session on the computer has
-ended, as two sessions in one worktree overwrite each other: the earlier thread ends it with
-`stop_remote_control`, or else the person does, in the app. The new thread first sets the item's thread to
-itself, since the item is still `running` for the old one, then works on from the item's branch and PR and starts at step 1, so the place, if still held, passes
+on. If it can't, a new thread takes the item over. It first sets the item's thread to itself, which keeps
+the old one from starting again at step 1. It starts nothing until the earlier session on the computer
+has ended, as two sessions in one worktree overwrite each other: the earlier thread ends it with
+`stop_remote_control`, or else the person does, in the app. Then it works on from the item's branch and PR and starts at step 1, so the place, if still held, passes
 to its session. That session has an open editor save its unsaved changes, or asks the person if it can't tell what
 they are, and closes it if a queued job needs its memory. It waits for the item's running and queued
 jobs that end by themselves. Then it reviews what the earlier one left in the worktree before it commits any of it.

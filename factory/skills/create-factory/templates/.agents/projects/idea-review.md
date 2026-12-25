@@ -11,7 +11,7 @@ nobody asked for, whoever would build it. A fix, a cleanup or the rest of approv
 2. The same worker has a subagent on that model argue against the idea from `GOALS.md`, the current
    product and the brief alone. It answers pass or fail with its reasons, or refines the idea; a
    refined idea is reviewed again.
-3. On a pass, remove the event wait: the item is ready to build. After three reviews without a pass,
+3. On a pass, remove that event wait; the item is ready once nothing else is waited for. After three reviews without a pass,
    replace the event wait with a decision wait that asks the person, or drop the idea.
 4. The finished PR lands only after the person's yes. Show them what changed on a decision card, before
    and after. When they approve, there or earlier in their own words, set `approval` to the link of
