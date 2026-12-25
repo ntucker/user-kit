@@ -232,6 +232,8 @@ export function itemText(queue: Queue, n: number, today: string): string {
 const needKey = (need: string) =>
   need.replace(/^file:\s+/, 'file:').trim().normalize('NFC').toLowerCase().normalize('NFC');
 
+const isFile = (need: string) => need.startsWith('file:');
+
 /** Whether two needs can meet in one file: the same need, or a folder and something in it */
 const overlaps = (a: string, b: string) => {
   const [one, other] = [needKey(a), needKey(b)];
@@ -505,21 +507,24 @@ function waitsFor(byN: ReadonlyMap<number, Item>, from: Item, to: Item): boolean
   return visit(from);
 }
 
+/** Two open items that would both change the file `need` names */
+type Clash = { items: [Item, Item]; need: string };
+
 /**
  * Pairs of open items that need one file and could run at once, by a key for the pair. Edits to such
  * a file can't be merged, so one item must wait for the other. Items that name different repositories
  * never share a file.
  */
-function fileClashes(queue: Queue): Map<string, { items: [Item, Item]; need: string }> {
+function fileClashes(queue: Queue): Map<string, Clash> {
   const byN = byNumber(queue);
-  const open = queue.items.filter(item => !isClosed(item) && item.needs?.some(need => need.startsWith('file:')));
-  const clashes = new Map<string, { items: [Item, Item]; need: string }>();
+  const open = queue.items.filter(item => !isClosed(item) && item.needs?.some(isFile));
+  const clashes = new Map<string, Clash>();
   open.forEach((item, i) => {
     for (const other of open.slice(i + 1)) {
       if (!sameRepo(item, other) || waitsFor(byN, item, other) || waitsFor(byN, other, item)) continue;
       for (const need of item.needs ?? [])
         for (const theirs of other.needs ?? [])
-          if (need.startsWith('file:') && overlaps(need, theirs))
+          if (isFile(need) && overlaps(need, theirs))
             clashes.set(`${item.n} ${other.n} ${needKey(need)} ${needKey(theirs)}`, { items: [item, other], need });
     }
   });
@@ -547,6 +552,16 @@ function checkFiles(before: Queue, after: Queue) {
       }`,
     );
   }
+}
+
+/**
+ * Refuses an update that closes a loop of waits. Waits hold a queued item only, so one that goes back to
+ * the queue brings its old ones with it. Nothing waits on a new item yet, so adding can't close one.
+ */
+function checkLoops(before: Queue, after: Queue, n: number, gainsWaits: boolean) {
+  const [was, now] = [before, after].map(queue => queue.items.find(item => item.n === n));
+  const isBack = now?.state === 'queued' && was?.state !== 'queued';
+  if (now && !isClosed(now) && (gainsWaits || isBack)) checkNoCycle(after, n);
 }
 
 /** Parses and checks the queue file; throws QueueError saying what is wrong */
@@ -736,14 +751,7 @@ export function runTool(
     checkFiles(queue, ran.queue);
     for (const n of newItemWaits(queue, input))
       assert(archived.some(item => item.n === n), `no item #${n} in the queue or its archive`);
-    // nothing waits on a new item yet, so only an update can close a loop
-    if (input.action === 'update') {
-      const was = queue.items.find(item => item.n === input.n);
-      const now = ran.queue.items.find(item => item.n === input.n)!;
-      const isBack = now.state === 'queued' && was?.state !== 'queued';
-      // waits hold a queued item only, so one that comes back brings its old ones with it
-      if (!isClosed(now) && (input.addWaits?.length || isBack)) checkNoCycle(ran.queue, now.n);
-    }
+    if (input.action === 'update') checkLoops(queue, ran.queue, input.n!, Boolean(input.addWaits?.length));
   }
   return ran;
 }
