@@ -27,6 +27,7 @@ import plan
 import unreal
 
 ROUNDS = 6  # both builds play each scenario this often, after one warm-up each
+WARM_START = 10  # minutes a build may need before its scenario begins, once it has played before
 SLOWER = 1.03  # a smaller difference is not told apart from noise in this many rounds
 KEEP = 5
 # why `computer run` did not give a comparison
@@ -57,7 +58,8 @@ def measure(old: Path, new: Path, scenario: dict, name: str, out: Path) -> dict:
     times: dict[str, list[float]] = {"old": [], "new": []}
     for i, which in enumerate(order(ROUNDS)):
         game = game_of(old if which == "old" else new)
-        result = unreal.play([game], scenario, name, game.parent, out / "speed" / f"{name}-{i}-{which}", [])
+        start_up = unreal.START_UP if i < 2 else WARM_START  # the first two warm each build up
+        result = unreal.play([game], scenario, name, game.parent, out / "speed" / f"{name}-{i}-{which}", [], start_up)
         if not (result.get("frameMsP95") or 0) > 0:
             return {"unfinished": f"{game.parent.parent.name[:9]} wrote no frameMsP95"}
         times[which].append(result["frameMsP95"])
@@ -230,4 +232,5 @@ def main() -> int:
 
 
 if __name__ == "__main__":
+    sys.stdout.reconfigure(encoding="utf-8")  # Windows gives a redirected one a code page without most of a merge's title
     sys.exit(main())

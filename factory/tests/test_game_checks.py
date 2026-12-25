@@ -190,7 +190,7 @@ class UnrealTest(unittest.TestCase):
             speed["ms"] = ms
             (project / "a.txt").write_text(str(ms))
             git(project, "add", "-A")
-            git(project, "commit", "-qm", f"now {ms}")
+            git(project, "commit", "-qm", f"now {ms} 🏁")
             return look()
 
         run_child = subprocess.run

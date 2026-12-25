@@ -64,7 +64,7 @@ def named_scenarios(body: str) -> list[str]:
 
 
 def git(checkout: Path, *args: str) -> str:
-    return subprocess.run(["git", "-c", "core.quotePath=false", *args], cwd=checkout, check=True, capture_output=True, text=True).stdout
+    return subprocess.run(["git", "-c", "core.quotePath=false", *args], cwd=checkout, check=True, capture_output=True, encoding="utf-8", errors="replace").stdout
 
 
 def changed(checkout: Path, since: str, dots: str = "...") -> list[str]:
@@ -73,7 +73,7 @@ def changed(checkout: Path, since: str, dots: str = "...") -> list[str]:
 
 
 def api(path: str) -> list | dict:
-    return json.loads(subprocess.run(["gh", "api", path], check=True, capture_output=True, text=True).stdout)
+    return json.loads(subprocess.run(["gh", "api", path], check=True, capture_output=True, encoding="utf-8", errors="replace").stdout)
 
 
 def checks_version() -> str:

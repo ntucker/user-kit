@@ -68,7 +68,7 @@ $compiler = if (Test-Path $vswhere) { & $vswhere -latest -products * -requires M
 if ($compiler) { Show 'found' 'C++ compiler' $compiler }
 else {
     Show 'recommended' 'C++ compiler' 'missing'
-    $script:left += 'Read the Visual Studio Build Tools license (https://visualstudio.microsoft.com/license-terms/). Once you accept it, an agent may run: winget install --exact --id Microsoft.VisualStudio.BuildTools --override "--quiet --wait --add Microsoft.VisualStudio.Workload.NativeGame --add Microsoft.VisualStudio.Workload.VCTools --includeRecommended"'
+    $script:left += 'Read the Visual Studio Build Tools license (https://visualstudio.microsoft.com/license-terms/). Once you accept it, an agent may run: winget install --exact --id Microsoft.VisualStudio.BuildTools --override "--quiet --wait --add Microsoft.VisualStudio.Workload.VCTools --includeRecommended"'
 }
 
 # --- the engine ---

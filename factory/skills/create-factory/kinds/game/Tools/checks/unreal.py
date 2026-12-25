@@ -128,12 +128,12 @@ def judge_capture(folder: Path, scenario: str) -> dict:
     return {**result, "pictures": pictures}
 
 
-def play(program: list, scenario: dict, name: str, cwd: Path, folder: Path, extra: list[str]) -> dict:
+def play(program: list, scenario: dict, name: str, cwd: Path, folder: Path, extra: list[str], start_up: float = START_UP) -> dict:
     empty(folder)
     folder.mkdir(parents=True)
     width, height = scenario["size"]
     command = [*program, f"-Scenario={name}", f"-CaptureDir={folder}", f"-ResX={width}", f"-ResY={height}", "-ForceRes", *QUIET, *extra]
-    code = run("picture", command, cwd, folder / "game.log", START_UP + scenario["minutes"])
+    code = run("picture", command, cwd, folder / "game.log", start_up + scenario["minutes"])
     if code:
         raise Failed(f"{name} ended with {code}:\n{tail(folder / 'game.log')}")
     return judge_capture(folder, name)
