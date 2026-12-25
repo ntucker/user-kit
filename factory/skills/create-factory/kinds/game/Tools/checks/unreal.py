@@ -86,8 +86,7 @@ def engine_of(uproject: Path) -> Path:
 
 
 def guarded(kind: str, minutes: float, command: list, *options: str) -> list[str]:
-    """The command line that runs the command as a job of the guard. The time counts from its start, not from the
-    wait for the computer."""
+    """The command line that runs the command as a job of the guard."""
     guard = OWN_GUARD if OWN_GUARD.is_file() else COMPUTER
     return [str(part) for part in (sys.executable, guard, "run", "--kind", kind, "--minutes", minutes, *options, "--", *command)]
 

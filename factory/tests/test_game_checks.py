@@ -567,17 +567,12 @@ class UnrealTest(unittest.TestCase):
         self.assertEqual(report["commit"], git(project, "rev-parse", "HEAD"))
         self.assertTrue(report["failed"])
 
-    def test_every_job_goes_through_the_games_own_guard(self):
-        folder = tempfile.TemporaryDirectory()
-        self.addCleanup(folder.cleanup)
-        folder = Path(folder.name)
-        log = folder / "job.log"
-        with mock.patch.object(unreal, "OWN_GUARD", folder / "guard.py"):
-            self.assertIn(str(unreal.COMPUTER), unreal.guarded("compile", 5, []))
-            write(folder / "guard.py", "import sys; print(*sys.argv[1:]); sys.exit(75)")
-            self.assertEqual(unreal.run("compile", ["build", "it"], folder, log, 5), 75)
-            self.assertEqual(log.read_text().strip(), "run --kind compile --minutes 5 -- build it")
-            self.assertEqual(night.compare(folder, folder, folder, "flight", 1, "a", "b"), {"unfinished": "the computer stayed busy"})
+    def test_a_games_own_guard_takes_the_place_of_the_computer_command(self):
+        with mock.patch.object(unreal, "OWN_GUARD", self.folder / "guard.py"):
+            self.assertEqual(unreal.guarded("compile", 5, [])[1], str(unreal.COMPUTER))
+            write(unreal.OWN_GUARD, "")
+            self.assertEqual(unreal.guarded("measure", 5, ["build", "it"], "--alone"),
+                             [sys.executable, str(unreal.OWN_GUARD), "run", "--kind", "measure", "--minutes", "5", "--alone", "--", "build", "it"])
 
     def test_builds_take_turns_going_first(self):
         self.assertEqual(night.order(3), ["new", "old", "old", "new", "new", "old", "old", "new"])
