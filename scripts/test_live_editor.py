@@ -72,7 +72,7 @@ def pretend_to_be_unreal(arguments: list[str]) -> None:
             did.stuck = True
         elif tool == "HangAtWork":
             did.stuck = True
-            threading.Thread(target=lambda: [None for _ in iter(int, 1)], daemon=True).start()
+            threading.Thread(target=lambda: all(True for _ in iter(int, 1)), daemon=True).start()
         elif tool == "Refuse":
             raise ValueError("no such asset")
         return "done"

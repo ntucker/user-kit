@@ -57,12 +57,12 @@ At that size the GPU was 41% busy without a frame cap, 16% at 30 frames a second
 A hidden process asks for a sign of life every minute and tells silence apart:
 
 - **Hung**: five minutes with no answer, almost no processor use, and no new log line. The process keeps the log and ends the editor, and your command says so. Start a new one.
-- **Silent but working**, such as a long shader build: your command returns after five minutes and says so. Read the log, then wait or end it with `stop --lose-unsaved`. After 30 minutes with no answer and no new log line it is ended, unless `keep` asks for longer.
+- **Silent but working**, such as a long shader build: your command returns within ten minutes and says so. Read the log, then wait or end it with `stop --lose-unsaved`. After 30 minutes with no answer and no new log line it is ended, unless `keep` asks for longer.
 
-If the same command hangs it twice, the command is the problem. An answer that comes after your command returned is lost, so work longer than five minutes should write its result to a file.
+If the same command hangs it twice, the command is the problem. An answer that comes after your command returned is lost, so work that keeps the editor silent for five minutes should write its result to a file.
 
 ## Close
 
 `live_editor.py stop` saves and closes. Do it when you stop needing the editor: an idle one holds its memory all day. If something can't be saved, it stays open and names it.
 
-With the shared `computer` command, another job that needs the memory can close your editor, but only an unused one: no command and no log line that shows work in the last five minutes, and nothing unsaved, compiling, or playing. A playing game counts for 30 minutes after your last command; `keep <minutes>` holds it longer. `status` says what keeps it open. When the item given with `--item` is over, the editor saves and closes even while a command works.
+With the shared `computer` command, another job that needs the memory can close your editor, but only an unused one: no command and no log line that shows work in the last five minutes, and nothing unsaved, compiling, or playing. A playing game counts for 30 minutes after your last command; `keep <minutes>` holds it longer. `status` says what keeps it open. When the item given with `--item` is over, the editor closes within about a minute, even while a command works or something can't be saved, and the next `start` says when not everything was saved.
