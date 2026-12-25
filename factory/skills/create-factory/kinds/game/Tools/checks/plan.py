@@ -27,6 +27,7 @@ LINE = re.compile(r"^[*_]*Scenarios:[*_ \t]*(\S.*?)\s*$", re.M | re.I)
 NOT_SAID = re.compile(r"<!--.*?(?:-->|\Z)|^ {0,3}(`{3,}|~{3,}).*?(?:^ {0,3}\1|\Z)", re.M | re.S)  # comments and code
 NAME = re.compile(r"^[a-z0-9][a-z0-9-]*$")
 WORKFLOW = "game.yml"
+PAGES = 5  # of 100 runs each, to look for earlier results in
 CHECKS = Path(__file__).parent
 NATIVE = ("Source/*", "Rules/*", "Plugins/*/Source/*", "*.uproject", "*.uplugin")
 
@@ -83,15 +84,27 @@ def checks_version() -> str:
     return hashlib.sha256(b"\0".join(each.read_bytes() for each in files)).hexdigest()[:8]
 
 
-def artifacts_at(repo: str, commit: str, checks: str) -> dict[str, int]:
-    """What the workflow's runs at `commit` left under these checks, by name, with the run that holds each. `passed-editor` or
+def runs_by_commit(repo: str) -> dict[str, list[int]]:
+    """The check's newest runs, by the commit each tested. The workflow puts it in the run's name, since GitHub may
+    file such a run under a commit of the base branch."""
+    found: dict[str, list[int]] = {}
+    for page in range(1, PAGES + 1):
+        runs = api(f"repos/{repo}/actions/workflows/{WORKFLOW}/runs?event=pull_request_target&per_page=100&page={page}")["workflow_runs"]
+        for run in runs:
+            found.setdefault(run["display_title"].removeprefix("Game "), []).append(run["id"])
+        if len(runs) < 100:
+            break
+    return found
+
+
+def artifacts_of(repo: str, runs: list[int], checks: str) -> dict[str, int]:
+    """What these runs left under these checks, by name, with the run that holds each. `passed-editor` or
     `passed-game` means that this target compiled and the tests passed, and `evidence-<scenario>+<scenario>`
     that each of those was captured too."""
-    runs = api(f"repos/{repo}/actions/workflows/{WORKFLOW}/runs?head_sha={commit}&event=pull_request_target&per_page=100")["workflow_runs"]
     return {
-        artifact["name"].removesuffix(f".{checks}"): run["id"]
+        artifact["name"].removesuffix(f".{checks}"): run
         for run in runs
-        for artifact in api(f"repos/{repo}/actions/runs/{run['id']}/artifacts?per_page=100")["artifacts"]
+        for artifact in api(f"repos/{repo}/actions/runs/{run}/artifacts?per_page=100")["artifacts"]
         if not artifact["expired"] and artifact["name"].endswith(f".{checks}")
     }
 
@@ -101,13 +114,14 @@ def earlier_runs(repo: str, checkout: Path, base: str, scenarios: list[str], nat
     and whether one proves that this game compiles and passes its tests."""
     found, open_ones, proven = {}, set(scenarios), False
     proofs = {"passed-game"} if native else {"passed-game", "passed-editor"}
+    runs = runs_by_commit(repo)
     for commit in git(checkout, "rev-list", "--first-parent", f"{base}..HEAD").split():
         since = changed(checkout, commit, dots="..")
         open_ones = {name for name in open_ones if not affecting(since, reach, name)}
         may_prove = not proven and not affecting(since, reach)
         if not open_ones and not may_prove:  # then no older commit counts either
             break
-        artifacts = artifacts_at(repo, commit, checks)
+        artifacts = artifacts_of(repo, runs.get(commit, []), checks)
         proven = proven or (may_prove and not proofs.isdisjoint(artifacts))
         for artifact, run in artifacts.items():
             if artifact.startswith("evidence-"):
@@ -119,6 +133,9 @@ def earlier_runs(repo: str, checkout: Path, base: str, scenarios: list[str], nat
 def plan(repo: str, number: int, checkout: Path) -> dict:
     reach = json.loads(REACH.read_text(encoding="utf-8"))
     pull = api(f"repos/{repo}/pulls/{number}")
+    # a run that starts late must not judge this commit by what the pull request says about a newer one
+    if pull["head"]["sha"] != git(checkout, "rev-parse", "HEAD").strip():
+        raise Refused("the pull request has a newer commit, whose own run decides")
     base = f"origin/{pull['base']['ref']}"
     paths = changed(checkout, base)
     result = {"rules": any(matches(p, ("Rules/*",)) for p in paths), "engine": False, "game_target": False, "scenarios": [], "reused": {}, "passed": "", "evidence": ""}

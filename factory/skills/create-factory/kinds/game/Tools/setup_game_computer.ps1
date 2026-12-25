@@ -106,7 +106,8 @@ if ($long -eq 1) { Show 'found' 'Long paths' 'on' }
 else { Show 'recommended' 'Long paths' 'off'; $script:left += 'Turn on long paths (https://learn.microsoft.com/windows/win32/fileio/maximum-file-path-limitation), or keep checkouts near the root of a drive.' }
 
 $computer = if ($env:COMPUTER_HOME) { $env:COMPUTER_HOME } else { Join-Path $HOME '.factory-computer' }
-if ((Test-Path "$computer\computer.py") -and (Test-Path "$computer\computer.json")) { Show 'found' 'computer command' $computer }
+$guarded = (Test-Path "$computer\computer.py") -and (Test-Path "$computer\computer.json")
+if ($guarded) { Show 'found' 'computer command' $computer }
 else { Show 'recommended' 'computer command' 'run `computer.py setup` from the factory plugin (its computer.md says how)' }
 
 $gh = Find-Command 'gh'
@@ -118,6 +119,7 @@ else { Show 'recommended' 'GitHub sign-in' 'needed for pushes and runners'; $scr
 # --- runners, in the person's own session: a service has no desktop, and a game needs one ---
 if ($Runner -gt 0) {
     if (!$Repository) { throw 'Name the repository: -Repository owner/name' }
+    if (!$guarded) { throw 'Set up the `computer` command first: every check runs through it.' }
     if (!$signedIn) { throw 'Sign in first: gh auth login' }
     if ((& $gh api "repos/$Repository" --jq .private) -ne 'true') { throw "$Repository is not private. A runner here would run any stranger's pull request." }
     # read as objects: PowerShell 5.1 drops the quotes that a filter for gh would need

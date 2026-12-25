@@ -33,6 +33,7 @@ The check reads the line again whenever the description changes.
   measured. It holds as long as a capture would; without it, such a change is blocked.
 - An earlier capture stays valid while nothing that could affect its scenario changed.
   `Tools/checks/reach.json` lists what can't affect one. Add a path only when you can say why.
+- A skipped test fails the check, unless `Tools/checks/skips.json` gives its full path and why it may be skipped.
 - When an unmergeable file conflicts with `main`, merge `main`, make the file again from its script, and
   push.
 
@@ -51,12 +52,14 @@ differently when it is checked.
 ## Every night
 
 The workflow `Game night run` packages `main`, plays every scenario, and compares its speed with the last
-good package. The scheduled project task reads its report and the pictures beside it, and queues an item,
-unless an open one covers it, for:
+good package. The scheduled project task reads its report and the pictures beside it, and has a worker queue
+an item, unless an open one covers it, for:
 
 - each scenario that broke, became slower, or shows a defect. The item names the merges since the last good
   package, and the worker who takes it finds which one did it;
-- a run that failed, or no report for the newest commit on `main`.
+- a speed that could not be compared two nights in a row;
+- a run that failed, or no report for the newest commit on `main`. When `good.txt` names no package that is
+  still there, the repair is to write the commit to compare with into it, which the person confirms.
 
 These items repair approved work, so they are follow-ups ([Autoland](autoland.md)). The PR links the night
 run or, when there was none, the task's report that names the commit, and the contract is that of the merged work that broke it; for the night
@@ -73,12 +76,21 @@ The coordinator does these once, where [Project setup](setup.md) says:
 
 1. Ask the person to allow the resource computer's folder for sessions without a prompt, and to allow
    `*.blob.core.windows.net` in the cloud environment, where GitHub keeps run artifacts.
-2. In a worker, confirm that the `user-kit-gamedev:` skills load, as setup.md does for the web pack, which a
-   game can turn off.
-3. In a session on the resource computer, run `Tools/setup_game_computer.ps1`, go through what is missing with
-   the person, then set up the `computer` command and have the person confirm its places. Set up the
-   runners last, once they are signed in to GitHub.
-4. Have the worker queue the first level as an item, then start it like any other: make the level from its
-   script, and open a PR whose `Scenarios:` line names the first scenario. Then show the person the picture, and offer them the
-   desktop shortcut (`Tools/play_latest.ps1 -Shortcut`, run from the checkout that stays, not a worktree).
-5. Create a daily scheduled task, after the night run, that reads its report as above.
+2. In a worker, confirm that the `user-kit-gamedev:` skills load, or that none does if the game turned that
+   pack off. The worker does the rest, down to the night run.
+3. In a session it starts on the resource computer, the worker clones the repository into the folder
+   `PROJECTS.md` names (the checkout that stays), and confirms that the `factory` plugin and the same pack load
+   there. It runs `Tools/setup_game_computer.ps1`, goes through what is missing with the person, then sets
+   up the `computer` command and has the person confirm its places. A file that Git ignores but a build
+   needs, such as an installed plugin, goes into `Tools/checks/keep.txt` and into each checkout that builds.
+4. Set up the runners (`Tools/setup_game_computer.ps1 -Runner`), once the person is signed in to GitHub there.
+   When one is online, set the repository variable `GAME_CHECK` to `on`. Until then, the check fails every change that
+   needs the computer.
+5. Queue the first scenario as an item, then start it like any other: a small level made from its script or,
+   for a game that already exists, what is there now. Its PR names the scenario in its `Scenarios:` line. Go on
+   only once `Game` has passed on its head, with a picture in the evidence. It is the first proof that the
+   check works, so show the person the picture and leave the merge to them. Offer them the desktop shortcut
+   (`Tools/play_latest.ps1 -Shortcut`, run from the checkout that stays, not a worktree).
+6. Start `Game night run` by hand once and read its report. When it is right, set the repository variable
+   `GAME_NIGHT` to `on`, which starts it every night.
+7. Create a daily scheduled task, after the night run, that reads its report as above.

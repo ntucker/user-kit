@@ -650,6 +650,20 @@ class ComputerTest(unittest.TestCase):
         self.assertFalse(json.loads((self.home / "computer.json").read_text())["watchGpu"])
         self.assertIn("use the installed copy", subprocess.run([PY, SOURCE, "status"], env=self.env, capture_output=True, text=True).stderr)
 
+    def test_a_game_that_closes_is_not_a_person_who_used_the_computer(self):
+        touched = self.home / "last-input"  # stands in for what Windows tells: the time of the last input only
+        touched.write_text(str(time.time() - 3600))
+        command = self.home / "computer.py"
+        source = command.read_text(encoding="utf-8")
+        pretend = f"def idle_minutes():\n    return (time.time() - float(open({str(touched)!r}).read() or time.time())) / 60\n\n\n"
+        command.write_text(source.replace('if __name__ == "__main__":', pretend + 'if __name__ == "__main__":'), encoding="utf-8")
+        touch = f"open({str(touched)!r}, 'w').write(str(time.time()))"
+        game = f"import time; time.sleep(1.2); {touch}; time.sleep(0.4)"  # it changes the last input as it closes
+        for between, code in (("", 0), (f"time.sleep(1); {touch}; time.sleep(3)", 76)):  # a person's comes long before a close
+            touched.write_text(str(time.time() - 3600))
+            plays = f"import subprocess, sys, time\nfor i in range(2):\n    subprocess.run([sys.executable, {str(command)!r}, 'run', '--kind', 'picture', '--', sys.executable, '-c', {game!r}], check=True)\n    {between or 'pass'}"
+            self.call("run", "--kind", "measure", "--alone", "--", PY, "-c", plays, code=code)
+
     def test_the_installed_command_runs_by_its_own_name(self):
         name = "computer.cmd" if os.name == "nt" else "computer"
         out = subprocess.run([str(self.home / name), "run", "--kind", "other", "--", PY, "-c", "import sys; print(sys.argv[1:]); sys.exit(3)", "two words"], env=self.env, capture_output=True, text=True)

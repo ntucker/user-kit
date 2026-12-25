@@ -34,7 +34,7 @@ class PlanTest(unittest.TestCase):
         self.write("Scenarios/start.json", "{}")
         self.commit()
         git(self.repo, "update-ref", "refs/remotes/origin/main", "HEAD")
-        self.body, self.captures = "Scenarios: flight", {}
+        self.body, self.captures, self.head = "Scenarios: flight", {}, None
         patch = mock.patch.object(plan, "api", self.api)
         patch.start()
         self.addCleanup(patch.stop)
@@ -43,11 +43,10 @@ class PlanTest(unittest.TestCase):
         """What GitHub would answer, for the calls the script makes."""
         path = path.partition("?")[0].removeprefix("repos/o/g/") + ("?" + path.partition("?")[2])
         if path.startswith("pulls/9"):
-            return {"base": {"ref": "main"}, "body": self.body}
+            return {"base": {"ref": "main"}, "head": {"sha": self.head or git(self.repo, "rev-parse", "HEAD")}, "body": self.body}
         if path.startswith("actions/workflows/game.yml/runs?"):
             self.assertIn("event=pull_request_target", path)  # a run whose workflow the pull request could write proves nothing
-            commit = path.partition("head_sha=")[2].partition("&")[0]
-            return {"workflow_runs": [{"id": commit}] if commit in self.captures else []}
+            return {"workflow_runs": [{"id": commit, "head_sha": "a commit of main", "display_title": f"Game {commit}"} for commit in self.captures]}
         run = path.split("/")[2]
         return {"artifacts": [{"name": name, "expired": False} for name in self.captures[run].split()]}
 
@@ -119,6 +118,16 @@ class PlanTest(unittest.TestCase):
         self.assertEqual((found["scenarios"], found["reused"]), (["flight"], {"start": first}))
         self.assertTrue(found["engine"] and found["game_target"])
 
+    def test_a_run_judges_only_the_commit_it_has(self):
+        self.body = "Scenarios: none (only a log line changed)"
+        first = self.commit("Content/a.uasset")
+        self.captures = {first: self.left("passed-editor")}
+        self.assertFalse(self.plan()["engine"])
+        self.body = "Scenarios: flight"
+        self.assertEqual(self.plan()["scenarios"], ["flight"], "a new description of the same commit counts")
+        self.head = "f" * 40
+        self.refused("newer commit")
+
     def test_the_same_game_is_not_built_twice(self):
         self.body = "Scenarios: none (only a log line changed)"
         first = self.commit("Source/Game/Ship.cpp")
@@ -144,12 +153,14 @@ class UnrealTest(unittest.TestCase):
             ({"succeeded": 0, "failed": 0, "tests": []}, "no tests"),
             ({"succeeded": 3, "failed": 1, "tests": [{"state": "Fail", "fullTestPath": "Game.Flight"}]}, "Game.Flight"),
             ({"succeeded": 3, "failed": 0, "tests": [{"state": "NotRun", "fullTestPath": "Game.Dock"}]}, "Game.Dock"),
+            ({"succeeded": 3, "failed": 0, "tests": [{"state": "Skipped", "fullTestPath": "Game.Light"}]}, "Game.Light"),
         ):
             report.write_text(json.dumps(found), encoding="utf-8-sig")
             with self.assertRaisesRegex(unreal.Failed, words):
-                unreal.judge_tests(report)
+                unreal.judge_tests(report, {})
+        self.assertEqual(unreal.judge_tests(report, {"Game.Light": "it draws, and the tests run without a picture"}), "3 tests passed")
         report.write_text(json.dumps({"succeeded": 2, "succeededWithWarnings": 1, "failed": 0, "tests": [{"state": "SuccessWithWarnings"}]}))
-        self.assertEqual(unreal.judge_tests(report), "3 tests passed")
+        self.assertEqual(unreal.judge_tests(report, {}), "3 tests passed")
 
     def test_a_capture_needs_a_picture_and_the_games_own_ok(self):
         judge = lambda: unreal.judge_capture(self.folder, "flight")
@@ -178,7 +189,7 @@ class UnrealTest(unittest.TestCase):
         (project / "Scenarios/flight.json").write_text('{"size": [640, 360], "minutes": 1, "measure": true}')
         computer = self.folder / "computer.py"
         computer.write_text("import os,sys; command=sys.argv[sys.argv.index('--')+1:]; os.execv(command[0], command)")
-        speed = {"ms": 10, "result": None}
+        speed = {"ms": 10, "median": None, "result": None}
 
         old_leftover = builds / "unfinished-1"
         old_leftover.mkdir()
@@ -188,7 +199,7 @@ class UnrealTest(unittest.TestCase):
             self.assertFalse(old_leftover.exists(), "a package that failed days ago takes no space from this one")
             game = folder / "Windows" / "Game.exe"
             game.parent.mkdir(parents=True)
-            game.write_text(f"#!{sys.executable}\nimport sys,json,pathlib\nd=pathlib.Path([a for a in sys.argv if a.startswith('-CaptureDir=')][0][12:])\n(d/'1.png').write_bytes(b'x')\npathlib.Path({str(out / 'played')!r}).open('a').write([a for a in sys.argv if a.startswith('-UserDir=')][0] + chr(10))\n(d/'result.json').write_text(json.dumps({speed['result'] or dict(ok=True, frameMsP95=speed['ms'])}))\n")
+            game.write_text(f"#!{sys.executable}\nimport sys,json,pathlib\nd=pathlib.Path([a for a in sys.argv if a.startswith('-CaptureDir=')][0][12:])\n(d/'1.png').write_bytes(b'x')\npathlib.Path({str(out / 'played')!r}).open('a').write([a for a in sys.argv if a.startswith('-UserDir=')][0] + chr(10))\n(d/'result.json').write_text(json.dumps({speed['result'] or dict(ok=True, frameMsMedian=speed['median'] or speed['ms'], frameMsP95=speed['ms'])}))\n")
             game.chmod(game.stat().st_mode | stat.S_IEXEC)
 
         def look():
@@ -203,28 +214,47 @@ class UnrealTest(unittest.TestCase):
             git(project, "commit", "-qm", f"now {ms} 🏁")
             return look()
 
-        run_child = subprocess.run
-        with mock.patch.multiple(unreal, COMPUTER=computer, package=package, engine_of=lambda _: None), mock.patch.dict(os.environ, {"COMPUTER_HOME": str(self.folder)}):
+        def lost(why):
+            packages = sorted(builds.iterdir())
+            with self.assertRaisesRegex(unreal.Failed, "good.txt names no package", msg=why):
+                look()
+            self.assertEqual(sorted(builds.iterdir()), packages, "it stops before it packages")
+
+        with mock.patch.multiple(unreal, COMPUTER=computer, package=package, engine_of=lambda _: None), mock.patch.dict(os.environ, {"COMPUTER_HOME": str(self.folder), "GITHUB_SERVER_URL": "https://github.test", "GITHUB_REPOSITORY": "o/g", "GITHUB_RUN_ID": "7"}):
             first = a_night(10)
             self.assertTrue(first["scenarios"]["flight"]["played"])
-            self.assertIn("nothing has merged", look()["note"])
+            with mock.patch.object(night, "make_package", side_effect=night.make_package) as packaged, mock.patch.object(night, "play_packaged") as played:
+                again = look()
+            self.assertEqual((packaged.call_count, played.call_count), (1, 0))
+            self.assertIn("https://github.test/o/g/actions/runs/7", night.as_text(again), "a quiet night links the pictures")
+            self.assertIn("- flight: plays", night.as_text(again))
             with mock.patch.object(night, "compare", lambda *_: {"unfinished": "busy"}):
                 self.assertIn("not compared: busy", night.as_text({"commit": "x", **a_night(11)}))
             self.assertEqual((builds / "good.txt").read_text(), first["commit"])
             (out / "played").unlink()
-            self.assertIn("ratio", look()["scenarios"]["flight"]["speed"], "the next night finishes what one left")
+            self.assertIn("times", look()["scenarios"]["flight"]["speed"], "the next night finishes what one left")
             settings = (out / "played").read_text().splitlines()
             self.assertEqual((len(settings), len(set(settings))), (1 + 2 * (night.ROUNDS + 1), 2), "each build keeps its own from the warm-up on")
             slower = a_night(12)
             self.assertTrue(slower["scenarios"]["flight"]["speed"]["slower"])
             self.assertEqual(look()["scenarios"], slower["scenarios"], "a slowdown is told until it is fixed or accepted")
+            speed["median"] = 14
+            hidden = a_night(10)["scenarios"]["flight"]["speed"]
+            self.assertEqual([hidden["slower"], *(each["slower"] for each in hidden["times"].values())], [True, True, False], "only the usual frame got slower")
+            speed["median"] = None
+            git(project, "checkout", "-q", slower["commit"])
             (builds / "good.txt").unlink()
-            self.assertEqual(look()["scenarios"], slower["scenarios"], "a lost file accepts nothing")
-            self.assertIn("good.txt names no package", night.as_text({"placeholders": [], **a_night(12.05)}), "nor on the next commit")
-            self.assertFalse((builds / "good.txt").exists())
+            lost("a lost file accepts nothing, also for a package that was checked")
+            git(project, "checkout", "-q", "main")
+            (project / "Scenarios/flight.json").write_text('{"size": [640, 360], "minutes": 1}')
+            with self.assertRaisesRegex(unreal.Failed, "good.txt names no package"):
+                a_night(12.05)
+            self.assertFalse((builds / "good.txt").exists(), "nor on a commit that times nothing")
+            (project / "Scenarios/flight.json").write_text('{"size": [640, 360], "minutes": 1, "measure": true}')
+            git(project, "commit", "-qam", "times it again")
             git(project, "checkout", "-q", slower["commit"])
             (builds / "good.txt").write_text(slower["commit"][:9] + "\n", encoding="utf-16")
-            self.assertEqual(look()["scenarios"], {})
+            self.assertEqual(look()["scenarios"], slower["scenarios"], "the person accepted it")
             back = slower["commit"]
             git(project, "checkout", "-q", "main")
             self.assertFalse(a_night(12.1)["scenarios"]["flight"]["speed"]["slower"])
@@ -234,7 +264,7 @@ class UnrealTest(unittest.TestCase):
             look()
             self.assertEqual((builds / "good.txt").read_text(), git(project, "rev-parse", "HEAD"), "it passed before, and is the last good one again")
             (builds / "good.txt").write_text(first["commit"])
-            for ms, result, why in ((1, {"ok": False, "why": "fell"}, "fell"), (2, {"ok": True}, "no frameMsP95"), (3, {"ok": True, "frameMsP95": "12.0"}, "no frameMsP95")):
+            for ms, result, why in ((1, {"ok": False, "why": "fell"}, "fell"), (2, {"ok": True, "frameMsP95": 9.0}, "does not give"), (3, {"ok": True, "frameMsMedian": 9.0, "frameMsP95": "12.0"}, "does not give")):
                 speed["result"] = result
                 a_night(ms)
                 self.assertIn(why, look()["scenarios"]["flight"]["why"], "a failure is told every night, not once")
@@ -246,7 +276,7 @@ class UnrealTest(unittest.TestCase):
             speed["result"] = None
             fixed = a_night(10.1)
             with mock.patch.object(unreal, "play", lambda *_: {"frameMsP95": None}):
-                self.assertIn("no frameMsP95", night.measure(builds / first["commit"], builds / first["commit"], {}, "flight", out)["unfinished"])
+                self.assertIn("did not write", night.measure(builds / first["commit"], builds / first["commit"], {}, "flight", out)["unfinished"])
             with mock.patch.object(unreal, "play", side_effect=unreal.Failed("flight ended with 3:\nlog")):
                 self.assertIn("broke in it: flight ended with 3:", night.measure(builds / first["commit"], builds / first["commit"], {}, "flight", out)["unfinished"])
             self.assertEqual(list(builds.glob("unfinished-*")), [])
@@ -259,21 +289,22 @@ class UnrealTest(unittest.TestCase):
             good = (builds / "good.txt").read_text()
             slow = a_night(14)["scenarios"]
             self.assertTrue(slow["flight"]["speed"]["slower"])
-            self.assertEqual((slow["dock"]["speed"]["oldMs"], slow["dock"]["speed"]["slower"]), (10.03, True), "the good game times it by now")
+            self.assertEqual((slow["dock"]["speed"]["times"]["frameMsP95"]["oldMs"], slow["dock"]["speed"]["slower"]), (10.03, True), "the good game times it by now")
             (builds / "good.txt").write_text("0" * 40)
-            with mock.patch.object(night, "KEEP", 1):
-                a_night(12.06), a_night(12.07)
-            self.assertIn("good.txt names no package", night.as_text({"placeholders": [], **a_night(12.08)}), "nor once old packages are gone")
+            lost("it names a package that is gone")
+            self.assertEqual((builds / "good.txt").read_text(), "0" * 40)
             (builds / "good.txt").write_text(good)
             self.assertTrue(look()["scenarios"]["flight"]["speed"]["slower"], "the good one is still there to name again")
             (project / "Scenarios/flight.json").unlink()
             (project / "Scenarios/dock.json").unlink()
-            with self.assertRaisesRegex(unreal.Failed, "nothing was played"):
+            before = sorted(builds.iterdir())
+            with self.assertRaisesRegex(unreal.Failed, "nothing to play"):
                 a_night(4)
+            self.assertEqual(sorted(builds.iterdir()), before, "it looks before it packages")
         self.assertFalse(fixed["scenarios"]["flight"]["speed"]["slower"])
         self.assertEqual(fixed["since"], first["commit"], "it compares with the last good build, not the slower one")
-        self.assertEqual(len(fixed["merges"]), 8)
-        self.assertIn("frame time 10.0 to 10.1 ms", night.as_text(fixed))
+        self.assertEqual(len(fixed["merges"]), 10)
+        self.assertIn("median frame 10.0 to 10.1 ms; 95th percentile frame 10.0 to 10.1 ms", night.as_text(fixed))
 
     def test_a_night_that_fails_still_reports(self):
         project = self.folder / "p"
@@ -287,6 +318,18 @@ class UnrealTest(unittest.TestCase):
         report = json.loads((self.folder / "o/report.json").read_text())
         self.assertEqual(report["commit"], git(project, "rev-parse", "HEAD"))
         self.assertTrue(report["failed"])
+
+    def test_a_scenario_that_is_not_there_and_a_crash_say_so(self):
+        with self.assertRaisesRegex(unreal.Failed, "no Scenarios/nope.json"):
+            unreal.read_scenario(self.folder, "nope")
+
+        def crash(kind, command, cwd, log, minutes):
+            log.write_text("only SDK lines")
+            Path(next(each for each in command if str(each).startswith("-AbsLog="))[8:]).write_text("Fatal error: no default map")
+            return 3
+
+        with mock.patch.object(unreal, "run", crash), self.assertRaisesRegex(unreal.Failed, "(?s)ended with 3.*SDK.*no default map"):
+            unreal.play(["game"], {"size": [1, 1], "minutes": 1}, "flight", self.folder, self.folder / "x", [])
 
     def test_builds_take_turns_going_first(self):
         self.assertEqual(night.order(3), ["new", "old", "old", "new", "new", "old", "old", "new"])

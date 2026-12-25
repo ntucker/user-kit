@@ -57,9 +57,9 @@ If the script says it `kept` a file or section, the repository already had proce
 
 ## Delivering
 
-The setup is one pull request, the repository's first when it is new, for the person to merge. In your reply, say what you assumed, and:
+The setup is one pull request, the repository's first when it is new, for the person to merge. Open it as a draft, and mark it ready once your own review of it is done, since each push after that starts every reviewer again. In your reply, say what you assumed, and:
 
-- Say the sign-off defaults to their Staff reviewer and ask whether they want a different one. For a different one, rewrite the "Sign-off review" value: who posts it and what its approval of a head commit looks like.
+- Say the sign-off defaults to their Staff reviewer and ask whether they want a different one. For a different one, ask for one of its comments and rewrite the "Sign-off review" value from it: who posts it, and what its approval of a head commit looks like. If it has posted none yet, leave the value open and fill it in from its first review.
 - Ask how thorough reviews should be: simplify and clean-code again on what each later push changed (the default), or once per PR to spend fewer tokens. For once per PR, edit that step in `PROJECTS.md`.
 - List the steps only they can do. On the repository: give Claude's GitHub App access, allow squash merging, and add Cursor Bugbot and a Staff reviewer for it, from the bot template whose link you give them (https://x.ai/bot/qxiHkZRVsbD_Xo7-Faxxi); without these every PR waits for their merge. Then, once the pull request is merged, send the setup line from the README in their project chat.
 

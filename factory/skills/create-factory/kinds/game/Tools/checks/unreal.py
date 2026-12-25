@@ -27,6 +27,7 @@ from pathlib import Path
 COMPUTER = Path(os.environ.get("COMPUTER_HOME") or Path.home() / ".factory-computer") / "computer.py"
 START_UP = 60  # minutes a game may need before its scenario begins: the first run compiles all shaders
 TOO_LONG = 124  # what `computer run --minutes` exits with
+MAY_SKIP = Path(__file__).with_name("skips.json")  # the full path of each test that may be skipped, and why
 QUIET = ["-unattended", "-nopause", "-nosplash", "-NoSound", "-NoEpicPortal"]
 
 
@@ -90,15 +91,15 @@ def build(uproject: Path, engine: Path, out: Path, game_target: bool) -> None:
             raise Failed(f"{target} does not compile:\n{tail(log)}")
 
 
-def judge_tests(report: Path) -> str:
-    """A run that found no tests is not a pass."""
+def judge_tests(report: Path, may_skip: dict[str, str]) -> str:
+    """A run that found no tests is not a pass, nor is one that skipped a test skips.json does not list."""
     if not report.is_file():
         raise Failed("the test run wrote no report")
     found = json.loads(report.read_text(encoding="utf-8-sig"))
     passed = found.get("succeeded", 0) + found.get("succeededWithWarnings", 0)
-    failed = [t.get("fullTestPath", "?") for t in found.get("tests", []) if not t.get("state", "").startswith(("Success", "Skipped"))]
+    failed = [t.get("fullTestPath", "?") for t in found.get("tests", []) if not (t.get("state", "").startswith("Success") or (t.get("state", "").startswith("Skipped") and t.get("fullTestPath") in may_skip))]
     if found.get("failed") or failed:
-        raise Failed("tests failed or did not run: " + (", ".join(failed) or "see index.json"))
+        raise Failed("tests failed, were skipped or did not run: " + (", ".join(failed) or "see index.json"))
     if not passed:
         raise Failed("the run found no tests")
     return f"{passed} tests passed"
@@ -109,7 +110,7 @@ def test(uproject: Path, engine: Path, out: Path) -> str:
     empty(report)
     command = [engine / "Engine/Binaries/Win64/UnrealEditor-Cmd.exe", uproject, f"-ExecCmds=Automation RunTests {uproject.stem}; Quit", "-TestExit=Automation Test Queue Empty", f"-ReportExportPath={report}", "-NullRHI", *QUIET, "-stdout", "-FullStdOutLogOutput"]
     code = run("headless", command, uproject.parent, log, 60)
-    told = judge_tests(report / "index.json")
+    told = judge_tests(report / "index.json", json.loads(MAY_SKIP.read_text(encoding="utf-8")))
     if code:
         raise Failed(f"the tests passed but the engine ended with {code}:\n{tail(log)}")
     return told
@@ -137,15 +138,19 @@ def play(program: list, scenario: dict, name: str, cwd: Path, folder: Path, extr
     empty(folder)
     folder.mkdir(parents=True)
     width, height = scenario["size"]
-    command = [*program, f"-Scenario={name}", f"-CaptureDir={folder}", f"-ResX={width}", f"-ResY={height}", "-ForceRes", *QUIET, *extra]
+    command = [*program, f"-Scenario={name}", f"-CaptureDir={folder}", f"-ResX={width}", f"-ResY={height}", "-ForceRes", f"-AbsLog={folder / 'unreal.log'}", *QUIET, *extra]
     code = run("picture", command, cwd, folder / "game.log", start_up + scenario["minutes"])
     if code:
-        raise Failed(f"{name} ended with {code}:\n{tail(folder / 'game.log')}")
+        # the reason of a crash is only in the engine's own log
+        raise Failed(f"{name} ended with {code}:\n" + "\n".join(tail(log) for log in (folder / "game.log", folder / "unreal.log") if log.exists()))
     return judge_capture(folder, name)
 
 
 def read_scenario(project: Path, name: str) -> dict:
-    return json.loads((project / "Scenarios" / f"{name}.json").read_text(encoding="utf-8-sig"))
+    file = project / "Scenarios" / f"{name}.json"
+    if not file.is_file():
+        raise Failed(f"there is no Scenarios/{name}.json")
+    return json.loads(file.read_text(encoding="utf-8-sig"))
 
 
 def commit_of(project: Path) -> str:

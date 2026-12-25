@@ -1,3 +1,5 @@
+# Needs the repository variable GAME_CHECK to be `on`, which says that a runner is online. Every night it runs
+# only once GAME_NIGHT is `on` too; before that, start it by hand (.agents/projects/game.md, "Project setup").
 name: Game night run
 
 on:
@@ -13,11 +15,15 @@ concurrency: game-night
 jobs:
   # a runner on a person's computer is for private repositories only
   private:
+    if: github.event_name != 'schedule' || vars.GAME_NIGHT == 'on'
     runs-on: ubuntu-latest
     outputs:
       private: ${{ steps.look.outputs.private }}
       branch: ${{ steps.look.outputs.branch }}
     steps:
+      - if: vars.GAME_CHECK != 'on'
+        run: |
+          echo "::error::the night run is off: set the repository variable GAME_CHECK to on, once a runner is online"; exit 1
       - id: look
         env:
           GH_TOKEN: ${{ github.token }}
@@ -39,8 +45,9 @@ jobs:
           fetch-depth: 0
           path: game
           clean: false
-      - working-directory: game
-        run: git clean -ffdx -e Intermediate -e Binaries -e DerivedDataCache; exit $LASTEXITCODE
+      - run: |
+          $keep = @(Get-Content game/Tools/checks/keep.txt | Where-Object { $_ -match '^[^#]' } | ForEach-Object { '-e', $_ })
+          git -C game clean -ffdx @keep; exit $LASTEXITCODE
       # RUNNER_TEMP is empty when a job starts, so a report is always this night's
       - run: python game/Tools/checks/night.py --project game --out $env:RUNNER_TEMP/night
       - if: always()
@@ -53,5 +60,5 @@ jobs:
             ${{ runner.temp }}/night/report.*
             ${{ runner.temp }}/night/*.log
             ${{ runner.temp }}/night/scenarios
-            ${{ runner.temp }}/night/speed/*/game.log
+            ${{ runner.temp }}/night/speed/*/*.log
           retention-days: 14

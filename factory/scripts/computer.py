@@ -42,6 +42,9 @@ ASK_AGAIN = float(os.environ.get("COMPUTER_ASK_SECONDS", "20"))
 CLOSE_WAIT = float(os.environ.get("COMPUTER_CLOSE_SECONDS", "60"))
 # the processes that are an agent's session: a place belongs to the nearest one above the command
 SESSIONS = ("claude", "codex")
+# seconds before its end in which a program's own input is not the person's: a packaged Unreal game changes
+# the last-input time about half a second before it closes, each time (seen with UE 5.9 on Windows)
+CLOSING = 2
 # exit codes of `run` that are not the command's: the wait took too long, --alone was not kept, the command took too long
 GAVE_UP, NOT_ALONE, TOO_LONG = 75, 76, 124
 # above this share of the GPU's time, another program is drawing something that would skew a timing
@@ -906,9 +909,42 @@ def launch(command: list[str], env: dict, record) -> subprocess.Popen:
         os.close(go)
 
 
+class Inputs:
+    """When someone used the computer during a job, apart from what programs do as they close."""
+
+    def __init__(self, since: float) -> None:
+        self.since, self.moments, self.known = since, [], True
+
+    def look(self) -> None:
+        idle = idle_minutes()
+        if idle is None:
+            self.known = False
+            return
+        moment = time.time() - idle * 60
+        if moment > (self.moments[-1] if self.moments else self.since) + 0.2:  # the clocks differ by a few milliseconds
+            self.moments.append(moment)
+
+    def from_a_person(self, closings: list[float]) -> bool:
+        return any(not any(end - CLOSING <= moment <= end + 0.2 for end in closings) for moment in self.moments)
+
+
+def wait_for(child: subprocess.Popen, minutes: float | None, inputs: Inputs | None) -> int:
+    """The command's exit code. Looks at the input all the while, since the computer only knows the last one."""
+    if not inputs:
+        return child.wait(minutes and minutes * 60)
+    until = time.time() + minutes * 60 if minutes else None
+    while True:
+        with contextlib.suppress(subprocess.TimeoutExpired):
+            return child.wait(0.5)
+        inputs.look()
+        if until and time.time() > until:
+            raise subprocess.TimeoutExpired(child.args, minutes * 60)
+
+
 def start(job: dict, command: list[str], args: argparse.Namespace) -> int:
     bind_children(True)
     child = None
+    inputs = Inputs(job["since"]) if job["whole"] else None
 
     def end_all() -> None:
         """The command and what it started, also jobs inside it, which lead process groups of their own."""
@@ -931,7 +967,7 @@ def start(job: dict, command: list[str], args: argparse.Namespace) -> int:
         if hasattr(signal, name):
             signal.signal(getattr(signal, name), stop)
     try:
-        code = launch(command, {**os.environ, "COMPUTER_JOB": str(job["ticket"])}, record).wait(args.minutes and args.minutes * 60)
+        code = wait_for(launch(command, {**os.environ, "COMPUTER_JOB": str(job["ticket"])}, record), args.minutes, inputs)
     except subprocess.TimeoutExpired:
         say(f"{job['kind']} had not ended after {args.minutes:g} minutes, so it was ended")
         code = TOO_LONG
@@ -943,9 +979,17 @@ def start(job: dict, command: list[str], args: argparse.Namespace) -> int:
         bind_children(False)
     else:  # it failed, crashed or was killed, which look alike on Windows: what it started has no owner
         end_all()
-    idle = idle_minutes()
-    disturbed = job["whole"] and idle is not None and idle * 60 < time.time() - job["since"]
-    if args.alone and idle is None:
+    ended, closings = time.time(), []
+    with state() as now:
+        for entry in now["jobs"]:
+            if entry["ticket"] == job["ticket"]:
+                closings = [*entry.get("closings", []), ended]
+            elif any(entry["ticket"] == outer["ticket"] and outer["whole"] for outer in ancestors(job, now)):
+                entry.setdefault("closings", []).append(ended)
+    if inputs:
+        inputs.look()
+    disturbed = bool(inputs) and inputs.from_a_person(closings)
+    if args.alone and not (inputs and inputs.known):
         say("whether someone used this computer during the job could not be told")
     if disturbed:
         say("someone used this computer during the job, so its timings may be off")
