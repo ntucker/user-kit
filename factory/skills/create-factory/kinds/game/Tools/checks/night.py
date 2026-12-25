@@ -73,7 +73,9 @@ def newest_first(project: Path, since: str | None) -> list[str]:
 
 def read_commit(file: Path, project: Path, builds: Path) -> str | None:
     """The commit a file names, if its package and its place in the history are still there."""
-    named = file.read_text().strip() if file.exists() else ""
+    raw = file.read_bytes() if file.exists() else b""
+    # PowerShell 5.1 writes UTF-16 with `>`
+    named = raw.decode("utf-16" if raw[:2] in (b"\xff\xfe", b"\xfe\xff") else "utf-8-sig", errors="replace").strip()
     if not named:
         return None
     # a person may have written a short one
@@ -179,7 +181,7 @@ def look(project: Path, builds: Path, out: Path, report: dict) -> None:
     if all(each["played"] for each in found) and not any("unfinished" in speed for speed in speeds):
         (package / "built.json").write_text(json.dumps({"commit": commit, "checked": {k: report[k] for k in ("since", "merges", "scenarios")}}))
         accept_unless_slower(good, commit, report)
-    drop_old(builds, {commit, before})
+    drop_old(builds, {commit, before, read_commit(builds / "latest.txt", project, builds)})
 
 
 def as_text(report: dict) -> str:
