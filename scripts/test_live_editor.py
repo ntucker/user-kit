@@ -355,6 +355,7 @@ class LiveEditor(unittest.TestCase):
         self.assertIn("not everything was saved", (self.checkout / "Saved/LiveEditor/ended.txt").read_text())
         self.python("import unreal\nunreal.did.stubborn = False")
         self.assertIn("Saved and closed", self.run_it("reclaim", COMPUTER_RECLAIM="released"))
+        self.assertFalse((self.checkout / "Saved/LiveEditor/ended.txt").exists(), "the warning outlived the save that worked")
 
     def test_a_hung_editor_is_ended_and_its_log_kept(self):
         self.start()
