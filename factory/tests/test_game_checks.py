@@ -211,7 +211,7 @@ class UnrealTest(unittest.TestCase):
             self.assertEqual((builds / "good.txt").read_text(), first["commit"])
             (out / "played").unlink()
             self.assertIn("ratio", look()["scenarios"]["flight"]["speed"], "the next night finishes what one left")
-            settings = (out / "played").read_text().split()
+            settings = (out / "played").read_text().splitlines()
             self.assertEqual((len(settings), len(set(settings))), (1 + 2 * (night.ROUNDS + 1), 2), "each build keeps its own from the warm-up on")
             slower = a_night(12)
             self.assertTrue(slower["scenarios"]["flight"]["speed"]["slower"])
@@ -254,7 +254,9 @@ class UnrealTest(unittest.TestCase):
             (project / "Scenarios/dock.json").write_text('{"size": [640, 360], "minutes": 1, "measure": true}')
             self.assertEqual(a_night(10.03)["scenarios"]["dock"], {"played": True, "new": True}, "nor did the good game time it")
             good = (builds / "good.txt").read_text()
-            self.assertTrue(a_night(14)["scenarios"]["flight"]["speed"]["slower"])
+            slow = a_night(14)["scenarios"]
+            self.assertTrue(slow["flight"]["speed"]["slower"])
+            self.assertEqual((slow["dock"]["speed"]["oldMs"], slow["dock"]["speed"]["slower"]), (10.03, True), "the good game times it by now")
             (builds / "good.txt").write_text("0" * 40)
             with mock.patch.object(night, "KEEP", 1):
                 a_night(12.06), a_night(12.07)
