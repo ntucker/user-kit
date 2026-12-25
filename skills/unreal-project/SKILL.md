@@ -30,7 +30,7 @@ A worktree or CI checkout can hold LFS pointer files instead of content, and the
 
 ## Editor and package differ
 
-An editor run shows none of these. A compile of the game target shows the first two, and only a cooked package the rest. In one game (UE 5.9) the first took about a minute and the second one and a half to two.
+An editor run shows none of these. A compile of the game target shows the first two, and only a cooked package the rest. In one game (UE 5.9) the compile took about a minute and the package one and a half to two.
 
 - **Windows headers.** `near`, `far`, `min`, `max`, and `GetObject` are macros in some build configurations.
 - **Editor-only code.** Functions, arguments, and modules that exist only `WITH_EDITOR`.

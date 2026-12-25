@@ -54,7 +54,7 @@ Raster habit treats most of these as cheap.
 | **A material first seen during play** | Its hit shader joins a new pipeline that compiles in the background. Until then the object is flat black. [M] | Have its materials in the scene and not hidden, all at once. Far away is fine. A hidden object requests no hit shaders, and a later material restarts the wait. Move a finished object into view. | Outside |
 | **Thin, fast or flickering detail** | Reconstruction has too few samples to follow it. [P] | Judge in motion, at speed. Prefer members the traced resolution can resolve. | Stability |
 
-### Lights
+## Lights
 
 Light count is neither free nor priced as in raster. [S]
 
@@ -67,7 +67,7 @@ Light count is neither free nor priced as in raster. [S]
 
 So place many lights along a route, each with tight bounds, and few that overlap at any one spot.
 
-### Glowing things
+## Glowing things
 
 A lamp needs two parts: geometry to be seen, and a light actor to illuminate. By default lights are invisible to camera rays (`r.PathTracing.VisibleLights`). [S]
 

@@ -1,6 +1,6 @@
 ---
 name: game-assets
-description: "Get models, textures, and animations into a game. Use when finding, buying, generating, modeling, or importing art for a game, when choosing between those, when scripting Blender for one, when an asset arrives at the wrong size, rotation, or pivot, or looks faceted, too dark, or broken up close, when setting up Nanite, LODs, or collision, when judging an AI-generated model, or when an asset's licence or origin matters. Not for a surface's material values (skill \"physical-materials\") or audio (skill \"game-audio\")."
+description: "Get models, textures, and animations into a game. Use when finding, buying, generating, modeling, or importing art for a game, when choosing between those, when scripting Blender for one, when an asset arrives at the wrong size, rotation, or pivot, or looks faceted, too dark, or broken up close, when setting up Nanite or collision, when judging an AI-generated model, or when an asset's licence or origin matters. Not for a surface's material values (skill \"physical-materials\") or audio (skill \"game-audio\")."
 ---
 
 # Game assets

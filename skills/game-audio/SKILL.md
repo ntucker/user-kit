@@ -1,6 +1,6 @@
 ---
 name: game-audio
-description: "Make a game's sound. Use when adding, generating, or improving sound effects, engines, ambience, impacts, voices, or music in a game, when sounds feel thin, repetitive, synthetic, or muddy, when a loop clicks, when players can't tell where a sound comes from, when setting loudness or mixing, when a sound's rights matter, or when an action, hit, or place in a game feels weak or lifeless, even if the user never mentions sound. Not for podcasts, video voice-over, or web app sounds."
+description: "Make a game's sound. Use when adding, generating, or improving sound effects, engines, ambience, impacts, voices, or music in a game, when sounds feel thin, repetitive, synthetic, or muddy, when a loop clicks, when players can't tell where a sound comes from, when setting loudness or mixing, when a sound's rights matter, or when an action, hit, or place in a game feels weak or lifeless to the player, even if the user never mentions sound. Not for changing damage or other rules, podcasts, video voice-over, or web app sounds."
 ---
 
 # Game audio

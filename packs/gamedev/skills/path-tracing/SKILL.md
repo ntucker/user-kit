@@ -15,18 +15,11 @@ A light with no source (a fill, a rim light, one that follows the camera) shows 
 
 To find out what a light does, change one thing at a time at fixed exposure: turn it off, put an occluder in front of it, and look at it in a reflective surface.
 
-## Cheaper tests of the same picture
+## Find the cause with a converged still
 
-A cheaper test draws less of the same picture. A second, cheaper renderer tests something the player never sees, and every effect then has to be made and checked twice.
+Skill "game-testing" says how small a picture can answer a question. One test belongs to path tracing: the player's picture beside a converged still of the same moment (many samples, more bounces, no upscaling). A fault in both comes from the art or the lighting. One only in real time comes from noise, reconstruction, or a shortcut. It can't show motion, or errors that both renderings share.
 
-| Draw | Answers | Can't answer |
-|---|---|---|
-| Nothing | Rules, forces, contacts, scores, anything a log reports | Anything visible. Some engines then load no mesh data, so code that asks a mesh whether it is solid can silently change the result |
-| A small picture | Where things are and what they touch | Noise, fine detail, any look, any frame time |
-| The player's picture, in motion | The look and its stability | The cause of a fault |
-| That picture beside a converged still of the same moment (many samples, more bounces, no upscaling) | The cause: a fault in both comes from the art or the lighting, one only in real time from noise, reconstruction, or a shortcut | Motion, and errors that both renderings share |
-
-In one game (UE 5.9, RTX 5090 class) a 1280 × 540 picture took about a third of the GPU time of the 5120 × 2160 one. A raster view of the same scene cost as much as path tracing.
+Don't keep a raster view as the cheaper test. In one game it cost as much, the player never sees it, and every effect then has to be made and checked twice.
 
 ## What costs what
 

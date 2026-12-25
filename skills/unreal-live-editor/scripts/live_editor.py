@@ -16,9 +16,9 @@ The editor draws to no window. A hidden process watches it: every minute it asks
 and it ends an editor that hangs, keeping its log. When the computer has the shared `computer`
 command set up (~/.factory-computer), the editor starts through it once its memory is free, and may
 close for another job that needs the memory, but only when nobody uses it. Its state and logs are in
-Saved/LiveEditor.
+Saved/LiveEditor. `watch`, `opening` and `reclaim` are for that process and for `computer`, not for you.
 
-For Unreal 5.9 on Windows. Python 3.9 or later, standard library only.
+Exits with 0, or with 1 and the reason on stderr. For Unreal 5.9 on Windows. Python 3.9 or later, standard library only.
 """
 
 from __future__ import annotations
