@@ -6,6 +6,7 @@ on:
     paths: &paths
       - skills/unreal-live-editor/scripts/**
       - scripts/test_live_editor.py
+      - factory/scripts/computer.py
       - .github/workflows/live-editor.yml
   pull_request:
     paths: *paths
