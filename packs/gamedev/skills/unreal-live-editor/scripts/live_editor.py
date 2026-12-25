@@ -533,6 +533,8 @@ def start_alone(place: Place, args: argparse.Namespace) -> str:
         state = place.state()
     if not wait_while(lambda: held_by(place.starting), min(5, 2 * MINUTE)):  # the last one may be about to end
         raise Failed(f"{BUSY}; see {place.folder / 'watcher.log'}")
+    if alive(state.get("watcher"), state.get("watcherStarted")):
+        raise Failed(f"{BUSY}; see {place.folder / 'watcher.log'}")
     if alive(state.get("pid"), state.get("started")):  # nobody watches it any more: it may hold someone's work
         try:
             quit_editor(place, whatever_runs=False)
