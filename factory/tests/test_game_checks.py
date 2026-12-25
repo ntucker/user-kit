@@ -214,6 +214,8 @@ class UnrealTest(unittest.TestCase):
             git(project, "checkout", "-q", back)
             self.assertFalse(look()["scenarios"]["flight"]["speed"]["slower"], "compared with the good package of today")
             git(project, "checkout", "-q", "main")
+            look()
+            self.assertEqual((builds / "good.txt").read_text(), git(project, "rev-parse", "HEAD"), "it passed before, and is the last good one again")
             (builds / "good.txt").write_text(first["commit"])
             self.assertEqual((builds / "good.txt").read_text(), first["commit"])
             for ms, result, why in ((1, {"ok": False, "why": "fell"}, "fell"), (2, {"ok": True}, "no frameMsP95")):

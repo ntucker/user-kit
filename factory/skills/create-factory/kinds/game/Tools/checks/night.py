@@ -147,6 +147,11 @@ def play_and_compare(project: Path, builds: Path, out: Path, path: Path, before:
     return {"played": True, "speed": compare(project, builds, out, name, before, commit)}
 
 
+def accept_unless_slower(good: Path, commit: str, report: dict) -> None:
+    if not any(each.get("speed", {}).get("slower") for each in report["scenarios"].values()):
+        good.write_text(commit)
+
+
 def look(project: Path, builds: Path, out: Path, report: dict) -> None:
     """Fill `report` step by step, so that what was found before a failure is in it."""
     commit = report["commit"] = unreal.commit_of(project)
@@ -162,6 +167,7 @@ def look(project: Path, builds: Path, out: Path, report: dict) -> None:
         report["note"] = "nothing has merged since the last run, which played and compared everything"
         if before != commit:  # it was slower, which stays true until it is fixed or accepted
             report.update(seen)
+            accept_unless_slower(good, commit, report)  # the branch may have gone back to it
         return
     report["since"], report["merges"] = before, newest_first(project, before)
     for path in sorted((project / "Scenarios").glob("*.json")):
@@ -172,8 +178,7 @@ def look(project: Path, builds: Path, out: Path, report: dict) -> None:
     speeds = [each.get("speed", {}) for each in found]
     if all(each["played"] for each in found) and not any("unfinished" in speed for speed in speeds):
         (package / "built.json").write_text(json.dumps({"commit": commit, "checked": {k: report[k] for k in ("since", "merges", "scenarios")}}))
-        if not any(speed.get("slower") for speed in speeds):
-            good.write_text(commit)
+        accept_unless_slower(good, commit, report)
     drop_old(builds, {commit, before})
 
 
