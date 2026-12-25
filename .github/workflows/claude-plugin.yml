@@ -42,6 +42,16 @@ jobs:
         name: Test updating a repository from the create-factory templates
         run: python3 factory/tests/test_sync_process.py
       - if: github.event_name == 'pull_request'
+        name: Test the game kind's checks, and that PowerShell can read its scripts
+        run: |
+          python3 factory/tests/test_game_checks.py
+          pwsh -NoProfile -Command '
+            foreach ($file in Get-ChildItem factory/skills/create-factory/kinds -Recurse -Filter *.ps1) {
+              $errors = $null
+              [void][System.Management.Automation.Language.Parser]::ParseFile($file.FullName, [ref]$null, [ref]$errors)
+              if ($errors) { $errors | Out-String; exit 1 }
+            }'
+      - if: github.event_name == 'pull_request'
         name: Check that claude/ is current and the release tree builds
         run: python3 scripts/build_release.py --out "$RUNNER_TEMP/release" --version 0.0.0
       - if: github.event_name == 'push'
