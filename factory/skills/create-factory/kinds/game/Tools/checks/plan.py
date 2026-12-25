@@ -28,7 +28,7 @@ NOT_SAID = re.compile(r"<!--.*?(?:-->|\Z)|^ {0,3}(`{3,}|~{3,}).*?(?:^ {0,3}\1|\Z
 NAME = re.compile(r"^[a-z0-9][a-z0-9-]*$")
 WORKFLOW = "game.yml"
 CHECKS = Path(__file__).parent
-NATIVE = ("Source/*", "Rules/*", "Plugins/*/Source/*", "*.uproject", "*.uplugin", "Tools/*")  # Tools/restore.py can bring a plugin's source; reach.json adds the game's own
+NOT_COMPILED = ("Content/*", "Plugins/*/Content/*", "Config/*", "Scenarios/*")  # all else may be, such as headers in a folder of the game's own
 
 
 class Refused(Exception):
@@ -132,7 +132,7 @@ def plan(repo: str, number: int, checkout: Path) -> dict:
     for name in names:
         if not (checkout / "Scenarios" / f"{name}.json").is_file():
             raise Refused(f"there is no Scenarios/{name}.json")
-    native = any(matches(p, [*NATIVE, *reach["compiled"]]) for p in reaching)
+    native = any(not matches(p, NOT_COMPILED) for p in reaching)
     checks = checks_version()
     result["reused"], proven = earlier_runs(repo, checkout, base, names, native, reach, checks)
     result["scenarios"] = [name for name in names if name not in result["reused"]]

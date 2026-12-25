@@ -31,6 +31,10 @@ def write(path, text="x"):
     path.write_text(text)
 
 
+def option(command, name):
+    return next(part for part in command if part.startswith(f"{name}=")).partition("=")[2]
+
+
 class PlanTest(unittest.TestCase):
     def setUp(self):
         folder = tempfile.TemporaryDirectory()
@@ -88,7 +92,7 @@ class PlanTest(unittest.TestCase):
     def test_an_unknown_path_affects_the_game(self):
         self.commit("Whatever/new.thing")
         found = self.plan()
-        self.assertEqual((found["engine"], found["game_target"], found["scenarios"]), (True, False, ["flight"]))
+        self.assertEqual((found["engine"], found["game_target"], found["scenarios"]), (True, True, ["flight"]), "it may be compiled into it")
 
     def test_source_compiles_the_game_too_and_rules_are_tested(self):
         self.commit("Source/Game/Ship.cpp", "Rules/score.cpp")
@@ -152,13 +156,6 @@ class PlanTest(unittest.TestCase):
         self.commit()
         self.assertFalse(self.plan()["game_target"], "nothing left that is compiled into it")
 
-    def test_a_game_adds_paths_that_are_compiled_into_it(self):
-        self.commit("Art/Shared/water.h")
-        self.assertFalse(self.plan()["game_target"])
-        with mock.patch.object(plan, "REACH", self.repo / ".git" / "reach.json"):
-            (self.repo / ".git" / "reach.json").write_text(json.dumps({**REACH, "compiled": ["Art/*.h"]}))
-            self.assertTrue(self.plan()["game_target"])
-
     def test_the_same_game_is_not_built_twice(self):
         self.body = "Scenarios: none (only a log line changed)"
         first = self.commit("Source/Game/Ship.cpp")
@@ -213,7 +210,7 @@ class UnrealTest(unittest.TestCase):
         self.addCleanup(patch.stop)
 
     def test_every_launch_runs_its_tests_in_its_own_way(self):
-        self.launches({"draws": False}, {"draws": True, "names": ["Game.Play", "Game.Sky"], "args": ["/Game/Sea?Calm", "-game"], "sounds": True})
+        self.launches({"draws": False}, {"draws": True, "names": ["Game.Play", "Game.Sky"], "map": "/Game/Sea?Calm", "args": ["-game"], "sounds": True})
         states, started, after_project = {}, [], []
 
         def run(kind, command, cwd, log, minutes):
@@ -224,9 +221,9 @@ class UnrealTest(unittest.TestCase):
             log.write_text("Fatal error: no GPU")
             if "crash" in states:
                 return 3
-            report = Path(next(part for part in command if part.startswith("-ReportExportPath=")).partition("=")[2])
+            report = Path(option(command, "-ReportExportPath"))
             report.mkdir(parents=True)
-            asked = next(part for part in command if part.startswith("-ExecCmds=")).split("RunTests ")[1].split(";")[0].split("+")
+            asked = option(command, "-ExecCmds").split("RunTests ")[1].split(";")[0].split("+")
             self.report([(f"{name}.One", states.get(name, "Success")) for name in asked]).rename(report / "index.json")
             return states.get("exit", 0)
 
@@ -253,12 +250,12 @@ class UnrealTest(unittest.TestCase):
         alone, first, second = unreal.launches({
             "args": ["-Quiet"], "leftOut": {}, "tests": [
                 {"names": ["Game"]},
-                {"draws": True, "args": ["-game"], "logs": ["ready"], "tests": [{"names": ["Game.Sea"], "args": ["/Game/Sea"]}, {"draws": False}]},
+                {"draws": True, "names": ["Game.Play"], "args": ["-game"], "logs": ["ready"], "tests": [{"names": ["Game.Sea"], "args": ["-Calm"]}, {"draws": False}]},
             ],
         })
         self.assertEqual((alone["args"], alone["names"], alone.get("draws")), (["-Quiet"], ["Game"], None))
-        self.assertEqual((first["args"], first["names"], first["draws"], first["logs"]), (["/Game/Sea", "-game", "-Quiet"], ["Game.Sea"], True, ["ready"]))
-        self.assertEqual((second["args"], second["draws"]), (["-game", "-Quiet"], False))
+        self.assertEqual((first["args"], first["names"], first["draws"], first["logs"]), (["-Calm", "-game", "-Quiet"], ["Game.Sea"], True, ["ready"]))
+        self.assertEqual((second["args"], second["names"], second["draws"]), (["-game", "-Quiet"], ["Game.Play"], False))
 
     def one_launch(self, log="", ran="Game.One", before=lambda command: None):
         """Runs the tests with an engine that writes this log and reports one passed test in each launch."""
@@ -266,7 +263,7 @@ class UnrealTest(unittest.TestCase):
             command = [str(part) for part in command]
             before(command)
             path.write_text(log)
-            report = Path(next(part for part in command if part.startswith("-ReportExportPath=")).partition("=")[2])
+            report = Path(option(command, "-ReportExportPath"))
             report.mkdir(parents=True)
             self.report([(ran, "Success")]).rename(report / "index.json")
             return 0
@@ -283,10 +280,10 @@ class UnrealTest(unittest.TestCase):
         seen = []
 
         def before(command):
-            folder = Path(next(part for part in command if part.startswith("-Log=")).partition("=")[2])
+            folder = Path(option(command, "-Log"))
             self.assertEqual(list(folder.iterdir()), [], "nothing from an earlier run")
             write(folder / "user/settings.ini")
-            self.assertGreater(int(next(part for part in command if part.startswith("-Port=")).partition("=")[2]), 1023)
+            self.assertGreater(int(option(command, "-Port")), 1023)
             seen.append((folder, f"-UserDir={folder}/user" in command))
 
         for _ in range(2):
@@ -323,6 +320,7 @@ class UnrealTest(unittest.TestCase):
             IMPLEMENT_COMPLEX_AUTOMATION_TEST(FMaps, "Game.Maps",
                 Flags)
             IMPLEMENT_CUSTOM_SIMPLE_AUTOMATION_TEST(FDock, FBase, TEXT("Game.Play.Dock"), Flags)
+            IMPLEMENT_SIMPLE_AUTOMATION_TEST(F##Name, "Game." #Name, Flags)
             BEGIN_DEFINE_SPEC(FSea, "Game.Sea", Flags)
             DEFINE_LATENT_AUTOMATION_COMMAND(FWait); Say("Game.Words");
         """)

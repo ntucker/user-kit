@@ -1,5 +1,14 @@
 {
-  "//": "How the checks start Unreal for this game's automation tests: `tests` has one entry for each launch. `draws` is true for tests that need a picture, and `sounds` for tests that need sound. `names` lists the tests to run by their path or its first parts, so `Game.Flight` includes `Game.Flight.Dock` (without it, all under the project's name). `args` adds options: the map to open comes first, if there is one, and `-game` runs the game instead of the editor. In an option, `{folder}` stands for a new, empty folder of this launch, and `{port}` for a free network port. The launch fails when its log lacks a text in `logs` or has one in `neverLogs`. What several launches share is written once: an entry with `tests` of its own is a group, and what it says holds for each launch in it, as what this file says holds for all. A launch's own lists come before its group's; anything else it says replaces the group's. Unreal leaves out a test that a launch can't run without saying so, and a name counts as run when one test under it ran. So let the launch that draws name whole parts, such as `Game.Play`, where its tests can share one: a new test is then in it too. `leftOut` names each test that no launch can run, with the reason. The check warns of a test that is in neither.",
+  "//": [
+    "How the checks start Unreal for this game's automation tests. `tests` has one entry for each launch.",
+    "names: the tests to run, by their path or its first parts, so `Game.Flight` includes `Game.Flight.Dock`. Without it, all under the project's name. A name counts as run when one test under it ran, and Unreal silently leaves out a test that the launch can't run.",
+    "draws, sounds: true for a launch whose tests need a picture, or sound. In one that draws, name a whole group such as `Game.Play` when its tests can share a launch, so that a new test is included.",
+    "map: the map to open.",
+    "args: more options for Unreal; `-game` runs the game instead of the editor. `{folder}` becomes a new, empty folder of this launch, and `{port}` a free network port.",
+    "logs, neverLogs: texts that the launch's log must have, or must not have.",
+    "tests inside an entry: makes it a group. What stands beside `tests`, also at the top of this file, holds for every launch in it. A launch adds its own `args`, `logs` and `neverLogs` before the group's, and replaces anything else.",
+    "leftOut: the tests that no launch can run, by their path or its first parts, each with the reason. The check warns of a test that no launch ran and that is not named here."
+  ],
   "tests": [
     {"draws": false}
   ],

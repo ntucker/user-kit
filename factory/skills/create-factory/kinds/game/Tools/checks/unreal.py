@@ -36,8 +36,8 @@ COMPUTER = Path(os.environ.get("COMPUTER_HOME") or Path.home() / ".factory-compu
 START_UP = 60  # minutes a game may need before its scenario begins: the first run compiles all shaders
 TEST_MINUTES = 60
 TOO_LONG = 124  # what `computer run --minutes` exits with
-# a test's path, as the macros of Unreal's automation tests and specs take it
-TEST = re.compile(r'\b(?:IMPLEMENT_\w*AUTOMATION_TEST\w*|(?:BEGIN_)?DEFINE_SPEC)\s*\([^;"]*"([^"]+)"')
+# a test's whole path, as the macros of Unreal's automation tests and specs take it
+TEST = re.compile(r'\b(?:IMPLEMENT_\w*AUTOMATION_TEST\w*|(?:BEGIN_)?DEFINE_SPEC)\s*\([^;"]*"([^"]*[^".])"')
 QUIET = ["-unattended", "-nopause", "-nosplash", "-NoSound", "-NoEpicPortal"]
 
 
@@ -172,16 +172,16 @@ def judge_log(log: Path, launch: dict) -> None:
 
 
 def launches(entry: dict) -> list[dict]:
-    """The launches an entry stands for. One with `tests` is a group: what it says holds for each of them,
-    its lists after their own."""
+    """The launches an entry stands for. One with `tests` is a group, and what it says holds for each of them."""
     if "tests" not in entry:
         return [entry]
     shared = {key: value for key, value in entry.items() if key != "tests"}
-    return [
-        {**shared, **own, **{key: own[key] + shared[key] for key in own.keys() & shared.keys() if isinstance(own[key], list)}}
-        for inner in entry["tests"]
-        for own in launches(inner)
-    ]
+    return [with_shared(own, shared) for inner in entry["tests"] for own in launches(inner)]
+
+
+def with_shared(own: dict, shared: dict) -> dict:
+    added = {key: own.get(key, []) + shared.get(key, []) for key in ("args", "logs", "neverLogs")}
+    return {**shared, **own, **added}
 
 
 def free_port() -> int:
@@ -190,15 +190,17 @@ def free_port() -> int:
         return opened.getsockname()[1]
 
 
-def launch_tests(uproject: Path, engine: Path, launch: dict, log: Path, reports: Path, folder: Path) -> list[str]:
+def launch_tests(uproject: Path, engine: Path, launch: dict, out: Path, number: int) -> list[str]:
+    log, reports, folder = out / f"tests-{number}.log", out / "tests" / str(number), out / "folders" / str(number)
     names = launch.get("names") or [uproject.stem]
     kind, view, minutes = ("picture", "-RenderOffscreen", START_UP + TEST_MINUTES) if launch.get("draws") else ("headless", "-NullRHI", TEST_MINUTES)
     quiet = [option for option in QUIET if not (launch.get("sounds") and option == "-NoSound")]
     folder.mkdir(parents=True)
     port = str(free_port())
+    first = [launch["map"]] if "map" in launch else []  # Unreal takes the map only right after the project
     args = [arg.replace("{folder}", str(folder)).replace("{port}", port) for arg in launch.get("args", [])]
     command = [
-        engine / "Engine/Binaries/Win64/UnrealEditor-Cmd.exe", uproject, *args, f"-ExecCmds=Automation RunTests {'+'.join(names)}; Quit", "-TestExit=Automation Test Queue Empty",
+        engine / "Engine/Binaries/Win64/UnrealEditor-Cmd.exe", uproject, *first, *args, f"-ExecCmds=Automation RunTests {'+'.join(names)}; Quit", "-TestExit=Automation Test Queue Empty",
         f"-ReportExportPath={reports}", view, *quiet, "-stdout", "-FullStdOutLogOutput",
     ]
     code = run(kind, command, uproject.parent, log, minutes)
@@ -214,9 +216,10 @@ def launch_tests(uproject: Path, engine: Path, launch: dict, log: Path, reports:
 
 def forgotten_tests(project: Path, ran: list[str], left_out: dict) -> list[str]:
     """The tests in the project's source that no launch ran and `leftOut` does not name."""
-    sources = [(project / path).read_text(encoding="utf-8", errors="replace") for path in git_files(project, "--", "*.cpp", "*.h")]
-    found = {name for source in sources for name in TEST.findall(source)}
-    return sorted(name for name in found if not any(is_under(path, name) for path in ran) and not any(is_under(name, known) for known in left_out))
+    found = {name for path in git_files(project, "--", "*.cpp", "*.h") for name in TEST.findall((project / path).read_text(encoding="utf-8", errors="replace"))}
+    did_run = {name for name in found if any(is_under(path, name) for path in ran)}  # Unreal adds to the path of a test with several cases
+    known = {name for name in found if any(is_under(name, group) for group in left_out)}
+    return sorted(found - did_run - known)
 
 
 def test(uproject: Path, engine: Path, out: Path) -> str:
@@ -228,7 +231,7 @@ def test(uproject: Path, engine: Path, out: Path) -> str:
     passed, problems = [], []
     for number, launch in enumerate(launches(game), 1):
         try:
-            passed += launch_tests(uproject, engine, launch, out / f"tests-{number}.log", out / "tests" / str(number), out / "folders" / str(number))
+            passed += launch_tests(uproject, engine, launch, out, number)
         except TooLong as error:
             problems.append(f"test launch {number}, after which none was started: {error}")
             break
