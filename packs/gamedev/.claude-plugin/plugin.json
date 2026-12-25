@@ -1,0 +1,18 @@
+{
+  "name": "user-kit-gamedev",
+  "description": "Game development skills for user-kit: Unreal projects and live editors, look, physical materials and path tracing, HDR, performance, assets, audio, and testing.",
+  "author": {
+    "name": "Nathaniel Tucker",
+    "email": "me@ntucker.me"
+  },
+  "repository": "https://github.com/ntucker/user-kit",
+  "homepage": "https://github.com/ntucker/user-kit",
+  "license": "MIT",
+  "keywords": [
+    "game-development",
+    "unreal-engine",
+    "rendering",
+    "materials",
+    "performance"
+  ]
+}

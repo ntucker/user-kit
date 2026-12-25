@@ -72,11 +72,12 @@ Install it once per machine. The Claude Code extension in Cursor or VS Code uses
 claude plugin marketplace add ntucker/user-kit
 claude plugin install user-kit@user-kit --scope user
 claude plugin install user-kit-web@user-kit --scope user
+claude plugin install user-kit-gamedev@user-kit --scope user
 ```
 
 `--scope user` makes it available in every repo. Use `--scope project` to record it in the current repo's `.claude/settings.json` instead.
 
-Inside Claude Code, `/plugin marketplace add ntucker/user-kit`, `/plugin install user-kit@user-kit` and `/plugin install user-kit-web@user-kit` do the same.
+Inside Claude Code, `/plugin marketplace add ntucker/user-kit`, `/plugin install user-kit@user-kit`, `/plugin install user-kit-web@user-kit` and `/plugin install user-kit-gamedev@user-kit` do the same.
 
 The plugin has no `version`, so updates follow git commits. They are not automatic by default. Pull them with:
 
@@ -90,15 +91,16 @@ Updating `user-kit` doesn't install a pack, so a skill that moves into a new pac
 
 ### Skill packs: choose skills per project
 
-Skills that only some projects need ship as packs, each its own plugin named `user-kit-<pack>`. For example, `user-kit-web` holds the React, design-system and Reactive Data Client skills, which a game or CLI project doesn't need. `packs.json` lists the packs and their skills.
+Skills that only some projects need ship as packs, each its own plugin named `user-kit-<pack>`. For example, `user-kit-web` holds the React, design-system and Reactive Data Client skills, which a game or CLI project doesn't need, and `user-kit-gamedev` holds the game development skills, most of them for Unreal. `packs.json` lists the packs and their skills.
 
 Install every pack once per machine, beside `user-kit`:
 
 ```sh
 claude plugin install user-kit-web@user-kit --scope user
+claude plugin install user-kit-gamedev@user-kit --scope user
 ```
 
-A pack is on wherever it is installed. In a project that doesn't need it, keep its skill descriptions out of context by committing this to the project's `.claude/settings.json`:
+A pack is on wherever it is installed. In a project that doesn't need it, keep its skill descriptions out of context by committing this, here for `user-kit-web`, to the project's `.claude/settings.json`:
 
 ```json
 {
@@ -115,7 +117,7 @@ Project settings override your user settings. To turn it off only for yourself, 
 
 #### Turn a pack off in a Claude project's cloud threads
 
-Threads in a Claude project ignore the repository's `enabledPlugins` (seen with Claude Code 2.1.357) but follow user settings, which the cloud environment's setup script can write. So keep one environment per kind of project: for example, one that leaves `user-kit-web` on for web projects and one that turns it off for CLI projects.
+Threads in a Claude project ignore the repository's `enabledPlugins` (seen with Claude Code 2.1.357) but follow user settings, which the cloud environment's setup script can write. So keep one environment per kind of project: for example, one for web projects that turns `user-kit-gamedev` off, one for games that turns `user-kit-web` off, and one for CLI projects that turns both off.
 
 Create the environment from the environment menu at [claude.ai/code](https://claude.ai/code). Copy the network access, environment variables and setup script of the one the project uses now, and save any network secrets again. In the script, delete the `claude plugin install` line of each pack you are turning off, then add this at the end, listing those packs:
 
@@ -125,7 +127,7 @@ import json, os
 p = os.path.expanduser('~/.claude/settings.json')
 s = json.load(open(p)) if os.path.exists(p) else {}
 plugins = s.setdefault('enabledPlugins', {})
-for pack in ['user-kit-web']:
+for pack in ['user-kit-web']:  # every pack to turn off
     for plugin in {f'{pack}@user-kit', f'{pack}@synced', *plugins}:
         if plugin.startswith(f'{pack}@'):
             plugins[plugin] = False
@@ -133,7 +135,7 @@ json.dump(s, open(p, 'w'), indent=2)
 PY
 ```
 
-Select the environment in each project's settings, under Cloud environment. To check, start a new thread and ask which `user-kit-web:` skills it has; there should be none.
+Select the environment in each project's settings, under Cloud environment. To check, start a new thread and ask which skills it has from each pack you turned off, such as `user-kit-web:` ones; there should be none.
 
 When you sync a new pack from your claude.ai account, it is on in every environment until that environment's script lists it.
 
@@ -197,7 +199,7 @@ A cloud session starts from a fresh container and cannot see your local checkout
 ```sh
 claude plugin marketplace add ntucker/user-kit
 claude plugin install user-kit@user-kit --scope user
-claude plugin install user-kit-web@user-kit --scope user   # each pack; to turn one off, see "Skill packs" above
+claude plugin install user-kit-web@user-kit --scope user   # each pack the project needs; to turn one off, see "Skill packs" above
 ```
 
 For a factory project, install `factory@user-kit` instead of `user-kit@user-kit`, which brings `user-kit` with it, and keep the `user-kit-web` line if the project uses any of its skills, as a web app or a backend for a Reactive Data Client app does. Otherwise [turn the pack off](#turn-a-pack-off-in-a-claude-projects-cloud-threads); if you only leave out the line, the factory's agents report the pack as missing.

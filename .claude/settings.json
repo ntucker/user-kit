@@ -1,6 +1,8 @@
 {
   "enabledPlugins": {
     "user-kit-web@user-kit": false,
-    "user-kit-web@synced": false
+    "user-kit-web@synced": false,
+    "user-kit-gamedev@user-kit": false,
+    "user-kit-gamedev@synced": false
   }
 }

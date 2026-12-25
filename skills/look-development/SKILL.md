@@ -1,0 +1,49 @@
+---
+name: look-development
+description: "Develop how a game looks, from real references to a verdict in motion: effects, environments, weather, vehicles, creatures, lighting moods. Use when creating or improving anything a player sees in a game, when choosing a technique for a visual effect, when gathering or judging visual references or concept art, when something looks fake, flat, cartoonish, dirty, or video-gamey, or when deciding whether a look is finished, even if the request is only \"make it look better\". Not for web or app interfaces, and not for values of one surface material (skill \"physical-materials\")."
+---
+
+# Look development
+
+Stay inside what physics allows, then show its luckiest, most beautiful version: the magazine cover, not the average day. A stylized project keeps its style and uses the same steps for motion, scale, and light.
+
+## 1. Find references of the same process
+
+Before choosing a technique, find professional photos and film of the best-looking real case. The reference must share the **mechanism** with your subject, at a similar speed, scale, and setting. A car in a puddle is the wrong reference for a fast, low aircraft over water: the car touches the surface, the aircraft pushes it with air.
+
+- Collect several, from different photographers and light. One photo teaches its own accident.
+- Generated images and concept art suggest ideas and search terms. They are never the standard to match: they carry clean outlines, even spacing, and smooth gradients that real processes don't have.
+- Write down what the references show: edges, translucency, sizes and their spread, colour, contrast, speed of change, and the light it throws around it.
+- Link references. Copy them into the project only if their licence allows it.
+- Show them early to the person who owns the look, to learn whether you mean the same thing.
+
+## 2. Turn them into a model
+
+Explain what they show with physics, which only has to get the trends right, and expose the few quantities that drive the look as inputs. An effect driven by its cause keeps working at other speeds, heights, and sizes; one matched to a single picture has to be redone. Extend an existing effect when the cause is the same.
+
+## 3. Find the most beautiful conditions
+
+Vary place, season, time of day, weather, and the mix of states, and keep what holds up over the whole range of play. Let states blend along the process that causes them: salt is damp where a pool has just receded, so damp patches follow the low ground. Dirt, damage, and dullness are accents, placed where their cause was.
+
+## 4. Judge it in motion, beside the references
+
+Compare the moving game with the references at the player's size, with different inputs, views, and characters or vehicles.
+
+| What you see | Usual cause |
+|---|---|
+| Cartoonish, painted on, flat | A cause is missing: no scattering through the material, no effect on the light around it, no variation in size |
+| Hard edge between states | The blend doesn't follow the process |
+| Too big, too small, toy-like | Scale: compare with an object of known size at the same distance, then check the smallest detail and the speed of motion |
+| Repeats, or too even | One size, one spacing, one random seed |
+| Fine alone, wrong in the scene | Exposure, or a brightness that doesn't match the other sources |
+
+Fix the cause, with a reference for that exact case, before tuning more.
+
+## What a picture can prove
+
+- A still can't show shimmer, popping, lag, or whether an effect distracts at speed.
+- A small capture shows where things are, at fewer tokens. It adds noise and loses detail, so it can't settle a look. Fine detail needs a crop at full resolution.
+- A before-and-after pair needs the same camera, moment, exposure, and settings.
+- An agent can say how a capture differs from its reference. Whether a look is exciting is the person's call: show the evidence and say what you are unsure of.
+
+Feedback that shakes, slides, or turns the camera costs control and makes some players ill, so moving the camera is a choice for each game. The scene, interface, sound, and controller can carry the same message.

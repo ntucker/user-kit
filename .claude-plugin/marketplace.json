@@ -17,6 +17,10 @@
       "source": "./packs/web"
     },
     {
+      "name": "user-kit-gamedev",
+      "source": "./packs/gamedev"
+    },
+    {
       "name": "factory",
       "source": "./factory"
     },
