@@ -476,6 +476,30 @@ def must_wait(mine: dict, now: dict, conf: dict, here: bool) -> str:
     return "; ".join(why)
 
 
+def take_turn(item: str, names: list[str], session: dict) -> dict | None:
+    """The item's entry in the line for its places; None when it holds them already."""
+    with state() as now:
+        for job in now["jobs"] + now["queue"]:  # what the item left open belongs to this session now
+            if job["item"] == item:
+                job["session"] = session
+                job.pop("sessionGoneSince", None)
+        held = next((p for p in now["places"] if p["item"] == item), None)
+        if held and set(names) <= set(held["needs"]):
+            held["session"] = session  # the session came back, or a new one took the item over
+            held.pop("sessionGoneSince", None)
+            return None
+        # needing more, it gives everything back first, so two items can never each hold what the other needs
+        now["places"] = [p for p in now["places"] if p["item"] != item]
+        turn = next((t for t in now["waiting"] if t["item"] == item), None)
+        if turn and turn["needs"] == names:
+            turn.update(waiter=me(), session=session)
+        else:
+            now["waiting"] = [t for t in now["waiting"] if t["item"] != item]
+            turn = {"item": item, "needs": names, "ticket": ticket(now), "session": session, "waiter": me()}
+            now["waiting"].append(turn)
+    return turn
+
+
 def gate(item: str, needs: list[str], session: dict | None) -> None:
     conf = config()
     names = limited(needs, conf)
@@ -486,27 +510,11 @@ def gate(item: str, needs: list[str], session: dict | None) -> None:
         raise Refused("found no agent session above this command: pass --session-pid with the process that does the work")
     if not alive(session):
         raise Refused(f"process {session['pid']} is not running: a place belongs to a live session")
+    turn = take_turn(item, names, session)
+    if turn is None:
+        print(f"{item} already holds {', '.join(names)}: go ahead")
+        return
     told = None
-    with state() as now:
-        for job in now["jobs"] + now["queue"]:  # what the item left open belongs to this session now
-            if job["item"] == item:
-                job["session"] = session
-                job.pop("sessionGoneSince", None)
-        held = next((p for p in now["places"] if p["item"] == item), None)
-        if held and set(names) <= set(held["needs"]):
-            held["session"] = session  # the session came back, or a new one took the item over
-            held.pop("sessionGoneSince", None)
-            print(f"{item} already holds {', '.join(held['needs'])}: go ahead")
-            return
-        # needing more, it gives everything back first, so two items can never each hold what the other needs
-        now["places"] = [p for p in now["places"] if p["item"] != item]
-        turn = next((t for t in now["waiting"] if t["item"] == item), None)
-        if turn and turn["needs"] == names:
-            turn.update(waiter=me(), session=session)
-        else:
-            now["waiting"] = [t for t in now["waiting"] if t["item"] != item]
-            turn = {"item": item, "needs": names, "ticket": ticket(now), "session": session, "waiter": me()}
-            now["waiting"].append(turn)
     while True:
         conf = config()
         here = person_is_here(conf)
