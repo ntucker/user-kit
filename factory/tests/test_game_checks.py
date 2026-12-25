@@ -49,7 +49,7 @@ class PlanTest(unittest.TestCase):
             commit = path.partition("head_sha=")[2].partition("&")[0]
             return {"workflow_runs": [{"id": commit}] if commit in self.captures else []}
         run = path.split("/")[2]
-        return {"artifacts": [{"name": self.captures[run], "expired": False}]}
+        return {"artifacts": [{"name": name, "expired": False} for name in self.captures[run].split()]}
 
     def write(self, name, text="x"):
         path = self.repo / name
@@ -89,7 +89,7 @@ class PlanTest(unittest.TestCase):
 
     def test_the_description_must_name_scenarios_that_exist(self):
         self.commit("Content/a.uasset")
-        for body, words in (("", "needs a line"), ("Scenarios: nope", "no Scenarios/nope.json"), ("Scenarios: none", "reason"), ("Scenarios: none, flight", "stands alone"), ("Scenarios: none-flight", "no Scenarios/none-flight.json"), ("Scenarios: flight\nScenarios: start", "more than one"), ("Scenarios: ../../x", "not a scenario name"), *((example, "needs a line") for example in ("```\nScenarios: none (docs only)\n```", "~~~\nScenarios: none (docs only)", "> Scenarios: none (quoted)", "    Scenarios: none (indented)", "- Scenarios: none (a bullet)"))):
+        for body, words in (("", "needs a line"), ("Scenarios: nope", "no Scenarios/nope.json"), ("Scenarios: none", "reason"), ("Scenarios: none, flight", "stands alone"), ("Scenarios: none-flight", "no Scenarios/none-flight.json"), ("Scenarios: flight\nScenarios: start", "more than one"), ("<!--\nScenarios: none (never closed)", "needs a line"), ("````\n```\nScenarios: none (docs only)\n````", "needs a line"), ("Scenarios: ../../x", "not a scenario name"), *((example, "needs a line") for example in ("```\nScenarios: none (docs only)\n```", "~~~\nScenarios: none (docs only)", "> Scenarios: none (quoted)", "    Scenarios: none (indented)", "- Scenarios: none (a bullet)"))):
             self.body = body
             self.refused(words)
         self.body = "<!-- Scenarios: none (an example) -->\n**Scenarios:** `flight`, start\r\nmore"
@@ -100,7 +100,7 @@ class PlanTest(unittest.TestCase):
     def test_a_capture_outlives_only_changes_that_cannot_affect_it(self):
         self.body = "Scenarios: flight, start"
         first = self.commit("Content/a.uasset")
-        self.captures = {first: "evidence-flight+start"}
+        self.captures = {first: "passed-editor evidence-flight+start"}
         self.commit("README.md")
         found = self.plan()
         self.assertEqual((found["scenarios"], found["reused"], found["engine"]), ([], {"flight": first, "start": first}, False))
@@ -113,6 +113,16 @@ class PlanTest(unittest.TestCase):
             found = self.plan()
         self.assertEqual((found["scenarios"], found["reused"]), (["flight"], {"start": first}))
         self.assertTrue(found["engine"] and found["game_target"])
+
+    def test_the_same_game_is_not_built_twice(self):
+        self.body = "Scenarios: none (only a log line changed)"
+        first = self.commit("Source/Game/Ship.cpp")
+        self.captures = {first: "passed-editor"}
+        self.assertTrue(self.plan()["game_target"], "only the editor has compiled")
+        self.captures = {first: "passed-game"}
+        self.assertFalse(self.plan()["engine"])
+        self.commit("Content/a.uasset")
+        self.assertTrue(self.plan()["engine"])
 
 
 class UnrealTest(unittest.TestCase):
@@ -197,6 +207,12 @@ class UnrealTest(unittest.TestCase):
                 self.assertEqual((builds / "good.txt").read_text(), first["commit"])
             speed["result"] = None
             fixed = a_night(10.1)
+            with mock.patch.object(unreal, "play", lambda *_: {"frameMsP95": None}):
+                self.assertIn("no frameMsP95", night.measure(builds / first["commit"], builds / first["commit"], {}, "flight", out)["unfinished"])
+            self.assertEqual(list(builds.glob("unfinished-*")), [])
+            (project / "Scenarios/flight.json").unlink()
+            with self.assertRaisesRegex(unreal.Failed, "nothing was played"):
+                a_night(4)
         self.assertFalse(fixed["scenarios"]["flight"]["speed"]["slower"])
         self.assertEqual(fixed["since"], first["commit"], "it compares with the last good build, not the slower one")
         self.assertEqual(len(fixed["merges"]), 5)

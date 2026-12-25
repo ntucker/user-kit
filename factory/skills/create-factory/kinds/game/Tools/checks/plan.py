@@ -22,7 +22,7 @@ from pathlib import Path
 
 REACH = Path(__file__).with_name("reach.json")
 LINE = re.compile(r"^[*_]*Scenarios:[*_ \t]*(\S.*?)\s*$", re.M | re.I)
-NOT_SAID = re.compile(r"<!--.*?-->|^ {0,3}(```|~~~).*?(?:^ {0,3}\1|\Z)", re.M | re.S)  # comments and code
+NOT_SAID = re.compile(r"<!--.*?(?:-->|\Z)|^ {0,3}(`{3,}|~{3,}).*?(?:^ {0,3}\1|\Z)", re.M | re.S)  # comments and code
 NAME = re.compile(r"^[a-z0-9][a-z0-9-]*$")
 WORKFLOW = "game.yml"
 NATIVE = ("Source/*", "Rules/*", "Plugins/*/Source/*", "*.uproject", "*.uplugin")
@@ -65,39 +65,45 @@ def git(checkout: Path, *args: str) -> str:
     return subprocess.run(["git", "-c", "core.quotePath=false", *args], cwd=checkout, check=True, capture_output=True, text=True).stdout
 
 
-def changed(checkout: Path, since: str, to: str = "HEAD", dots: str = "...") -> list[str]:
+def changed(checkout: Path, since: str, dots: str = "...") -> list[str]:
     # both names of a renamed file count
-    return git(checkout, "diff", "--no-renames", "--name-only", f"{since}{dots}{to}").splitlines()
+    return git(checkout, "diff", "--no-renames", "--name-only", f"{since}{dots}HEAD").splitlines()
 
 
 def api(path: str) -> list | dict:
     return json.loads(subprocess.run(["gh", "api", path], check=True, capture_output=True, text=True).stdout)
 
 
-def captures_at(repo: str, commit: str) -> dict[str, int]:
-    """Scenarios captured at `commit`, with the run that holds each. The workflow names the artifact
-    `evidence-<scenario>+<scenario>` and uploads it only when the build, the tests and every one of them passed."""
-    found = {}
-    for run in api(f"repos/{repo}/actions/workflows/{WORKFLOW}/runs?head_sha={commit}&event=pull_request_target&per_page=100")["workflow_runs"]:
-        for artifact in api(f"repos/{repo}/actions/runs/{run['id']}/artifacts?per_page=100")["artifacts"]:
-            if artifact["name"].startswith("evidence-") and not artifact["expired"]:
-                found.update(dict.fromkeys(artifact["name"].removeprefix("evidence-").split("+"), run["id"]))
-    return found
+def artifacts_at(repo: str, commit: str) -> dict[str, int]:
+    """What the workflow's runs at `commit` left, by name, with the run that holds each. `passed-editor` or
+    `passed-game` means that this target compiled and the tests passed, and `evidence-<scenario>+<scenario>`
+    that each of those was captured too."""
+    runs = api(f"repos/{repo}/actions/workflows/{WORKFLOW}/runs?head_sha={commit}&event=pull_request_target&per_page=100")["workflow_runs"]
+    return {
+        artifact["name"]: run["id"]
+        for run in runs
+        for artifact in api(f"repos/{repo}/actions/runs/{run['id']}/artifacts?per_page=100")["artifacts"]
+        if not artifact["expired"]
+    }
 
 
-def earlier_captures(repo: str, checkout: Path, base: str, scenarios: list[str], reach: dict) -> tuple[dict[str, int], bool]:
+def earlier_runs(repo: str, checkout: Path, base: str, scenarios: list[str], native: bool, reach: dict) -> tuple[dict[str, int], bool]:
     """Runs that captured a scenario at this commit, or at one since which nothing it shows could change;
-    and whether one of them also proves that this commit compiles and passes its tests."""
+    and whether one proves that this game compiles and passes its tests."""
     found, open_ones, proven = {}, set(scenarios), False
+    proofs = {"passed-game"} if native else {"passed-game", "passed-editor"}
     for commit in git(checkout, "rev-list", "--first-parent", f"{base}..HEAD").split():
         since = changed(checkout, commit, dots="..")
         open_ones = {name for name in open_ones if not affecting(since, reach, name)}
-        if not open_ones:  # then no older commit counts either
+        may_prove = not proven and not affecting(since, reach)
+        if not open_ones and not may_prove:  # then no older commit counts either
             break
-        held = {name: run for name, run in captures_at(repo, commit).items() if name in open_ones}
-        proven = proven or bool(held) and not affecting(since, reach)
-        found |= held
-        open_ones -= held.keys()
+        artifacts = artifacts_at(repo, commit)
+        proven = proven or (may_prove and not proofs.isdisjoint(artifacts))
+        for artifact, run in artifacts.items():
+            if artifact.startswith("evidence-"):
+                found |= {name: run for name in artifact.removeprefix("evidence-").split("+") if name in open_ones}
+        open_ones -= found.keys()
     return found, proven
 
 
@@ -113,10 +119,11 @@ def plan(repo: str, number: int, checkout: Path) -> dict:
     for name in names:
         if not (checkout / "Scenarios" / f"{name}.json").is_file():
             raise Refused(f"there is no Scenarios/{name}.json")
-    result["reused"], proven = earlier_captures(repo, checkout, base, names, reach)
+    native = any(matches(p, NATIVE) for p in paths)
+    result["reused"], proven = earlier_runs(repo, checkout, base, names, native, reach)
     result["scenarios"] = [name for name in names if name not in result["reused"]]
     result["engine"] = bool(result["scenarios"]) or not proven
-    result["game_target"] = result["engine"] and any(matches(p, NATIVE) for p in paths)
+    result["game_target"] = result["engine"] and native
     return result
 
 

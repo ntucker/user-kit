@@ -50,7 +50,7 @@ In the repository's own copies, since the shared text fits an app:
 - `PROJECTS.md`, "This repository": the required checks are `Game` and `Cursor Bugbot`; the PR preview is none; `Tools/checks/` waits for the person besides autoland's paths; the resource computer, second reviewer and idea review have the answers from above. Add the line `- Game work and its review: read [Game process](.agents/projects/game.md).`
 - `PROJECTS.md`, "PR descriptions": replace the line on visible UI changes with "A change that can be seen or heard names its scenarios ([Game process](.agents/projects/game.md))."
 - `PROJECTS.md`, "Roles and models", and `.agents/projects/setup.md`, steps 4 and 5: the game pack, `user-kit-gamedev`, in place of the web pack.
-- `.agents/projects/setup.md`: add a last step, "7. Finish with Project setup in [Game process](game.md)."
+- `.agents/projects/setup.md`: add a last step, "8. Finish with Project setup in [Game process](game.md)."
 - `docs/contributing-with-claude.md`: the same pack in the setup script.
 
 ## In the pull request

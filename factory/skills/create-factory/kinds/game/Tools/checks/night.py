@@ -2,11 +2,12 @@
 """The night run: package the default branch, play every scenario, compare speed.
 
     python night.py --project <checkout> --builds <folder that keeps the packages of all games>
+    python night.py --project <checkout> --builds <the same folder> --package-only
 
-Each package is `<builds>/<game>/<commit>`. `good.txt` beside them names the last one that played every
-scenario without getting slower, which is what the next night compares with. Writes `report.json` and
-`report.md` to --out, also when it failed. Exits 0 even when the game got worse: the report says so,
-and a worker reads it. Exits 1 when it could not look.
+Each package is `<builds>/<game>/<commit>`. Beside them, `latest.txt` names the newest, and `good.txt`
+the last one that played every scenario without getting slower, which the next night compares with.
+Writes `report.json` and `report.md` to --out, also when it failed. Exits 0 even when the game got
+worse: the report says so, and a worker reads it. Exits 1 when it could not look.
 """
 
 from __future__ import annotations
@@ -18,6 +19,7 @@ import shutil
 import statistics
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 import placeholders
@@ -55,9 +57,9 @@ def measure(old: Path, new: Path, scenario: dict, name: str, out: Path) -> dict:
     times: dict[str, list[float]] = {"old": [], "new": []}
     for i, which in enumerate(order(ROUNDS)):
         game = game_of(old if which == "old" else new)
-        result = unreal.play([game], scenario, name, game.parent, out / "speed" / f"{name}-{i}-{which}", [], kind="picture")
-        if "frameMsP95" not in result:
-            return {"note": f"{game.parent.parent.name[:9]} wrote no frameMsP95"}
+        result = unreal.play([game], scenario, name, game.parent, out / "speed" / f"{name}-{i}-{which}", [])
+        if result.get("frameMsP95") is None:
+            return {"unfinished": f"{game.parent.parent.name[:9]} wrote no frameMsP95"}
         times[which].append(result["frameMsP95"])
     return verdict(times)
 
@@ -76,18 +78,43 @@ def read_commit(file: Path, project: Path, builds: Path) -> str | None:
 
 def compare(project: Path, builds: Path, out: Path, name: str, before: str, commit: str) -> dict:
     """One scenario's speed beside the last good package's, or why that is not known."""
-    again = [sys.executable, __file__, "--measure", name, "--project", project, "--builds", builds.parent, "--out", out, "--old", before, "--new", commit]
+    again = [sys.executable, __file__, "--measure", name, "--project", project, "--out", out, "--old", builds / before, "--new", builds / commit]
     code = subprocess.run([sys.executable, unreal.COMPUTER, "run", "--kind", "measure", "--alone", "--", *again]).returncode
     if code:
         return {"unfinished": NOT_MEASURED.get(code, f"the comparison ended with {code}")}
     return json.loads((out / f"{name}-speed.json").read_text())
 
 
-def drop_old(builds: Path, keep: set[str]) -> None:
+def make_package(project: Path, builds: Path, commit: str, log: Path) -> None:
+    """Package the checkout. It gets its name when it is whole, so a person and a night that package at the
+    same time can't take each other's away."""
+    unfinished, package = builds / f"unfinished-{os.getpid()}", builds / commit
+    unreal.empty(unfinished)
+    uproject = unreal.project_file(project)
+    unreal.package(uproject, unreal.engine_of(uproject), unfinished, log)
+    (unfinished / "built.json").write_text(json.dumps({"commit": commit}))
+    if (package / "built.json").exists():  # someone else was faster, and it may be played right now
+        return unreal.empty(unfinished)
+    unreal.empty(package)
+    for left in range(30, -1, -1):
+        try:
+            unfinished.rename(package)
+            break
+        except PermissionError:  # on Windows, while a virus scanner still reads the new files
+            if not left:
+                raise
+            time.sleep(1)
+    (builds / "latest.txt").write_text(commit)
+
+
+def drop_old(builds: Path, keep: set[str | None]) -> None:
     packages = sorted((p for p in builds.iterdir() if (p / "built.json").is_file()), key=lambda p: p.stat().st_mtime)
     for package in packages[:-KEEP]:
         if package.name not in keep:
             shutil.rmtree(package, ignore_errors=True)
+    for left in builds.glob("unfinished-*"):
+        if time.time() - left.stat().st_mtime > 86400:  # its night was cut off
+            shutil.rmtree(left, ignore_errors=True)
 
 
 def play_and_compare(project: Path, builds: Path, out: Path, path: Path, before: str | None, commit: str) -> dict:
@@ -99,7 +126,7 @@ def play_and_compare(project: Path, builds: Path, out: Path, path: Path, before:
         return {"played": False, "why": str(error)}
     if not scenario.get("measure"):
         return {"played": True}
-    if "frameMsP95" not in result:
+    if result.get("frameMsP95") is None:
         return {"played": False, "why": "it has `measure`, but its result.json has no frameMsP95"}
     if before in (None, commit):
         return {"played": True}
@@ -110,29 +137,27 @@ def look(project: Path, builds: Path, out: Path, report: dict) -> None:
     """Fill `report` step by step, so that what was found before a failure is in it."""
     commit = report["commit"] = unreal.commit_of(project)
     report["placeholders"] = placeholders.lines(project)
-    latest, good, package = builds / "latest.txt", builds / "good.txt", builds / commit
+    good, package = builds / "good.txt", builds / commit
     # `checked` says that a night saw everything play: until then, each night plays the package again
     built = json.loads((package / "built.json").read_text()) if (package / "built.json").exists() else None
     if built and built.get("checked"):
         report["note"] = "nothing has merged since the last run, which played and compared everything"
         return
     if not built:
-        unreal.empty(package)
-        uproject = unreal.project_file(project)
-        unreal.package(uproject, unreal.engine_of(uproject), package, out / "package.log")
-        (package / "built.json").write_text(json.dumps({"commit": commit}))
-    latest.write_text(commit)
+        make_package(project, builds, commit, out / "package.log")
     before = read_commit(good, project, builds)
     report["since"], report["merges"] = before, newest_first(project, before)
     for path in sorted((project / "Scenarios").glob("*.json")):
         report["scenarios"][path.stem] = play_and_compare(project, builds, out, path, before, commit)
+    if not report["scenarios"]:
+        raise unreal.Failed("Scenarios/ is empty, so nothing was played")
     found = report["scenarios"].values()
     speeds = [each.get("speed", {}) for each in found]
     if all(each["played"] for each in found) and not any("unfinished" in speed for speed in speeds):
         (package / "built.json").write_text(json.dumps({"commit": commit, "checked": True}))
         if not any(speed.get("slower") for speed in speeds):
             good.write_text(commit)
-    drop_old(builds, {commit, before or commit})
+    drop_old(builds, {commit, before})
 
 
 def as_text(report: dict) -> str:
@@ -147,7 +172,7 @@ def as_text(report: dict) -> str:
         if "ratio" in speed:
             told += f"; frame time {speed['oldMs']} to {speed['newMs']} ms" + (" (SLOWER)" if speed["slower"] else "")
         elif speed:
-            told += "; speed not compared: " + (speed.get("unfinished") or speed["note"])
+            told += "; speed not compared: " + (speed["unfinished"])
         lines.append(f"- {name}: {told}")
     if report["placeholders"]:
         lines += ["", "Placeholders left:", *(f"- {each}" for each in report["placeholders"])]
@@ -161,30 +186,32 @@ def main() -> int:
     parser.add_argument("--project", required=True, type=Path)
     parser.add_argument("--builds", type=Path, default=Path(os.environ.get("GAME_BUILDS") or Path.home() / "GameBuilds"))
     parser.add_argument("--out", type=Path, default=Path("night"))
-    parser.add_argument("--measure", help=argparse.SUPPRESS)
-    parser.add_argument("--old", help=argparse.SUPPRESS)
-    parser.add_argument("--new", help=argparse.SUPPRESS)
+    parser.add_argument("--package-only", action="store_true", help="package it for Tools/play_latest.ps1, and play nothing")
+    for hidden in ("--measure", "--old", "--new"):  # for `compare`
+        parser.add_argument(hidden, help=argparse.SUPPRESS)
     args = parser.parse_args()
     project, out = args.project.resolve(), args.out.resolve()
+    if args.measure:
+        result = measure(Path(args.old), Path(args.new), unreal.read_scenario(project, args.measure), args.measure, out)
+        (out / f"{args.measure}-speed.json").write_text(json.dumps(result))
+        return 0
     report: dict = {"commit": None, "scenarios": {}, "placeholders": []}
     code = 0
+    out.mkdir(parents=True, exist_ok=True)
     try:
         # a folder per game, since packages are named by commit and old ones are deleted
         builds = args.builds.resolve() / unreal.project_file(project).stem
-        for folder in (builds, out):
-            folder.mkdir(parents=True, exist_ok=True)
-        if args.measure:
-            scenario = unreal.read_scenario(project, args.measure)
-            result = measure(builds / args.old, builds / args.new, scenario, args.measure, out)
-            (out / f"{args.measure}-speed.json").write_text(json.dumps(result))
+        builds.mkdir(parents=True, exist_ok=True)
+        if args.package_only:
+            make_package(project, builds, unreal.commit_of(project), out / "package.log")
             return 0
         look(project, builds, out, report)
     except Exception as error:  # a night without a report would look like a quiet one
-        if args.measure:
-            raise
         report["failed"] = str(error) if isinstance(error, unreal.Failed) else repr(error)
         print(f"::error::{report['failed'].splitlines()[0]}")
         code = 1
+    if args.package_only:
+        return code
     (out / "report.json").write_text(json.dumps(report, indent=1), encoding="utf-8")
     (out / "report.md").write_text(as_text(report), encoding="utf-8")
     print(as_text(report))

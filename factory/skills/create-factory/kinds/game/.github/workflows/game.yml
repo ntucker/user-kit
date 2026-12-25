@@ -36,7 +36,8 @@ jobs:
           path: game
       - uses: actions/checkout@v6
         with:
-          ref: ${{ github.event.repository.default_branch }}
+          ref: ${{ github.workflow_sha }} # one version of the checks for the whole run
+          persist-credentials: false
           path: judge
       - id: plan
         env:
@@ -78,11 +79,19 @@ jobs:
         run: git clean -ffdx -e Intermediate -e Binaries -e DerivedDataCache; exit $LASTEXITCODE
       - uses: actions/checkout@v6
         with:
-          ref: ${{ github.event.repository.default_branch }}
+          ref: ${{ github.workflow_sha }} # one version of the checks for the whole run
+          persist-credentials: false
           path: judge
       # RUNNER_TEMP is empty when a job starts, so nothing here comes from another pull request
       - run: python judge/Tools/checks/unreal.py build --project game --out $env:RUNNER_TEMP/results ${{ needs.plan.outputs.game_target == 'true' && '--game-target' || '' }}
       - run: python judge/Tools/checks/unreal.py test --project game --out $env:RUNNER_TEMP/results
+      # so that a later run of the same game, such as after a new description, can skip all this
+      - uses: actions/upload-artifact@v6
+        with:
+          name: passed-${{ needs.plan.outputs.game_target == 'true' && 'game' || 'editor' }}
+          path: ${{ runner.temp }}/results/tests/index.json
+          retention-days: 30
+          overwrite: true
       # every scenario in one job, since another runner's folder would compile everything again
       - if: needs.plan.outputs.scenarios != '[]'
         env:

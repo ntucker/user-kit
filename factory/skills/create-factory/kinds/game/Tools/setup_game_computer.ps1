@@ -55,9 +55,11 @@ foreach ($tool in $tools) {
 }
 if (Find-Command 'git-lfs') {
     # without these filters a checkout holds small text files in place of the assets
-    if (git config --get filter.lfs.process) { Show 'found' 'Git LFS filters' '' }
-    elseif ($Install) { git lfs install | Out-Host; Show $(if ($LASTEXITCODE) { 'failed' } else { 'installed' }) 'Git LFS filters' 'git lfs install' }
-    else { Show 'recommended' 'Git LFS filters' 'off; -Install turns them on' }
+    $on = git -C $project config --get filter.lfs.process
+    $go = $Install -and !$on -and (($Yes -contains 'lfs') -or (Read-Host 'Git LFS filters: off. Turn them on for this repository? [y/N]') -match '^y')
+    if ($on) { Show 'found' 'Git LFS filters' '' }
+    elseif ($go) { git -C $project lfs install --local | Out-Host; Show $(if ($LASTEXITCODE) { 'failed' } else { 'installed' }) 'Git LFS filters' 'for this repository; run `git lfs pull` if its assets are small text files' }
+    else { Show 'recommended' 'Git LFS filters' 'off; -Install -Yes lfs' }
 }
 
 # --- the compiler: its license is the person's to accept ---
@@ -101,8 +103,8 @@ $long = (Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Control\FileSystem' -E
 if ($long -eq 1) { Show 'found' 'Long paths' 'on' }
 else { Show 'recommended' 'Long paths' 'off'; $script:left += 'Turn on long paths (https://learn.microsoft.com/windows/win32/fileio/maximum-file-path-limitation), or keep checkouts near the root of a drive.' }
 
-$computer = Join-Path $HOME '.factory-computer\computer.json'
-if (Test-Path $computer) { Show 'found' 'computer command' $computer }
+$computer = if ($env:COMPUTER_HOME) { $env:COMPUTER_HOME } else { Join-Path $HOME '.factory-computer' }
+if ((Test-Path "$computer\computer.py") -and (Test-Path "$computer\computer.json")) { Show 'found' 'computer command' $computer }
 else { Show 'recommended' 'computer command' 'run `computer.py setup` from the factory plugin (its computer.md says how)' }
 
 $gh = Find-Command 'gh'
@@ -137,7 +139,7 @@ if ($Runner -gt 0) {
         $task = "GitHub runner $($Repository -replace '/', '-') $i"
         $action = New-ScheduledTaskAction -Execute "$folder\run.cmd" -WorkingDirectory $folder
         $trigger = New-ScheduledTaskTrigger -AtLogOn -User "$env:USERDOMAIN\$env:USERNAME"
-        $settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -ExecutionTimeLimit ([TimeSpan]::Zero) -RestartCount 99 -RestartInterval (New-TimeSpan -Minutes 1)
+        $settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit ([TimeSpan]::Zero) -RestartCount 99 -RestartInterval (New-TimeSpan -Minutes 1)
         Register-ScheduledTask -TaskName $task -Action $action -Trigger $trigger -Settings $settings -Force | Out-Null
         if ((Get-ScheduledTask -TaskName $task).State -ne 'Running') { Start-ScheduledTask -TaskName $task }
         Show 'installed' "Runner $i" $folder

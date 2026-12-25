@@ -16,16 +16,17 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       private: ${{ steps.look.outputs.private }}
+      branch: ${{ steps.look.outputs.branch }}
     steps:
       - id: look
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh api "repos/$GITHUB_REPOSITORY" --jq '"private=\(.private)"' >> "$GITHUB_OUTPUT"
+        run: gh api "repos/$GITHUB_REPOSITORY" --jq '"private=\(.private)\nbranch=\(.default_branch)"' >> "$GITHUB_OUTPUT"
 
   night:
     needs: private
     # another branch would replace the packages that later nights compare with
-    if: needs.private.outputs.private == 'true' && github.ref_name == github.event.repository.default_branch
+    if: needs.private.outputs.private == 'true' && github.ref_name == needs.private.outputs.branch
     runs-on: [self-hosted, windows, unreal]
     timeout-minutes: 720
     defaults:

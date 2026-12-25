@@ -4,7 +4,6 @@
     python unreal.py build --project <checkout> [--game-target]
     python unreal.py test --project <checkout> --out <folder>
     python unreal.py capture <scenario> --project <checkout> --out <folder>
-    python unreal.py package --project <checkout> --out <folder>
 
 A scenario is `Scenarios/<name>.json`: {"size": [width, height], "minutes": <longest it may run>}.
 The game plays it when started with `-Scenario=<name> -CaptureDir=<folder>`: it runs at a fixed step
@@ -26,6 +25,7 @@ import time
 from pathlib import Path
 
 COMPUTER = Path(os.environ.get("COMPUTER_HOME") or Path.home() / ".factory-computer") / "computer.py"
+START_UP = 60  # minutes a game may need before its scenario begins: the first run compiles all shaders
 TOO_LONG = 124  # what `computer run --minutes` exits with
 QUIET = ["-unattended", "-nopause", "-nosplash", "-NoSound", "-NoEpicPortal"]
 
@@ -128,12 +128,12 @@ def judge_capture(folder: Path, scenario: str) -> dict:
     return {**result, "pictures": pictures}
 
 
-def play(program: list, scenario: dict, name: str, cwd: Path, folder: Path, extra: list[str], kind: str = "picture") -> dict:
+def play(program: list, scenario: dict, name: str, cwd: Path, folder: Path, extra: list[str]) -> dict:
     empty(folder)
     folder.mkdir(parents=True)
     width, height = scenario["size"]
     command = [*program, f"-Scenario={name}", f"-CaptureDir={folder}", f"-ResX={width}", f"-ResY={height}", "-ForceRes", *QUIET, *extra]
-    code = run(kind, command, cwd, folder / "game.log", scenario["minutes"] + 60)
+    code = run("picture", command, cwd, folder / "game.log", START_UP + scenario["minutes"])
     if code:
         raise Failed(f"{name} ended with {code}:\n{tail(folder / 'game.log')}")
     return judge_capture(folder, name)
@@ -161,16 +161,15 @@ def capture(uproject: Path, engine: Path, out: Path, name: str) -> str:
     return f"{name}: {len(result['pictures'])} pictures"
 
 
-def package(uproject: Path, engine: Path, out: Path, log: Path) -> str:
+def package(uproject: Path, engine: Path, out: Path, log: Path) -> None:
     command = [engine / "Engine/Build/BatchFiles/RunUAT.bat", "BuildCookRun", "-WaitForUATMutex", f"-project={uproject}", "-noP4", "-platform=Win64", "-clientconfig=Development", "-build", "-cook", "-stage", "-pak", "-archive", f"-archivedirectory={out}", "-utf8output"]
     if run("package", command, uproject.parent, log, 240) or "BUILD SUCCESSFUL" not in log.read_text(encoding="utf-8", errors="replace"):
         raise Failed(f"the package failed:\n{tail(log)}")
-    return f"packaged into {out}"
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("do", choices=("build", "test", "capture", "package"))
+    parser.add_argument("do", choices=("build", "test", "capture"))
     parser.add_argument("scenario", nargs="?")
     parser.add_argument("--project", required=True, type=Path)
     parser.add_argument("--out", type=Path, default=Path("results"))
@@ -185,10 +184,8 @@ def main() -> int:
             print("it compiles")
         elif args.do == "test":
             print(test(uproject, engine, out))
-        elif args.do == "capture":
-            print(capture(uproject, engine, out, args.scenario))
         else:
-            print(package(uproject, engine, out, out.with_name(out.name + ".log")))
+            print(capture(uproject, engine, out, args.scenario))
     except Failed as error:
         print(f"::error::{str(error).splitlines()[0]}")
         print(error)

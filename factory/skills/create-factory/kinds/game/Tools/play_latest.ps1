@@ -35,11 +35,8 @@ if ($newest -ne $commit) {
         if (!(Test-Path $fresh)) { git -C $project worktree add --detach $fresh $newest }
         git -C $fresh checkout --quiet --detach --force $newest
         if ($LASTEXITCODE) { throw "Could not check out $newest in $fresh" }
-        $out = Join-Path $builds $newest
-        python (Join-Path $fresh 'Tools\checks\unreal.py') package --project $fresh --out $out
-        if ($LASTEXITCODE) { throw 'The package failed.' }
-        Set-Content (Join-Path $out 'built.json') "{`"commit`": `"$newest`"}" -Encoding ascii
-        Set-Content $latestFile $newest -Encoding ascii -NoNewline
+        python (Join-Path $fresh 'Tools\checks\night.py') --package-only --project $fresh --builds (Split-Path $builds) --out (Join-Path $builds 'log')
+        if ($LASTEXITCODE) { throw "The package failed: see $builds\log\package.log" }
         $commit = $newest
     }
 }
