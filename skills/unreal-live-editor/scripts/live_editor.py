@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """One live Unreal editor per checkout, driven from the command line. Run it from inside the checkout.
 
-    live_editor.py start [--view none|small|full] [--item game/41] [-- <more editor flags>]
+    live_editor.py start [--view none|1280x540] [--item game/41] [-- <more editor flags>]
                                                                       open it, wait until it answers
     live_editor.py call [<toolset> [<tool> [<arguments as JSON>]]]    use a tool; without one, list them
     live_editor.py python <file, or - for stdin>                      run Python inside the editor
@@ -50,8 +50,9 @@ APP = "EditorToolset.EditorAppToolset"
 PYTHON = "editor_toolset.toolsets.python_scripting.PythonScriptingTools"
 LIVE = "LiveCodingToolset.LiveCodingToolset"
 STARTS_PLAY = re.compile(r"(?!.*(?:Is|Stop|End|Get))(?=.*(?:PIE|PlayIn|Simulate))", re.I)
-# width, height, then its peak in MiB: memory and GPU memory. Measured in one game at UE 5.9.
-VIEWS = {"none": (0, 0, 7168, 0), "small": (1280, 540, 16384, 6144), "full": (5120, 2160, 17664, 10240)}
+ADDRESS_KEEP = 60  # minutes an editor stays after `address`, for calls this script can't see
+VIEW = "1280x540"
+NO_VIEW_MIB = 7168  # memory at its peak when it draws nothing; with a picture, the computer's own number for editors
 # a server that every editor on the computer shares, though one of them started it
 FOR_ALL = ("zenserver.exe",)
 BUSY = "another `start` is at work in this checkout, or its editor is just closing"
@@ -436,13 +437,18 @@ def engine_of(project: Path) -> Path:
 
 def editor_command(place: Place, args: argparse.Namespace) -> list[str] | str:
     program = args.editor or engine_of(place.project) / "Engine/Binaries/Win64/UnrealEditor.exe"
-    width, height, *_ = VIEWS[args.view]
-    draw = ["-RenderOffscreen", "-Windowed", f"-ResX={width}", f"-ResY={height}"] if width else ["-NullRHI"]
+    if args.view == "none":
+        draw = ["-NullRHI"]
+    else:
+        width, height = args.view.split("x")
+        draw = ["-RenderOffscreen", "-Windowed", f"-ResX={width}", f"-ResY={height}"]
+    own = "-ExecCmds="  # Unreal reads this flag once, so the project's commands join these
+    commands = [f"t.MaxFPS {args.max_fps}", *(flag[len(own):] for flag in args.flags if flag.startswith(own))]
     flags = [
         "-unattended", "-NoSplash", "-NoSound", "-NoEpicPortal",
         "-NoTraceServer", "-UDPMESSAGING_TRANSPORT_ENABLE=0",  # what editors side by side would share
         f"-UserDir={place.folder / 'User'}", f"-abslog={place.log}", f"-ModelContextProtocolPort={args.port}",
-        f"-ExecCmds=t.MaxFPS {args.max_fps}", *draw, *args.flags,
+        own + ",".join(commands), *draw, *(flag for flag in args.flags if not flag.startswith(own)),
     ]
     if not WINDOWS:
         return [str(program), str(place.project), *flags]
@@ -458,8 +464,12 @@ def watch_command(args: argparse.Namespace, port: int) -> list[str]:
     watch += [*(["--editor", args.editor] if args.editor else []), "--", *args.flags]
     if not (SHARED / "computer.json").exists():
         return watch
-    _, _, memory, gpu = VIEWS[args.view]
-    job = [sys.executable, str(SHARED / "computer.py"), "run", "--kind", "editor", "--memory-mib", str(memory), "--gpu-mib", str(gpu)]
+    memory, gpu = args.memory_mib, args.gpu_mib
+    if args.view == "none":
+        memory, gpu = NO_VIEW_MIB if memory is None else memory, gpu or 0
+    job = [sys.executable, str(SHARED / "computer.py"), "run", "--kind", "editor"]
+    for flag, size in (("--memory-mib", memory), ("--gpu-mib", gpu)):
+        job += [] if size is None else [flag, str(size)]
     job += ["--reclaim", json.dumps([*this, "reclaim"]), *(["--item", args.item] if args.item else [])]
     return [*job, "--", *watch]
 
@@ -490,6 +500,8 @@ def start_alone(place: Place, args: argparse.Namespace) -> str:
     while alive(state.get("watcher"), state.get("watcherStarted")):
         if alive(state.get("pid"), state.get("started")):
             if state.get("ready"):
+                if args.view not in (None, state["view"]):
+                    raise Failed(f"already open, with --view {state['view']}: `stop` it first, or use it as it is")
                 return "Already open."
             break
         if time.time() > until:
@@ -506,6 +518,7 @@ def start_alone(place: Place, args: argparse.Namespace) -> str:
             quit_editor(place, state)
         except NoAnswer:
             raise Failed("the last editor is still open and doesn't answer. `stop --lose-unsaved` ends it") from None
+    args.view = args.view or VIEW
     port = args.port or place.port()
     with socket.socket() as probe:
         if probe.connect_ex(("127.0.0.1", port)) == 0:
@@ -569,7 +582,7 @@ def watch_alone(place: Place, args: argparse.Namespace) -> None:
         with compiler_held(place):
             process = subprocess.Popen(editor_command(place, args), cwd=place.project.parent)
             mine, its = times(os.getpid()), times(process.pid)
-            place.save(watcher=os.getpid(), watcherStarted=mine and mine[0], pid=process.pid, started=its and its[0], url=url, ready=False)
+            place.save(watcher=os.getpid(), watcherStarted=mine and mine[0], pid=process.pid, started=its and its[0], url=url, view=args.view, ready=False)
             until = time.time() + READY_WITHIN * MINUTE
             # its server is up before it takes calls, so only a real answer counts
             while not answers(url):
@@ -782,16 +795,24 @@ def minutes(text: str) -> float:
     return value
 
 
+def view(text: str) -> str:
+    if text != "none" and not re.fullmatch(r"[1-9]\d*x[1-9]\d*", text):
+        raise ValueError
+    return text
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     commands = parser.add_subparsers(dest="do", required=True, metavar="command")
     for name in ("start", "watch"):
         each = commands.add_parser(name)
-        each.add_argument("--view", choices=VIEWS, default="small", help="how much it draws: none for code and data, small to see where things are, full to judge a look")
+        each.add_argument("--view", type=view, metavar="none|WIDTHxHEIGHT", help=f"the size of its picture, {VIEW} when not given; none for code and data")
         each.add_argument("--port", type=int)
         each.add_argument("--max-fps", type=int, default=30)
         each.add_argument("--editor", help="the editor program, when it isn't the installed one the project names")
         each.add_argument("--item", help="<project>/<number> of the work item it belongs to")
+        for size in ("--memory-mib", "--gpu-mib"):
+            each.add_argument(size, type=int, help="for the `computer` command: what the editor takes at its peak, when that isn't its number for editors")
         each.add_argument("flags", nargs="*", help="after --: more flags for the editor")
     each = commands.add_parser("call")
     each.add_argument("toolset", nargs="?")
@@ -826,8 +847,8 @@ def main() -> int:
         elif args.do == "address":
             state = place.running()
             # calls that don't come through this script can't be seen, so it must not close for being unused
-            keep(place, float("inf"))
-            said = f"{state['url']}\nIt no longer closes by itself for another job: `stop` it when you are done, or `keep 0`."
+            keep(place, ADDRESS_KEEP)
+            said = f"{state['url']}\nIt counts as in use for {ADDRESS_KEEP} minutes; for longer, use `keep` in time. `stop` it when you are done."
         elif args.do == "opening":
             said = opening(place)
         elif args.do == "status":

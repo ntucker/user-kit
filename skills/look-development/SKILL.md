@@ -44,11 +44,11 @@ These mean something physical is wrong. Go back to the cause, and find a referen
 ## What a picture can prove
 
 - A still shows shape, colour, and material. It can't show shimmer, popping, lag, or whether an effect distracts at speed.
-- A small capture shows where things are. It adds noise and loses fine detail the player would see, so it can't settle a look.
+- A small capture shows where things are. It adds noise and loses fine detail the player would see, so it can't settle a look. A model also pays fewer tokens for it, so it suits every other question.
 - A model that reads a picture shrinks a wide frame first. To judge fine detail, crop that region at full resolution.
 - A before-and-after pair proves something only with the same camera, moment, exposure, and settings.
 - An agent can say that two images differ and how a capture differs from its reference. Whether a look is exciting is the person's call; show them the evidence and say what you are unsure of.
 
 ## Feedback the player must read
 
-A look also carries information. Feedback that shakes, slides, or turns the camera costs control and makes some players ill; the scene, the interface, sound, and the controller can carry the same message.
+A look also carries information. Feedback that shakes, slides, or turns the camera costs control and makes some players ill. The scene, the interface, sound, and the controller can carry the same message, so whether the camera moves is a choice for each game.

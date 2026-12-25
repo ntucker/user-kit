@@ -39,7 +39,7 @@ The same build measures differently from one session to the next. In one game (U
 - Measure both builds in one session, on a computer doing nothing else, with the same scene, camera path, input, and random seed at a fixed step.
 - Alternate them, and swap which goes first each round. A computer that warms up then slows both equally.
 - Play each once before counting, so that caches and shaders are ready.
-- Decide the number of rounds and the rule beforehand. In that game, 6 rounds settled differences of about 3%; for less, 12 rounds. Adding rounds until the answer looks right makes noise look like a result.
+- Decide the number of rounds and the rule beforehand. In that game, 6 rounds were enough when all agreed on a difference of 1% or more; otherwise 12. Adding rounds until the answer looks right makes noise look like a result.
 - Throw a round out for a reason you can name without seeing its times: another program ran, or the hardware throttled. Then drop both builds' halves of it.
 - A difference under 1% isn't worth claiming from frame times. Compare each new build with a kept reference, not with the previous one: ten steps of "within noise" can add up to 10%.
 

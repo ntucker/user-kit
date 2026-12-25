@@ -38,7 +38,7 @@ A loop must join in phase, level, and character. Cut at matching zero crossings 
 - Left and right come cheaply. Front, back, and height need binaural rendering on headphones, and the filters suit some ears better than others.
 - Exactly one stage makes sound binaural or virtual surround. When the game, the operating system, and the headset each do it, direction turns to mush.
 - Apply distance loss and Doppler once, from the real positions. Fake emitter positions break any system that computes reflections from them.
-- Early reflections tell the size and nearness of walls. A long reverb tail adds scale and takes away direction: in one listening test it halved the level difference between the ears for a passing vehicle.
+- Early reflections tell the size and nearness of walls. A long reverb tail adds scale and takes away direction: in one measured render it halved the level difference between the ears for a passing vehicle.
 
 ## Mix
 

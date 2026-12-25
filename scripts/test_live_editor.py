@@ -26,6 +26,8 @@ MINUTE = 0.5
 def pretend_to_be_unreal(arguments: list[str]) -> None:
     flags = dict(a.lstrip("-").replace('"', "").split("=", 1) for a in arguments if "=" in a)
     log = open(flags["abslog"], "a", buffering=1)
+    if "-Mute" in arguments:
+        log = open(os.devnull, "w")
     if "FailToStart" in "".join(arguments):
         sys.exit(3)
     if "-SlowToStart" in arguments:
@@ -142,11 +144,12 @@ class LiveEditor(unittest.TestCase):
         time.sleep(7 * MINUTE)
 
     def test_opens_once_and_closes_saved(self):
-        said = self.start("--", "-MyFlag=two words")
+        said = self.start("--", "-MyFlag=two words", "-ExecCmds=stat fps")
         self.assertIn("Ready", said)
         self.assertIn('"MyFlag": "two words"', self.log())
-        self.assertIn("t.MaxFPS 30", self.log())
+        self.assertIn('"ExecCmds": "t.MaxFPS 30,stat fps"', self.log())
         self.assertIn("Already open", self.start())
+        self.assertIn("with --view 1280x540", self.run_it("start", "--view", "none", fails=True))
         self.assertIn("Unsaved: M_Rock", self.run_it("status"))
         self.assertIn("Saved and closed", self.run_it("stop"))
         self.assertIn("no live editor", self.run_it("status", fails=True))
@@ -155,6 +158,18 @@ class LiveEditor(unittest.TestCase):
     def test_an_editor_that_fails_to_start_is_reported(self):
         said = self.run_it("start", "--editor", str(self.editor), "--", "-FailToStart", fails=True)
         self.assertIn("ended with 3 while starting", said)
+        # an answer from someone else's editor must not pass for this one's
+        said = self.run_it("start", "--editor", str(self.editor), "--", "-Mute", fails=True)
+        self.assertIn("this editor did not open it", said)
+
+    def test_a_helper_at_work_keeps_it_open_and_ends_with_a_hung_editor(self):
+        self.start()
+        self.python("import subprocess, sys, unreal\nunreal.did.dirty.clear()\nunreal.did.helper = subprocess.Popen([sys.executable, '-c', 'while True: pass'])\nopen('helper', 'w').write(str(unreal.did.helper.pid))")
+        self.quiet()
+        self.assertIn("compiles or builds shaders", self.run_it("reclaim", fails=True))
+        self.run_it("call", "Any", "Hang", fails=True)  # the helper still works, so it is not ended yet
+        self.assertIn("without saving", self.run_it("stop", "--lose-unsaved"))
+        self.assertIsNone(load_script().times(int((self.checkout / "helper").read_text())))
 
     def test_stays_open_and_risks_nothing_when_it_cannot_save(self):
         self.start()
@@ -297,8 +312,11 @@ class LiveEditor(unittest.TestCase):
             time.sleep(0.05)
         self.start("--view", "none", "--item", "game/1")
         self.assertIsNotNone(busy.poll(), "it started beside a compile")
-        self.assertEqual([job["kind"] for job in state()["jobs"]], ["editor"], "it gave the compiler back")
+        self.assertEqual([(job["kind"], job["gpuMiB"]) for job in state()["jobs"]], [("editor", 0)], "it gave the compiler back")
+        done = self.root / "computer/jobs.jsonl"
+        before = done.read_text().count("live_editor.py compile")
         self.run_it("compile")
+        self.assertEqual(done.read_text().count("live_editor.py compile"), before + 1, "it took no turn")
         subprocess.run([*computer, "release", "game/1"], env=self.environment, check=True, capture_output=True)
         self.assertIn("no live editor", self.run_it("status", fails=True))
         self.assertEqual(state()["jobs"], [])
@@ -331,7 +349,7 @@ def load_script():
 
 
 class Watching(unittest.TestCase):
-    def ends_after(self, looks: list[str]) -> int | None:
+    def ends_after(self, looks: list[str], kept: bool = False) -> int | None:
         """How many minutes the watcher waits before it calls the editor hung, when each minute shows an
         `a`nswer, processor `w`ork, a new `l`og line, an unreadable log `?`, or nothing."""
         script, minute = load_script(), -1
@@ -341,6 +359,8 @@ class Watching(unittest.TestCase):
         place = script.Place(Path(folder.name) / "Game.uproject")
         place.folder.mkdir(parents=True)
         place.log.write_text("open")
+        if kept:
+            place.keep_file.write_text("1e9")
         clock, work = [0.0], [0.0]
 
         def wait(_):
@@ -368,6 +388,7 @@ class Watching(unittest.TestCase):
     def test_thirty_minutes_without_an_answer_or_a_log_line_end_it_even_at_work(self):
         self.assertEqual(self.ends_after(["a"] + ["w"] * 40), 30)
         self.assertIsNone(self.ends_after(["a"] + ["w"] * 20 + ["l"] + ["w"] * 20))
+        self.assertIsNone(self.ends_after(["a"] + ["w"] * 40, kept=True), "its worker asked for longer")
 
 
 if __name__ == "__main__":

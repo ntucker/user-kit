@@ -11,7 +11,7 @@ Contents: [Two budgets](#two-budgets) · [Cheap here](#cheap-here) · [Expensive
 How each claim is known:
 
 - **[S]** read from the UE 5.9.0 source, not measured.
-- **[M]** measured in one game, UE 5.9, RTX 5090 class. A guide to size and direction, not a number to plan with.
+- **[M]** measured in one game, UE 5.9, RTX 5090 class, with its own changes to the engine's path-tracing kernel. A guide to size and direction, not a number to plan with.
 - **[P]** general principle, not checked in the engine.
 
 None of it was measured in your scene. Use it to choose what to try and what to bench.
