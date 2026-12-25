@@ -4,7 +4,7 @@
 
 **Scope.** Unreal's path tracer run in real time with DLSS Ray Reconstruction, UE 5.9.0. The "Step" columns are step numbers in the companion file on UE 5.9's real-time kernel (`mechanism-ue5.9.md`, linked from the skill). Both describe the **real-time kernel, not the offline reference kernel**.
 
-Contents: [Two budgets](#two-budgets) · [Cheap here](#cheap-here) · [Expensive here](#expensive-here) · [Lights](#lights) · [Glowing things](#glowing-things) · [What the cost grows with](#what-the-cost-grows-with) · [Laying out a scene](#laying-out-a-scene)
+Contents: [Two budgets](#two-budgets) · [Cheap here](#cheap-here) · [Expensive here](#expensive-here) · [Lights](#lights) · [Glowing things](#glowing-things) · [Laying out a scene](#laying-out-a-scene)
 
 How each claim is known:
 
@@ -33,6 +33,8 @@ Raster habit says to hold back on these. Here they cost little.
 | Soft shadows cost extra | A soft shadow uses the same one ray as a hard one. Its noise sits in the penumbra, which widens with the emitter. [S] [P] | Size a light for the look, not for cost. | 7, 8 |
 | Reflections, bounce light, contact shadows and occlusion are separate effects | They come from the same paths. [P] | Use polished metal, coloured bounce and fine contact detail. | 2, 9 |
 | A moving light invalidates cached shadows | Nothing is cached per light. [P] | Move lights. Fast-moving shadows can still lag in reconstruction. | 6 to 8 |
+
+**These raster fixes gain nothing for rays:** occlusion and frustum culling, level-of-detail chains for speed, draw-call merging, texture atlases, and limits on light count for its own sake. A raster depth and motion pass may still run under the tracer, and raster's rules still apply to that pass.
 
 ## Expensive here
 
@@ -80,24 +82,9 @@ To make the pair count once: [S]
 
 Emissive alone is enough for a surface that is large, or that need not light anything.
 
-## What the cost grows with
-
-Vary these to find what a cost depends on.
-
-1. Traced resolution and bounce count. Both are usually settings, so use them to size a problem.
-2. Masked and translucent layers along rays.
-3. Per-frame acceleration structure rebuilds.
-4. Path length: mirrors and bright surfaces.
-5. Lights reaching each place, and bright lights that are blocked there.
-6. Material cost.
-7. Added surfaces and unique meshes, which cost memory first.
-
-**These raster fixes gain nothing for rays:** occlusion and frustum culling, level-of-detail chains for speed, draw-call merging, texture atlases, and limits on light count for its own sake. A raster depth and motion pass may still run under the tracer, and raster's rules still apply to that pass.
-
 ## Laying out a scene
 
 Arrange the scene so the hard cases do not arise.
 
-- **Light places directly.** A room lit by line of sight to its sources is clean. The same room lit only through a doorway or by bounce is noisy.
 - **Separate the dear things in space.** Put glass stacks, mirrors and clusters of lights where the player looks, with room between them, so one path rarely meets two.
 - **Concentrated light and intricate silhouettes** are stability risks, not time costs, so prove them in motion.

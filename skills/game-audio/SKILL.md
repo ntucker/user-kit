@@ -1,6 +1,6 @@
 ---
 name: game-audio
-description: "Make a game's sound. Use when adding, generating, or improving sound effects, engines, ambience, impacts, voices, or music in a game, when sounds feel thin, repetitive, synthetic, or muddy, when a loop clicks, when players can't tell where a sound comes from, when setting loudness or mixing, when a sound's rights matter, or when an action, hit, or place in a game feels weak or lifeless to the player, even if the user never mentions sound. Not for changing damage or other rules, podcasts, video voice-over, or web app sounds."
+description: "Make a game's sound. Use when adding, generating, or improving sound effects, engines, ambience, impacts, voices, or music in a game, when sounds feel thin, repetitive, synthetic, or muddy, when players can't tell where a sound comes from, when a sound's rights matter, or when an action, hit, or place in a game feels weak or lifeless to the player, even if the user never mentions sound. Not for changing damage or other rules, podcasts, video voice-over, or web app sounds."
 ---
 
 # Game audio
@@ -9,47 +9,22 @@ A sound tells the player what happened, how hard, to what, where, and whether it
 
 ## Source first
 
-Processing can't rescue a dull source. For each important action, make about four dry, short alternatives, play each in the same few seconds of the game at matched loudness, and choose by ear without knowing which is which.
+Processing can't rescue a dull source. For each important action, make about four dry, short alternatives and play each in the same few seconds of the game at matched loudness. Choose by ear, without knowing which is which.
 
-- **Recordings** of ordinary mechanisms (motors, latches, sheet metal, gravel) carry detail that synthesis lacks.
-- **Generated effects** are quick to vary. ElevenLabs is the recommended service. Describe material, action, perspective, onset, and tail of one event, for example: "One heavy ceramic relay closing against a metal stop. Two tight contacts 35 milliseconds apart. Close and dry, short decay, no ambience or music." Generate parts, not scenes: a baked room, music bed, or fly-by fights the game's own.
-- **Synthesis** suits what must answer the simulation at once: tones, pressure, wind, resonance.
-
-Generation is paid: estimate a batch first, and ask for the status of a running job instead of submitting it again. Make the files ahead of time and ship them, so that the game needs no service to play.
+ElevenLabs is the recommended service for generated effects. Generate single events, not scenes: a baked room, music bed, or fly-by fights the game's own. Generation is paid: estimate a batch first, and ask for the status of a running job instead of submitting it again. Ship the files, so that the game needs no service to play.
 
 Record each source as skill "game-assets" describes. Some libraries forbid use with AI tools, and some services forbid redistributing the files on their own.
 
 ## Follow the game
 
-- **Continuous sounds** (engines, wind, crowds): crossfade loops of real states, such as idle, load, and coasting, by what the simulation knows. One loop bent in pitch sounds like one loop.
-- **Events**: layer an attack that says what was hit, a body that says how big, and a tail that says where. Choose each by material and strength, so that force changes the character and not only the volume.
-- **Repetition**: several takes, no immediate repeat. Large random pitch makes objects change size.
-- **One cause, one voice.** A scrape restarted every frame, or an impact played by both objects, doubles.
-- **Too many voices**: drop the quiet and the far, never a warning.
-- **Loops**: listen to ten rounds of the imported asset. Lossy formats can add silence at the ends, and a feature that stands out once becomes a rhythm.
+Let what the simulation knows (material, force, speed, load) change a sound's character, not only its volume and pitch. Synthesis suits what must answer at once, recordings and generated files the rest.
 
-## Where it is
+Exactly one stage may make sound binaural or virtual surround. The operating system and the headset can each do it as well as the game, and then direction turns to mush.
 
-- Exactly one stage makes sound binaural or virtual surround. When the game, the operating system, and the headset each do it, direction turns to mush.
-- Apply distance loss and Doppler once, from the real positions. Fake emitter positions break any system that computes reflections from them.
-- A long reverb tail adds scale and takes away direction: in one measured render it halved the level difference between the ears for a passing vehicle.
+A long reverb tail adds scale and takes away direction: in one measured render it halved the level difference between the ears for a passing vehicle.
 
-## Mix
-
-- Measure loudness over a real stretch of play, and hold every scene to one target for the platform and genre, with true peak below about −1 dBTP. Console guidance is often near −24 LUFS integrated; many PC games are louder.
-- Duck 2 to 4 dB for 100 to 250 ms under a warning or a hit: enough to make room without pumping.
-- Give a cue that matters a visual or haptic second channel.
-
-In Unreal, MetaSounds build layers from game parameters, submixes and Audio Modulation do the ducking, and Audio Insights shows which voices play.
+Give a cue that matters a visual or haptic second channel.
 
 ## What a check can show
 
-| Check | Shows | Doesn't show |
-|---|---|---|
-| Meters on a recorded mix | Loudness, clipping, dropouts, masking | Whether it is good |
-| A recording of one group | That a sound fired, once, at the right moment | How it sits in the mix |
-| An offline render of a scene | The source and the arrangement | Delay, device output, what the engine really does |
-| Blind trials with the picture hidden | Whether players hear side, height, and distance | Fatigue after an hour |
-| A person on the real headphones or speakers | All of it, for one listener and one device | Other devices |
-
-An agent that can't listen can meter, view a spectrogram, and compare event logs. It says so, and leaves taste to a person. An engine started without sound, as for tests, proves nothing about audio.
+An agent that can't listen can meter a recorded mix, view a spectrogram, and compare event logs: that a sound fired, once, at the right moment, without clipping. It says so, and leaves whether it is good to a person on the real headphones or speakers. An engine started without sound, as for tests, proves nothing about audio.
