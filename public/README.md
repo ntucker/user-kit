@@ -18,6 +18,10 @@ Skills for Claude Code, Cursor, and Codex that help a coding agent design, revie
 | `agent-friendly-design-systems` (pack `user-kit-web`) | Design component library APIs that agents use correctly |
 | `react-19-2`, `react-19-3` (pack `user-kit-web`) | Use the React 19.2 and 19.3 APIs that replace older patterns |
 | `rest-api-design-dataclient` (pack `user-kit-web`) | Design REST responses that Reactive Data Client can cache and update without refetching |
+| `unreal-project`, `unreal-live-editor` (pack `user-kit-gamedev`) | Set up and build an Unreal project, and work in a live editor from the command line |
+| `look-development`, `physical-materials`, `path-tracing` (pack `user-kit-gamedev`) | Develop a game's look with believable materials and light |
+| `hdr-and-display`, `game-performance` (pack `user-kit-gamedev`) | Get the picture onto the screen correctly and in time |
+| `game-assets`, `game-audio`, `game-testing` (pack `user-kit-gamedev`) | Bring in assets and sound, and check that a game plays and looks right |
 
 In Claude Code, the skills marked with a pack ship in a separate plugin, such as `user-kit-web`. Install it beside `user-kit`. To keep it out of a project that doesn't need it, add `"enabledPlugins": { "user-kit-web@<marketplace>": false }` to that project's `.claude/settings.json`, where `<marketplace>` is the marketplace you installed from, such as `claude-community`. Add `"user-kit-web@synced": false` too if the pack is also synced from your claude.ai account. Cloud threads in a Claude project ignore these settings; [turn it off in the environment's setup script](https://github.com/ntucker/user-kit#turn-a-pack-off-in-a-claude-projects-cloud-threads) instead. Cursor and Codex include every skill in `user-kit`.
 
@@ -54,7 +58,7 @@ To run a repository as a factory, where agents in a claude.ai project take each 
 /plugin install user-kit@claude-community
 ```
 
-Then install `user-kit-web` from the marketplace that lists user-kit, for the skills marked with that pack. Skills appear as `/user-kit:<skill>`, or `/user-kit-web:<skill>` for a pack skill, and subagents as `user-kit:<subagent>`.
+Then install `user-kit-web` and `user-kit-gamedev` from the marketplace that lists user-kit, for the skills marked with those packs. Skills appear as `/user-kit:<skill>`, or `/user-kit-web:<skill>` for a pack skill, and subagents as `user-kit:<subagent>`.
 
 ### Cursor
 
