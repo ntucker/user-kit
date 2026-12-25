@@ -13,7 +13,8 @@ permissions:
   actions: read
 
 concurrency:
-  group: game-${{ github.event.pull_request.number }}
+  # a repeated run may be for an older commit, so it has a group of its own and takes no other run's place
+  group: game-${{ github.event.pull_request.number }}-${{ github.run_attempt > 1 && github.run_id || 'first' }}
   cancel-in-progress: ${{ github.event.action != 'edited' }} # a new description must not end a capture
 
 jobs:
@@ -70,20 +71,27 @@ jobs:
       run:
         shell: pwsh
     steps:
+      # a newer commit does not cancel a repeated run, which may also use a plan from before that commit
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          PULL: ${{ github.event.pull_request.url }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          $pull = Invoke-RestMethod $env:PULL -Headers @{ Authorization = "Bearer $env:GH_TOKEN" }
+          if ($pull.head.sha -ne $env:HEAD) { "::error::the pull request is now at $($pull.head.sha), so this run for $env:HEAD stops"; exit 1 }
       - uses: actions/checkout@v6
         with:
           ref: ${{ github.event.pull_request.head.sha }}
           persist-credentials: false # what runs from here on is the pull request's code
           lfs: true
           path: game
-          clean: false # keeps the compiler's and the engine's caches; the next step removes the rest
-      - working-directory: game
-        run: git clean -ffdx -e Intermediate -e Binaries -e DerivedDataCache; exit $LASTEXITCODE
+          clean: false # keeps the compiler's and the engine's caches; `clean` below removes the rest
       - uses: actions/checkout@v6
         with:
           ref: ${{ github.workflow_sha }} # one version of the checks for the whole run
           persist-credentials: false
           path: judge
+      - run: python judge/Tools/checks/unreal.py clean --project game
       # RUNNER_TEMP is empty when a job starts, so nothing here comes from another pull request
       - run: python judge/Tools/checks/unreal.py build --project game --out $env:RUNNER_TEMP/results ${{ needs.plan.outputs.game_target == 'true' && '--game-target' || '' }}
       - run: python judge/Tools/checks/unreal.py test --project game --out $env:RUNNER_TEMP/results
@@ -91,7 +99,7 @@ jobs:
       - uses: actions/upload-artifact@v6
         with:
           name: ${{ needs.plan.outputs.passed }}
-          path: ${{ runner.temp }}/results/tests/index.json
+          path: ${{ runner.temp }}/results/tests/*/index.json
           if-no-files-found: error
           retention-days: 30
           overwrite: true
@@ -112,7 +120,7 @@ jobs:
           name: logs-${{ github.run_id }}-${{ github.run_attempt }}
           path: |
             ${{ runner.temp }}/results/*.log
-            ${{ runner.temp }}/results/tests/index.json
+            ${{ runner.temp }}/results/tests/*/index.json
             ${{ runner.temp }}/results/evidence/*/game.log
           if-no-files-found: ignore
           retention-days: 14

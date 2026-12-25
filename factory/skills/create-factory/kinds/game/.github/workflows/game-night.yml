@@ -39,8 +39,7 @@ jobs:
           fetch-depth: 0
           path: game
           clean: false
-      - working-directory: game
-        run: git clean -ffdx -e Intermediate -e Binaries -e DerivedDataCache; exit $LASTEXITCODE
+      - run: python game/Tools/checks/unreal.py clean --project game
       # RUNNER_TEMP is empty when a job starts, so a report is always this night's
       - run: python game/Tools/checks/night.py --project game --out $env:RUNNER_TEMP/night
       - if: always()

@@ -1,9 +1,14 @@
 #!/usr/bin/env python3
 """Run Unreal on the project for a check. Every heavy step goes through the shared `computer` command.
 
+    python unreal.py clean --project <checkout>
     python unreal.py build --project <checkout> [--game-target]
     python unreal.py test --project <checkout> --out <folder>
     python unreal.py capture <scenario> --project <checkout> --out <folder>
+
+`clean` deletes everything in the checkout that git does not track, except caches, and then runs the game's own
+`Tools/restore.py`, if there is one: it makes what the game needs that is not in git, such as a licensed plugin.
+`game.json` beside this file says how the game's tests are started.
 
 A scenario is `Scenarios/<name>.json`: {"size": [width, height], "minutes": <longest it may run>}.
 The game plays it when started with `-Scenario=<name> -CaptureDir=<folder>`: it runs at a fixed step
@@ -18,14 +23,17 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
 import time
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
+GAME = Path(__file__).with_name("game.json")
 COMPUTER = Path(os.environ.get("COMPUTER_HOME") or Path.home() / ".factory-computer") / "computer.py"
 START_UP = 60  # minutes a game may need before its scenario begins: the first run compiles all shaders
+TEST_MINUTES = 60
 TOO_LONG = 124  # what `computer run --minutes` exits with
 QUIET = ["-unattended", "-nopause", "-nosplash", "-NoSound", "-NoEpicPortal"]
 
@@ -81,6 +89,31 @@ def tail(log: Path, lines: int = 40) -> str:
     return "\n".join(log.read_text(encoding="utf-8", errors="replace").splitlines()[-lines:])
 
 
+def clean(project: Path) -> None:
+    """Leave only what git has and the caches of the game and of its plugins, then let the game restore the rest."""
+    # beside these files only: elsewhere a cache can be another pull request's
+    owners = {PurePosixPath("/", path).parent for path in git_files(project, "--", "*.uproject", "*.uplugin")}
+    literal = [re.sub(r"([][*?])", r"\\\1", str(owner)).rstrip("/") for owner in sorted(owners)]  # git reads a pattern
+    caches = [f"--exclude={owner}/{cache}" for owner in literal for cache in ("Intermediate", "Binaries", "DerivedDataCache")]
+    if subprocess.run(["git", "clean", "-ffdx", "--quiet", *caches], cwd=project).returncode:
+        raise Failed("git clean could not delete everything: a program may still use a file")
+    restore = project / "Tools/restore.py"
+    if not restore.is_file():
+        return
+    code = subprocess.run([sys.executable, str(restore)], cwd=project).returncode
+    if code:
+        raise Failed(f"Tools/restore.py ended with {code}")
+    # an unpacked file can be older than what the kept caches made from another version of it, and then
+    # Unreal would not compile that again
+    for path in git_files(project, "--others", *caches):
+        os.utime(project / path)
+
+
+def git_files(project: Path, *which: str) -> list[str]:
+    listed = subprocess.run(["git", "ls-files", "-z", *which], cwd=project, check=True, capture_output=True, encoding="utf-8").stdout
+    return [path for path in listed.split("\0") if path]
+
+
 def build(uproject: Path, engine: Path, out: Path, game_target: bool) -> None:
     targets = [f"{uproject.stem}Editor"] + ([uproject.stem] if game_target else [])
     for target in targets:
@@ -90,29 +123,68 @@ def build(uproject: Path, engine: Path, out: Path, game_target: bool) -> None:
             raise Failed(f"{target} does not compile:\n{tail(log)}")
 
 
-def judge_tests(report: Path) -> str:
-    """A run that found no tests is not a pass."""
+def read_object(path: Path, writer: str) -> dict:
+    """What the engine or the game wrote, which may be cut off."""
+    try:
+        found = json.loads(path.read_text(encoding="utf-8-sig"))
+    except ValueError as error:
+        raise Failed(f"{writer} wrote a {path.name} that can't be read: {error}") from None
+    if not isinstance(found, dict):
+        raise Failed(f"{writer} wrote a {path.name} that is not an object")
+    return found
+
+
+def is_under(path: str, name: str) -> bool:
+    """Whether a test's path is this name or starts with it: `Game.Flight.Dock` is under `Game.Flight`."""
+    return f"{path}.".lower().startswith(f"{name}.".lower())
+
+
+def judge_tests(report: Path, names: list[str]) -> int:
+    """How many tests passed, when all did and every name stands for at least one: Unreal says nothing
+    of a test it left out."""
+    found = read_object(report, "the test run")
+    ran = [(test["fullTestPath"], test["state"]) for test in found["tests"]]  # one path can have two results
+    problems = [f"{path} ended as {state}" for path, state in ran if not state.startswith("Success")]
+    problems += [f"{name} never ran" for name in names if not any(is_under(path, name) for path, _ in ran)]
+    # the totals can still tell of a test that did not pass and is not in the list
+    problems += [f"{found[count]} tests counted as {count}" for count in ("failed", "notRun", "inProcess") if found.get(count)]
+    if problems:
+        raise Failed("not every test passed: " + ", ".join(problems))
+    return len(ran)
+
+
+def launch_tests(uproject: Path, engine: Path, launch: dict, log: Path, reports: Path) -> int:
+    names = launch.get("names") or [uproject.stem]
+    kind, view, minutes = ("picture", "-RenderOffscreen", START_UP + TEST_MINUTES) if launch.get("draws") else ("headless", "-NullRHI", TEST_MINUTES)
+    quiet = [option for option in QUIET if not (launch.get("sounds") and option == "-NoSound")]
+    command = [
+        engine / "Engine/Binaries/Win64/UnrealEditor-Cmd.exe", uproject, *launch.get("args", []), f"-ExecCmds=Automation RunTests {'+'.join(names)}; Quit", "-TestExit=Automation Test Queue Empty",
+        f"-ReportExportPath={reports}", view, *quiet, "-stdout", "-FullStdOutLogOutput",
+    ]
+    code = run(kind, command, uproject.parent, log, minutes)
+    report = reports / "index.json"
     if not report.is_file():
-        raise Failed("the test run wrote no report")
-    found = json.loads(report.read_text(encoding="utf-8-sig"))
-    passed = found.get("succeeded", 0) + found.get("succeededWithWarnings", 0)
-    failed = [t.get("fullTestPath", "?") for t in found.get("tests", []) if not t.get("state", "").startswith(("Success", "Skipped"))]
-    if found.get("failed") or failed:
-        raise Failed("tests failed or did not run: " + (", ".join(failed) or "see index.json"))
-    if not passed:
-        raise Failed("the run found no tests")
-    return f"{passed} tests passed"
+        raise Failed(f"the engine ended with {code} and wrote no report:\n{tail(log)}")
+    passed = judge_tests(report, names)
+    if code:
+        raise Failed(f"the tests passed but the engine ended with {code}:\n{tail(log)}")
+    return passed
 
 
 def test(uproject: Path, engine: Path, out: Path) -> str:
-    log, report = out / "tests.log", out / "tests"
-    empty(report)
-    command = [engine / "Engine/Binaries/Win64/UnrealEditor-Cmd.exe", uproject, f"-ExecCmds=Automation RunTests {uproject.stem}; Quit", "-TestExit=Automation Test Queue Empty", f"-ReportExportPath={report}", "-NullRHI", *QUIET, "-stdout", "-FullStdOutLogOutput"]
-    code = run("headless", command, uproject.parent, log, 60)
-    told = judge_tests(report / "index.json")
-    if code:
-        raise Failed(f"the tests passed but the engine ended with {code}:\n{tail(log)}")
-    return told
+    """Every launch runs, also after one failed, so that one check tells all that is wrong."""
+    empty(out / "tests")
+    passed, problems = 0, []
+    for number, launch in enumerate(json.loads(GAME.read_text(encoding="utf-8"))["tests"], 1):
+        try:
+            passed += launch_tests(uproject, engine, launch, out / f"tests-{number}.log", out / "tests" / str(number))
+        except Failed as error:
+            problems.append(f"test launch {number}: {error}")
+    if problems:
+        raise Failed("\n".join(problems))
+    if not passed:
+        raise Failed("game.json names no tests to run")
+    return f"{passed} tests passed"
 
 
 def judge_capture(folder: Path, scenario: str) -> dict:
@@ -122,12 +194,7 @@ def judge_capture(folder: Path, scenario: str) -> dict:
         raise Failed(f"{scenario} made no .png picture")
     if not (folder / "result.json").is_file():
         raise Failed(f"{scenario} did not reach its end: it wrote no result.json")
-    try:
-        result = json.loads((folder / "result.json").read_text(encoding="utf-8-sig"))
-    except ValueError as error:
-        raise Failed(f"{scenario} wrote a result.json that can't be read: {error}") from None
-    if not isinstance(result, dict):
-        raise Failed(f"{scenario} wrote a result.json that is not an object")
+    result = read_object(folder / "result.json", scenario)
     if result.get("ok") is not True:
         raise Failed(f"{scenario} failed: {result.get('why', 'result.json does not say ok')}")
     return {**result, "pictures": pictures}
@@ -174,7 +241,7 @@ def package(uproject: Path, engine: Path, out: Path, log: Path) -> None:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("do", choices=("build", "test", "capture"))
+    parser.add_argument("do", choices=("clean", "build", "test", "capture"))
     parser.add_argument("scenario", nargs="?")
     parser.add_argument("--project", required=True, type=Path)
     parser.add_argument("--out", type=Path, default=Path("results"))
@@ -182,6 +249,9 @@ def main() -> int:
     args = parser.parse_args()
     out = args.out.resolve()
     try:
+        if args.do == "clean":  # first, since a project file that an earlier run left would be a second one
+            clean(args.project.resolve())
+            return 0
         uproject = project_file(args.project.resolve())
         engine = engine_of(uproject)
         if args.do == "build":
