@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Copy the project process templates into a repository, or merge their upstream changes into it.
 
-    python3 sync_process.py <repository checkout> [--kind <kind>] [--record | --base <kit commit>]
+    python3 sync_process.py <repository checkout> [--kind <kind>] [--record [<kit commit>] | --base <kit commit>]
 
 The repository records the template version it last took in `.agents/projects/template-version`
 (the git tree id of the templates folder). With no record, every template file the repository
@@ -18,7 +18,8 @@ unchanged (then the repository removed it).
                 are recorded in `template-version-<kind>` beside the other record, and every later run
                 updates both sets.
 --record        write the current template version where none is recorded, and change nothing else: for
-                a repository whose own process files were brought level with the template by hand.
+                a repository whose own process files were brought level with the template by hand. With a
+                kit commit, the version there: the one they were compared with.
 --base <commit> merge from the templates at that kit commit, for each set whose recorded version is no
                 longer in the kit's history.
 
@@ -260,7 +261,7 @@ def main() -> None:
     parser.add_argument("checkout", type=Path)
     parser.add_argument("--kind")
     how = parser.add_mutually_exclusive_group()
-    how.add_argument("--record", action="store_true")
+    how.add_argument("--record", nargs="?", const="HEAD")
     how.add_argument("--base")
     args = parser.parse_args()
     repo = args.checkout.resolve()
@@ -275,9 +276,9 @@ def main() -> None:
             sys.exit(f"Could not clone {KIT}: this needs git and network access to it.")
         latest = []
         for templates in sets_of(repo, args.kind):
-            new_id = templates.tree(kit, "HEAD")
+            new_id = templates.tree(kit, args.record or "HEAD")
             if new_id is None:
-                sys.exit(f"{KIT} has no {templates.folders[0]} on its {BRANCH} branch.")
+                sys.exit(f"{KIT} has no {templates.folders[0]} at {args.record or BRANCH}.")
             latest.append((templates, new_id, files_of(kit, new_id)))
         names = [name for _, _, new in latest for name in new]
         left = unresolved(repo, names)
@@ -307,7 +308,7 @@ def main() -> None:
         if behind:
             print(AFTER_UPDATE)
         if kept:
-            again = "--record" + (f" --kind {args.kind}" if args.kind else "")
+            again = f"--record {git(kit, 'rev-parse', '--short', 'HEAD').strip()}" + (f" --kind {args.kind}" if args.kind else "")
             sys.exit(f"Not recorded ({', '.join(t.record for t in kept)}): bring what was kept level with the template, then rerun with {again}.")
         if unresolved(repo, names):
             sys.exit(1)
