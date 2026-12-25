@@ -173,10 +173,11 @@ def look(project: Path, builds: Path, out: Path, report: dict) -> None:
         report["note"] = "nothing has merged since the last run, which played and compared everything"
         if before != commit:  # it was slower, which stays true until it is fixed or accepted
             report.update(seen)
-            accept_unless_slower(good, commit, report)  # the branch may have gone back to it
+            if before:  # a pass against a package since replaced says nothing about the one that is lost
+                accept_unless_slower(good, commit, report)  # the branch may have gone back to it
         return
     # nothing to compare with is right only for the first package ever checked
-    checked = [p for p in builds.glob("*/built.json") if "checked" in json.loads(p.read_text())]
+    checked = [] if before else [p for p in builds.glob("*/built.json") if "checked" in json.loads(p.read_text())]
     lost = before is None and bool(checked or good.exists())
     report["since"], report["merges"] = before, newest_first(project, before)
     for path in sorted((project / "Scenarios").glob("*.json")):
@@ -189,8 +190,10 @@ def look(project: Path, builds: Path, out: Path, report: dict) -> None:
         (package / "built.json").write_text(json.dumps({"commit": commit, "checked": {k: report[k] for k in ("since", "merges", "scenarios")}}))
         accept_unless_slower(good, commit, report)
     # until good.txt names one, the last checked package stays, or this would look like a first night
-    kept = max(checked, key=lambda p: p.stat().st_mtime).parent.name if lost and checked else None
-    drop_old(builds, {kept, commit, before, read_commit(builds / "latest.txt", project, builds)})
+    # and so does the one it was compared with, which may be the good one
+    last = max(checked, key=lambda p: p.stat().st_mtime) if lost and checked else None
+    kept = {last.parent.name, json.loads(last.read_text())["checked"]["since"]} if last else set()
+    drop_old(builds, {*kept, commit, before, read_commit(builds / "latest.txt", project, builds)})
 
 
 def as_text(report: dict) -> str:

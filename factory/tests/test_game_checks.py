@@ -241,10 +241,14 @@ class UnrealTest(unittest.TestCase):
             self.assertEqual(list(builds.glob("unfinished-*")), [])
             (project / "Scenarios/dock.json").write_text('{"size": [640, 360], "minutes": 1, "measure": true}')
             self.assertEqual(a_night(10)["scenarios"]["dock"], {"played": True, "new": True}, "the good game from before has no such scenario")
+            good = (builds / "good.txt").read_text()
+            self.assertTrue(a_night(14)["scenarios"]["flight"]["speed"]["slower"])
             (builds / "good.txt").write_text("0" * 40)
             with mock.patch.object(night, "KEEP", 1):
                 a_night(12.06), a_night(12.07)
             self.assertIn("good.txt names no package", night.as_text({"placeholders": [], **a_night(12.08)}), "nor once old packages are gone")
+            (builds / "good.txt").write_text(good)
+            self.assertTrue(look()["scenarios"]["flight"]["speed"]["slower"], "the good one is still there to name again")
             (project / "Scenarios/flight.json").unlink()
             (project / "Scenarios/dock.json").unlink()
             with self.assertRaisesRegex(unreal.Failed, "nothing was played"):
