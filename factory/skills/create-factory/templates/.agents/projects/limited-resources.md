@@ -45,8 +45,9 @@ instructions.
    `computer run --kind <kind> --item <item> -- <command>`, commits and pushes what it makes, and
    reports the branch's commit before and after each push. For the review after a push, the thread
    fetches the branch and passes those two commits as the range, in a checkout of the second.
-4. Once the PR merges, closes, or waits only for the person, have the session push what is left, remove
-   its worktree and run `computer release <item>`, then end it with `stop_remote_control`. Later work
+4. Once the PR merges, closes, or waits only for the person, have the session close its editor, push what
+   is left, run `computer release <item>` and only then remove its worktree, which an open editor still
+   needs. Then end it with `stop_remote_control`. Later work
    on the item starts again at step 1, as does a session that was away: `computer gate` returns at once
    if the place is still its own.
 
@@ -59,14 +60,14 @@ An hourly scheduled task ([Project setup](setup.md)) looks for a running item wh
 been silent for an hour without saying what it waits for. The coordinator first asks that thread to go
 on. If it can't, a new thread takes the item over, but only once the earlier session on the computer has
 ended, as two sessions in one worktree overwrite each other: the earlier thread ends it with
-`stop_remote_control`, or else the person does, in the app. The new thread sets the item's thread to
-itself, works on from the item's branch and PR and starts at step 1, so the place, if still held, passes
+`stop_remote_control`, or else the person does, in the app. The new thread first sets the item's thread to
+itself, since the item is still `running` for the old one, then works on from the item's branch and PR and starts at step 1, so the place, if still held, passes
 to its session. That session waits for the item's running jobs that end by themselves. An open editor
 doesn't: the session has it save its unsaved changes, and asks the person if it can't tell what they are.
 Then it reviews what the earlier one left in the worktree before it commits any of it.
 
 The same task compares the queue with `computer status`, read by a session on the computer, when an item
 that needs a type ended, or for an hour has waited at the gate or only for the person. If such an item
-is done, dropped or waiting for the person, still holds a place and has no job running, that session
+is done, dropped or waiting for the person, still holds a place and has no job running or waiting, that session
 releases it. One that the queue shows at the gate and the computer
 doesn't goes to its thread, which asks again.
