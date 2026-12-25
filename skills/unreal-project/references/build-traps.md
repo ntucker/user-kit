@@ -40,7 +40,7 @@ Run by name: `UnrealEditor-Cmd <project> -ExecCmds="Automation RunTests <Filter>
 
 ## Pipelines and first-use hitches
 
-- A material seen for the first time compiles its pipeline. With ray tracing, `r.RayTracing.NonBlockingPipelineCreation=1` (the default) does this in the background, and the object is flat black until it is done.
+- A material seen for the first time compiles its pipeline. With ray tracing the object can be flat black until that is done; skill "path-tracing" explains it.
 - Not every compile is logged. Besides `Creating RTPSO`, look near a slow frame for `Waited for PSO creation`, `Encountered a new ray tracing PSO`, and `Ray Tracing PSO is not ready yet`.
 - **A cold cache is hard to get.** `-clearPSODriverCache` left NVIDIA's pipelines in Windows' `%LOCALAPPDATA%/D3DSCache`, one folder per executable path (one driver, 621.47). Only the first launch of a new package path was truly cold.
 - Hiding a finished actor and showing it again re-adds every component in one frame. Moving it into view costs one transform.

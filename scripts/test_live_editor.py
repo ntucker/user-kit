@@ -2,6 +2,8 @@
 """Tests for the live-editor script of skill "unreal-live-editor", against a stand-in editor: this
 same file, which answers the few calls the script makes. A minute lasts a fraction of a second."""
 
+from __future__ import annotations
+
 import importlib.util
 import json
 import os

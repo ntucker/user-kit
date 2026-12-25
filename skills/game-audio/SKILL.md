@@ -18,7 +18,7 @@ Processing can't rescue a dull source. For each important action, make about fou
 
 Generation is paid. Estimate a batch before starting it, and ask about the status of a running job instead of submitting it again. Make the files ahead of time and ship them: a game must not need the service to play.
 
-Keep a record beside every source: who or what made it, the address or job id, the model and prompt, the licence or plan at that date, a hash, and the edits. Some libraries forbid use with AI tools, and some services forbid standalone redistribution of the files. Read the terms for the use you have.
+Keep the record that skill "game-assets" describes beside every source. Some libraries forbid use with AI tools, and some services forbid standalone redistribution of the files. Read the terms for the use you have.
 
 ## Layers that follow the game
 

@@ -15,7 +15,7 @@ Look for professional photos and film of the best-looking real case before choos
 - Generated images and concept art suggest ideas, shapes, and search terms. They are never the standard to match: they carry clean outlines, even spacing, and smooth gradients that real processes don't have.
 - Write down what the references show: edges, translucency, sizes and their spread, colour, contrast, how fast it changes, what it does to the light around it.
 - Link references; don't copy them into the project unless their licence allows it.
-- Show them to the person who owns the look. Wait for an answer only if they contradict the request.
+- The person who owns the look can tell from them early whether you mean the same thing.
 
 ## 2. Turn them into a model
 
@@ -29,7 +29,7 @@ Vary place, season, time of day, weather, and the mix of states. Keep the ones t
 
 ## 4. Judge it in motion, beside the references
 
-Compare the moving game with the photos and film at the player's size, over the range of inputs, from every view that shows it, including on other characters and vehicles.
+Compare the moving game with the photos and film at the player's size. A different input, view, character, or vehicle can each show a fault that the first one hides.
 
 | What you see | Usual cause |
 |---|---|
@@ -45,7 +45,7 @@ These mean something physical is wrong. Go back to the cause, and find a referen
 
 - A still shows shape, colour, and material. It can't show shimmer, popping, lag, or whether an effect distracts at speed.
 - A small capture shows where things are. It adds noise and loses fine detail the player would see, so it can't settle a look. A model also pays fewer tokens for it, so it suits every other question.
-- A model that reads a picture shrinks a wide frame first. To judge fine detail, crop that region at full resolution.
+- Fine detail needs the full resolution, cropped: skill "game-testing" says why.
 - A before-and-after pair proves something only with the same camera, moment, exposure, and settings.
 - An agent can say that two images differ and how a capture differs from its reference. Whether a look is exciting is the person's call; show them the evidence and say what you are unsure of.
 

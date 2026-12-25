@@ -20,7 +20,7 @@ A target such as 120 frames a second is a budget of 8.3 ms for every frame, on n
 2. Look inside that one. Unreal Insights (`-trace=cpu,gpu,frame,bookmark`) shows both sides on one timeline; `ProfileGPU` or `stat gpu` splits the GPU's frame into passes.
 3. Follow the largest item down until it names something you can change: one pass, one system's tick, one asset.
 
-A hitch is a different question from a slow frame. Look at the one long frame for a shader or pipeline compile, a synchronous load, garbage collection, or many objects made at once.
+A hitch is a different question from a slow frame. Look at the one long frame for a shader or pipeline compile, a synchronous load, garbage collection, or many objects made at once. For Unreal's log lines and cold caches, read "Pipelines and first-use hitches" in skill "unreal-project", under its build traps.
 
 An editor adds costs of its own and drops others, so its times aren't the game's. They can still rank passes.
 

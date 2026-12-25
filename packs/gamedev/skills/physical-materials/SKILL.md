@@ -45,7 +45,7 @@ For anything a player can come close to, including brief passes and replays, wor
 - Several instances of one model may not all make that contact. Check before applying the marks to all.
 - A clean finish can be the right answer.
 
-Look at it at the closest view a player gets, under the real lighting, then at normal speed, and with the parts separated. Detail that never shows in any of these is wasted work.
+The closest view a player gets, under the real lighting, shows whether the detail holds up; normal speed shows whether it still reads; separated parts show what a joint hides. Detail that shows in none of them is wasted work.
 
 ## Fine scratches and machining lines
 

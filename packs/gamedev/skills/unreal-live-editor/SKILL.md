@@ -22,7 +22,7 @@ Assumes Unreal 5.9 on Windows with the `ModelContextProtocol` and toolset plugin
 
 1. Build this checkout's editor target. An unattended editor loads stale modules without a warning.
 2. Inside the checkout, run `python3 <skill-dir>/scripts/live_editor.py start`. Unreal's own Python works too: `Engine/Binaries/ThirdParty/Python3/Win64/python.exe`.
-   - `--view none` for code and data, or a size such as `1280x540` (the default), which shows where things are. A larger picture needs more memory than the shared `computer` command assumes: say how much with `--gpu-mib` and `--memory-mib`. Whether a hidden editor draws a picture larger than the screen is not confirmed, so check the size of the first capture.
+   - `--view none` for code and data, or a size such as `1280x540` (the default), which shows where things are. A larger picture takes more memory. Whether a hidden editor draws a picture larger than the screen is not confirmed, so check the size of the first capture.
    - `--item <project>/<number>` when the editor serves a work item, so that it closes with the item.
    - After `--`, flags the project needs.
 3. It returns once the editor answers a real call, usually within a minute. Work through `call` and `python` of the same script: `call` alone lists the toolsets, and with a toolset's name describes it. An MCP client can call the editor itself at what `address` prints. The script can't see such calls, so the editor then counts as in use for 60 minutes, and `keep` extends that.
@@ -32,6 +32,8 @@ Assumes Unreal 5.9 on Windows with the `ModelContextProtocol` and toolset plugin
 It opens at an address of its own for each checkout, the same every time, because the default port, 8000, may be another project's editor. It is hidden and draws to no window, so it can't take the mouse from someone at the computer.
 
 ## What it holds
+
+Measured in the same game. `--memory-mib` and `--gpu-mib` tell the shared `computer` command what yours takes.
 
 | Picture | Commit memory | GPU memory |
 |---|---|---|
@@ -46,7 +48,7 @@ Never drive an editor someone else opened, and never build a checkout while its 
 
 `live_editor.py compile` saves, because a live compile can crash the editor, then compiles and reports the compiler's output. If something can't be saved, it compiles nothing and names it. Starting a game through `call` does the same.
 
-- The first one turns Live Coding on. From then until the editor closes, normal builds of **every** checkout on that engine install are refused unless the computer is set up to allow them.
+- The first one turns Live Coding on. From then until the editor closes, normal builds of **every** checkout on that engine install are refused unless the computer is set up to allow them. Skill "unreal-project" has the setting.
 - It suits function bodies, and headers in most cases. Constructors, default values of objects that already exist, new modules, and build-rule changes need a restart. New source files are untested here.
 - Unreal warns that a package can fail if an asset was saved with a type changed this way. A normal build and a reload of the asset settle it.
 - What live-compiled code shows is the editor's behaviour. A game-target compile is separate evidence.

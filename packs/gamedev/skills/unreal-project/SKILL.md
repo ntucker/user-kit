@@ -45,4 +45,4 @@ In one game (UE 5.9) the game target compiled in about a minute and a full packa
 
 ## Building
 
-Read [Build, cook, and automation traps](references/build-traps.md) when a build, cook, package, or command-line test run fails or hangs, when several checkouts or an open editor share one engine install, or when writing a script or CI job that does any of these.
+Read [Build, cook, and automation traps](references/build-traps.md) when a build, cook, package, or command-line test run fails or hangs, when several checkouts or an open editor share one engine install, when looking for a hitch at first use, or when writing a script or CI job that does any of these.

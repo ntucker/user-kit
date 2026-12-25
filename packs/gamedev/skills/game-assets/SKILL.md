@@ -60,4 +60,4 @@ Judge the wireframe and the back before the pretty render. Ask whether parts tha
 
 ## In the repository
 
-Binary assets don't merge. Keep one asset in one file, small maps or One File Per Actor, Git LFS for the binaries, and scripts for whatever a script can make. Two people who edit one binary file lose one person's work.
+Binary assets don't merge: two people who edit one file lose one person's work. Keep one asset in one file and the binaries in Git LFS, and make by script whatever a script can. For Unreal's maps, see skill "unreal-project".

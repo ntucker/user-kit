@@ -49,7 +49,7 @@ PLAYING = 30  # minutes a running game counts as in use
 APP = "EditorToolset.EditorAppToolset"
 PYTHON = "editor_toolset.toolsets.python_scripting.PythonScriptingTools"
 LIVE = "LiveCodingToolset.LiveCodingToolset"
-STARTS_PLAY = re.compile(r"(?!.*(?:Is|Stop|End|Get))(?=.*(?:PIE|PlayIn|Simulate))", re.I)
+STARTS_PLAY = re.compile(r"(?!Is|Stop|End|Get).*(?:PIE|PlayIn|Simulate)")
 ADDRESS_KEEP = 60  # minutes an editor stays after `address`, for calls this script can't see
 VIEW = "1280x540"
 NO_VIEW_MIB = 7168  # memory at its peak when it draws nothing; with a picture, the computer's own number for editors
@@ -57,6 +57,7 @@ NO_VIEW_MIB = 7168  # memory at its peak when it draws nothing; with a picture, 
 FOR_ALL = ("zenserver.exe",)
 BUSY = "another `start` is at work in this checkout, or its editor is just closing"
 SHARED = Path(os.environ.get("COMPUTER_HOME") or Path.home() / ".factory-computer")
+THIS = [sys.executable, str(Path(__file__).resolve())]
 
 
 class Failed(Exception):
@@ -137,7 +138,12 @@ else:  # for the tests, which run a stand-in editor
         return {pid: (int(stat[1]), "") for pid in pids if (stat := _stat(pid))}
 
 
-MARK = f"{os.getpid()} {(times(os.getpid()) or [0])[0]}"  # names this process in a file
+def mark(pid: int) -> str:
+    """Names one process in a file, for `held_by`."""
+    return f"{pid} {(times(pid) or [0])[0]}"
+
+
+MARK = mark(os.getpid())
 
 
 def alive(pid: int | None, started: int | None) -> bool:
@@ -156,6 +162,16 @@ def tree(root: int) -> list[int]:
                 if born and (its := times(child)) and its[0] >= born[0]:
                     found.append(child)
     return found
+
+
+def wait_while(condition, seconds: float) -> bool:
+    """Whether the condition ended within the time."""
+    until = time.time() + seconds
+    while condition():
+        if time.time() > until:
+            return False
+        time.sleep(min(0.5, MINUTE))
+    return True
 
 
 def processor_seconds(pids: list[int]) -> dict[int, float]:
@@ -221,7 +237,7 @@ class Place:
         self.state_file, self.log = self.folder / "state.json", self.folder / "editor.log"
         self.used_file, self.busy_file = self.folder / "used", self.folder / "busy"  # busy: one file for each command at work
         self.keep_file, self.told = self.folder / "keep", self.folder / "ended.txt"
-        self.closing, self.turn, self.starting = (self.folder / name for name in ("closing", "turn", "starting"))
+        self.closing, self.turn, self.starting, self.watcher = (self.folder / name for name in ("closing", "turn", "starting", "watcher"))
 
     @staticmethod
     def here() -> Place:
@@ -398,12 +414,7 @@ def patiently(place: Place, state: dict, work):
         except NoAnswer as error:
             failed = error
     # the process ends a moment after its connection does, and the watcher needs some looks to be sure
-    until = time.time() + (4 * MINUTE if failed.is_silent else 5)
-    while alive(state["pid"], state["started"]):
-        if time.time() > until:
-            break
-        time.sleep(min(1, MINUTE))
-    else:
+    if wait_while(lambda: alive(state["pid"], state["started"]), 4 * MINUTE if failed.is_silent else 5):
         time.sleep(min(2, MINUTE))  # for the watcher to write down why
         raise Failed(place.told.read_text() if place.told.exists() else f"the editor ended during this command. Its log: {place.log}")
     if not failed.is_silent:
@@ -457,21 +468,28 @@ def editor_command(place: Place, args: argparse.Namespace) -> list[str] | str:
     return " ".join([f'"{program}"', f'"{place.project}"', *quoted])
 
 
+def has_computer() -> bool:
+    return (SHARED / "computer.json").exists()
+
+
+def computer_job(kind: str, options: list[str], command: list[str]) -> list[str]:
+    """The command that runs another as a job of the shared computer, once its turn comes."""
+    return [sys.executable, str(SHARED / "computer.py"), "run", "--kind", kind, *options, "--", *command]
+
+
 def watch_command(args: argparse.Namespace, port: int) -> list[str]:
     """The command that opens the editor and stays with it, as a job of the shared computer where there is one."""
-    this = [sys.executable, str(Path(__file__).resolve())]
-    watch = [*this, "watch", "--view", args.view, "--port", str(port), "--max-fps", str(args.max_fps)]
+    watch = [*THIS, "watch", "--view", args.view, "--port", str(port), "--max-fps", str(args.max_fps)]
     watch += [*(["--editor", args.editor] if args.editor else []), "--", *args.flags]
-    if not (SHARED / "computer.json").exists():
+    if not has_computer():
         return watch
     memory, gpu = args.memory_mib, args.gpu_mib
     if args.view == "none":
         memory, gpu = NO_VIEW_MIB if memory is None else memory, gpu or 0
-    job = [sys.executable, str(SHARED / "computer.py"), "run", "--kind", "editor"]
+    options = ["--reclaim", json.dumps([*THIS, "reclaim"]), *(["--item", args.item] if args.item else [])]
     for flag, size in (("--memory-mib", memory), ("--gpu-mib", gpu)):
-        job += [] if size is None else [flag, str(size)]
-    job += ["--reclaim", json.dumps([*this, "reclaim"]), *(["--item", args.item] if args.item else [])]
-    return [*job, "--", *watch]
+        options += [] if size is None else [flag, str(size)]
+    return computer_job("editor", options, watch)
 
 
 def leave_running(command: list[str], folder: Path, log: Path) -> subprocess.Popen:
@@ -508,11 +526,8 @@ def start_alone(place: Place, args: argparse.Namespace) -> str:
             raise Failed(f"the last editor has ended, but process {state['watcher']}, which watched it, has not")
         time.sleep(min(0.5, MINUTE))  # it is writing down how the editor ended
         state = place.state()
-    until = time.time() + 5  # the last one may be about to end
-    while held_by(place.starting):
-        if time.time() > until:
-            raise Failed(f"{BUSY}; see {place.folder / 'watcher.log'}")
-        time.sleep(min(0.5, MINUTE))
+    if not wait_while(lambda: held_by(place.starting), 5):  # the last one may be about to end
+        raise Failed(f"{BUSY}; see {place.folder / 'watcher.log'}")
     if alive(state.get("pid"), state.get("started")):  # nobody watches it any more: it may hold someone's work
         try:
             quit_editor(place, state)
@@ -526,8 +541,7 @@ def start_alone(place: Place, args: argparse.Namespace) -> str:
     for old in (place.state_file, place.log, place.told, place.keep_file):
         old.unlink(missing_ok=True)
     holder = leave_running(watch_command(args, port), place.project.parent, place.folder / "watcher.log")
-    began = times(holder.pid)
-    write_whole(place.starting, f"{holder.pid} {began and began[0]}")
+    write_whole(place.starting, mark(holder.pid))
     told = ""
     while not place.state().get("ready"):
         log = (place.folder / "watcher.log").read_text(errors="replace").strip()
@@ -538,7 +552,7 @@ def start_alone(place: Place, args: argparse.Namespace) -> str:
             print(last, file=sys.stderr, flush=True)
             told = last
         time.sleep(min(1, MINUTE))
-    alone = args.item and not (SHARED / "computer.json").exists()
+    alone = args.item and not has_computer()
     return f"Ready. Its log: {place.log}" + ("\nThis computer has no `computer` command to close it with its item: `stop` it yourself." if alone else "")
 
 
@@ -546,18 +560,18 @@ def opening(place: Place) -> None:
     """Holds the computer's compiler while the editor starts, which looks at its build and fails beside a
     compile. Runs as a job inside the editor's own, until the watcher takes the mark away or ends."""
     place.turn.write_text(place.turn.read_text() + " held")
-    while place.turn.exists() and held_by(place.turn.with_name("watcher")):
+    while place.turn.exists() and held_by(place.watcher):
         time.sleep(min(1, MINUTE))
 
 
 @contextlib.contextmanager
 def compiler_held(place: Place):
-    if not (SHARED / "computer.json").exists():
+    if not has_computer():
         yield
         return
     place.turn.write_text("asked")
-    place.turn.with_name("watcher").write_text(MARK)
-    turn = subprocess.Popen([sys.executable, str(SHARED / "computer.py"), "run", "--kind", "compile", "--", sys.executable, str(Path(__file__).resolve()), "opening"])
+    place.watcher.write_text(MARK)
+    turn = subprocess.Popen(computer_job("compile", [], [*THIS, "opening"]))
     try:
         while "held" not in place.turn.read_text():
             if turn.poll() is not None:
@@ -653,9 +667,7 @@ def follow(place: Place, url: str, process: subprocess.Popen) -> str:
 def quit_editor(place: Place, state: dict) -> str:
     """Save and close it, once the commands at work have ended or had a minute to."""
     with closing(place):
-        until = time.time() + MINUTE
-        while command_at_work(place) and time.time() < until:
-            time.sleep(min(0.5, MINUTE))
+        wait_while(lambda: command_at_work(place), MINUTE)
         return save_and_quit(place, state)
 
 
@@ -664,12 +676,9 @@ def save_and_quit(place: Place, state: dict) -> str:
     save_all(editor, place, "it stays open")
     with contextlib.suppress(NoAnswer, Failed):  # it drops the connection as it quits
         editor.tool(APP, "ExitEditor")
-    until = time.time() + MINUTE
-    while alive(state["pid"], state["started"]):
-        if time.time() > until:
-            end_tree(state["pid"])
-            return "Everything was saved. It did not close when asked, so it was ended."
-        time.sleep(min(0.5, MINUTE))
+    if not wait_while(lambda: alive(state["pid"], state["started"]), MINUTE):
+        end_tree(state["pid"])
+        return "Everything was saved. It did not close when asked, so it was ended."
     return "Saved and closed."
 
 
@@ -748,16 +757,13 @@ def compile_live(place: Place) -> str:
         if "true" not in editor.tool(LIVE, "IsLiveCodingReady").lower():
             # an unattended editor leaves it off until this console command
             editor.python("import unreal\nunreal.SystemLibrary.execute_console_command(None, 'LiveCoding')")
-            until = time.time() + 2 * MINUTE
-            while "true" not in editor.tool(LIVE, "IsLiveCodingReady").lower():
-                if time.time() > until:
-                    raise Failed("Live Coding did not start")
-                time.sleep(min(2, MINUTE))
+            if not wait_while(lambda: "true" not in editor.tool(LIVE, "IsLiveCodingReady").lower(), 2 * MINUTE):
+                raise Failed("Live Coding did not start")
         return editor.tool(LIVE, "CompileLiveCoding", timeout=max(timeout, 30 * MINUTE))
 
-    if (SHARED / "computer.json").exists() and not os.environ.get("LIVE_EDITOR_TURN"):
+    if has_computer() and not os.environ.get("LIVE_EDITOR_TURN"):
         # one compile at a time on this computer: run this same command again inside a turn
-        turn = [sys.executable, str(SHARED / "computer.py"), "run", "--kind", "compile", "--", sys.executable, str(Path(__file__).resolve()), "compile"]
+        turn = computer_job("compile", [], [*THIS, "compile"])
         with in_use(place):
             code = subprocess.run(turn, env={**os.environ, "LIVE_EDITOR_TURN": "1"}).returncode
         if code:
@@ -810,9 +816,10 @@ def main() -> int:
         each.add_argument("--port", type=int)
         each.add_argument("--max-fps", type=int, default=30)
         each.add_argument("--editor", help="the editor program, when it isn't the installed one the project names")
-        each.add_argument("--item", help="<project>/<number> of the work item it belongs to")
-        for size in ("--memory-mib", "--gpu-mib"):
-            each.add_argument(size, type=int, help="for the `computer` command: what the editor takes at its peak, when that isn't its number for editors")
+        if name == "start":
+            each.add_argument("--item", help="<project>/<number> of the work item it belongs to")
+            for size in ("--memory-mib", "--gpu-mib"):
+                each.add_argument(size, type=int, help="for the `computer` command: what the editor takes at its peak, when that isn't its number for editors")
         each.add_argument("flags", nargs="*", help="after --: more flags for the editor")
     each = commands.add_parser("call")
     each.add_argument("toolset", nargs="?")
