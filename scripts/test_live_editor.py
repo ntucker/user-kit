@@ -418,6 +418,7 @@ class LastWork(unittest.TestCase):
         looked = f"LogPython: {load_script().LOOKED}"
         self.assertEqual(self.last(compiled, "9 LogEOSSDK: tick", f"10 {python}", f"10 {looked}", alive_), (19, "LogLiveCoding: done"))
         self.assertEqual(self.last(compiled, f"10 {python}", f"12 {python}", f"12 {looked}", alive_), (10, "a Python call"))
+        self.assertEqual(self.last("3 LogEOSSDK: tick", f"10 {python}", f"10 {looked}", alive_), (17, "it opened"))
         self.assertEqual(self.last(compiled, f"15 {python}", alive_), (5, "a Python call"))
         self.assertEqual(self.last(compiled, "16 LogModelContextProtocol: Dispatching tool: 'A.B.AddActor'", alive_)[0], 4)
         self.assertEqual(self.last(compiled, f"10 {python}", "11 LogShaders: built", f"12 {looked}", alive_), (9, "LogShaders: built"))

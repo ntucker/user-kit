@@ -61,7 +61,7 @@ Silence can be a long shader build, a modal dialog, or a hang. The script's hidd
 - Nothing moved for five minutes in a row: it is hung. The process keeps the log, ends the editor, and your command says so. Start a new one.
 - Something still moves after five silent minutes: your command returns and says so, and what to do is yours to decide. Read the log first. After 30 minutes with no answer and no new log line it is ended, unless `keep` asks for longer.
 
-If the same command hangs it twice, the command is the problem.
+If the same command hangs it twice, the command is the problem. Your command stops waiting after five minutes, and an answer that comes later is lost, so work that takes longer should write its result to a file.
 
 ## Close
 

@@ -381,6 +381,7 @@ def last_work(log: Path) -> tuple[float, str]:
         if not (found := LOG_LINE.match(line)):
             continue  # more of the line before
         newest, category, said = found.groups()
+        work = work if work[0] else (newest, "it opened")
         if LOOKED in said:
             python = ""  # so that call was this script's
         elif category == "LogModelContextProtocol":
