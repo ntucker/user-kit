@@ -25,6 +25,12 @@ project on this repo. Plain agent sessions follow `AGENTS.md` alone.
 
 - Device checks: <which changes need a check on a phone because no other check can show them working there; or none>.
 
+- Resource computer: <the computer, as `list_devices` names it, whose limited resources (a GPU, an engine, a license) the work itself needs, and the folder there that its sessions open; or none, until the person names one, and also when a computer is used only for device checks or builds>.
+
+- Second reviewer: <an agent, besides Bugbot, the sign-off reviewer and this process's own review steps, that also reviews each PR: how to ask it, and how to recognize its review of a head; or none, until the person names one>.
+
+- Idea review: <the model that reviews a worker's own idea before anyone builds it, as [Idea review](.agents/projects/idea-review.md) says; or none, until the person asks for it>.
+
 ## Roles and models
 
 - Coordinator: the project chat session. Worker: a thread, which implements on Opus. Tell the coordinator: `message_coordinator`.
@@ -42,7 +48,7 @@ Every push restarts CI, step 6 and, once the PR is ready, Bugbot and the sign-of
 1. Branch from a freshly fetched `origin/main`. Stack a PR on another only when it needs that PR's unmerged code; then rebase your own branches (`--force-with-lease`) and say "merge #N first". Rebasing applies only to your own stacked branches; update any other PR from its base with a merge commit, because force-pushing a shared branch drops others' commits.
 2. Never push throwaway branches (workers cannot delete remote branches).
 3. Open the PR as a draft and watch it right away (`subscribe_pr_activity`). Mark it ready for review once step 7 and the step 6 of its last push are done, so Bugbot (which skips drafts) and the sign-off reviewer review the code you mean to land.
-4. Address every Bugbot comment and every comment from the sign-off reviewer ("This repository"). Verify each claim against the code first; push back on the PR when it is wrong. Reply on each Bugbot thread with the fix or the answer, then resolve it.
+4. Address every Bugbot comment and every comment from the sign-off reviewer ("This repository"). If a second reviewer is named there, ask it for a review when you mark the PR ready, and address its comments too. Verify each claim against the code first; push back on the PR when it is wrong. Reply on each Bugbot thread with the fix or the answer, then resolve it.
 5. Keep the PR mergeable, but act only on a real conflict with its base. Simple conflicts (lockfiles, adjacent edits, generated files): hand to a Sonnet subagent with branch, base and how to validate. Logic conflicts: resolve yourself.
 6. After every push, run workflow `factory:post-push-review` with the Workflow tool, passing `{ range: "<sha before push>..HEAD", goals: "<project goal>", repo: "<checkout path>" }`. The Skill tool lists it too and points to the workflow. Without the Workflow tool or that workflow, run Haiku subagents in parallel to report problems, not fixes, in the code changes (not text written for agents; step 7 covers it) for goals, repo rules, engineering, adversarial, reuse and, where the repository has React, React data flow. Verify each finding against the code before acting on it: these reviewers are often wrong, so a finding is a lead, not a request. Fix real ones, reject the rest with a reason. Do not launch them while the person is actively writing in your thread: subagents can pick up the message and reply in your name.
 7. Once the change is verified correct, run these passes in order. Verify each pass's findings and push its fixes as one round (each push reruns step 6) before calling the PR done.
@@ -71,10 +77,12 @@ The queue is `/mnt/project-files/work-queue/work-queue.json`, shared by every se
 
 - Add: a self-contained brief, its source (the review comment's URL, else the PR), waits and priority. Name each item (number and title) in your reply. Once a plan is approved, its author queues one item per unbuilt piece.
 - Take: the coordinator has no `queue` tool and only reads the file. It starts every ready item (`queued`, and each wait cleared: PR merged, item ended, an event's date reached or the event removed, decision removed), in the file's `order`, then priority, then age, naming the item in the brief. With none ready, it starts one worker at a time on the repository's oldest open issue no item links; that worker queues it.
-- Work: `get` your item. If it is already `running`, stop and tell the coordinator; otherwise mark it `running` with your thread and check that its premise still holds.
+- Work: `get` your item. If it is already `running` in another thread, stop and tell the coordinator; otherwise mark it `running` with your thread and check that its premise still holds.
 - End: mark it `done` with the PR once that merges, or `dropped` with a reason, closing a stale item's issue as not planned. The PR names the item and repeats its source, and says `Closes #N` only for a GitHub issue it ends; autoland checks both.
 
-When a bug comes from an edge case, ask whether a weak abstraction allows it. If it may, have a Fable subagent load skill "clean-code" and look for a simpler design with stronger invariants that rules out that class of bug. Queue a good idea as a `high` item; its brief starts with a subagent's adversarial review of the plan.
+An item with `needs` works with something limited: a resource computer, or a file whose edits can't be merged. Before you add, start or work on one, read [Limited resources](.agents/projects/limited-resources.md).
+
+When a bug comes from an edge case, ask whether a weak abstraction allows it. If it may, have a Fable subagent load skill "clean-code" and look for a simpler design with stronger invariants that rules out that class of bug. Queue a good idea as a `high` item; its brief starts with a subagent's adversarial review of the plan. Where an [idea review](.agents/projects/idea-review.md) is named and the idea adds behavior nobody asked for, that review takes this one's place.
 
 ## Talking to the person
 

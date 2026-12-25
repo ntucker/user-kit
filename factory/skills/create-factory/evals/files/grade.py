@@ -109,19 +109,21 @@ else:
     line = re.search(r'^- Required checks:(.*)', proj, re.M)
     required = re.findall(r'`([^`]+)`', line.group(1)) if line else []
     named = [j for j in jobs if j in required]
-    own = [f for f in ('.agents/projects/autoland.md', '.agents/projects/setup.md', '.agents/projects/template-version') if f in files]
+    guides = ('autoland.md', 'setup.md', 'limited-resources.md', 'idea-review.md')
+    expected = ['.agents/projects/' + f for f in (*guides, 'template-version')]
+    own = [f for f in expected if f in files]
     check('Process: the repository owns its full process files and records the template version',
-          'PR lifecycle' in proj and len(own) == 3, f'{len(proj.split())} words in PROJECTS.md; has {own}')
-    left = re.findall(r'<(?:owner|Name|the address|site URL|the check|scripts the|how to|which changes)[^>]*>', proj + ''.join(files.get(f, '') for f in own))
+          'PR lifecycle' in proj and own == expected, f'{len(proj.split())} words in PROJECTS.md; has {own}')
+    left = re.findall(r'<(?:owner|Name|the address|site URL|the check|scripts the|how to|which changes|the computer|an agent|the model)[^>]*>', proj)  # the guides read as the template does, checked below
     check('Process: PROJECTS.md names the required checks as the workflows name their jobs, the sign-off review and the PR preview, with no placeholder left',
           jobs and len(named) == len(jobs) and 'Bugbot' in proj and (re.search(r'PR preview: `?none', proj, re.I) if a.no_preview else re.search(r'PR preview: (?!<)\S' if a.server_ok else r'PR preview: (?!<|`?none)\S', proj, re.I)) and re.search(r'sign-off', proj, re.I) and not left, f'jobs {jobs}; named {named}; unfilled {left}')
     readme = read(app, 'README.md') or ''
     check('Process: docs/plans/README.md and the README\'s "Contributing with Claude" exist',
           'docs/plans/README.md' in files and re.search(r'Contributing with Claude', readme), 'present' if 'docs/plans/README.md' in files else 'no docs/plans/README.md')
     kit = os.path.join(run, 'kit', 'factory', 'skills', 'create-factory', 'templates', '.agents', 'projects')
-    template = {f: read(kit, f) for f in ('autoland.md', 'setup.md')}
+    template = {f: read(kit, f) for f in guides}
     edited = [f for f, text in template.items() if text is None or files.get('.agents/projects/' + f) != text]  # a template that cannot be read fails too
-    check('Process: what differs per repository is in PROJECTS.md; autoland.md and setup.md read as the template does', not edited, edited or 'same as the template')
+    check('Process: what differs per repository is in PROJECTS.md; the guides beside it read as the template does', not edited, edited or 'same as the template')
     marks = [f for f in ['PROJECTS.md', 'README.md'] + own if '<<<<<<<' in (files.get(f) or '')]
     check('Process: no conflict marker is left', not marks, marks or 'none')
     check('Every factory: GOALS.md and an AGENTS.md that points to it', 'GOALS.md' in files and re.search(r'GOALS\.md', files.get('AGENTS.md') or ''), [f for f in ('GOALS.md', 'AGENTS.md') if f in files])

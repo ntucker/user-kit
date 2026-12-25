@@ -1,6 +1,6 @@
 ---
 name: create-factory
-description: "Set a repository up as one of the person's factories: their multi-agent project process (PROJECTS.md, autoland, review passes) as files the repository owns, plus the starting scaffold for its kind of project, such as their Expo, Reactive Data Client, and Silk UI app. Use when the person asks for a new app or project like their others (\"another app like this one\", a stock app, a backend set up the same way), asks to add PROJECTS.md, autoland, or the project process to a repository, or to update a repository's process to the latest. Not for a prototype, artifact, or script, or for work in a repository that already has the process (following it, changing a rule, or setting up a Claude project on it), which its PROJECTS.md covers."
+description: "Set a repository up as one of the person's factories: their multi-agent project process (PROJECTS.md, autoland, review passes) as files the repository owns, plus the starting scaffold for its kind of project, such as their Expo, Reactive Data Client, and Silk UI app or their Unreal game. Use when the person asks for a new app, game or project like their others (\"another app like this one\", a stock app, a racing game, a backend set up the same way), asks to add PROJECTS.md, autoland, or the project process to a repository, or to update a repository's process to the latest. Not for a prototype, artifact, or script, or for work in a repository that already has the process (following it, changing a rule, or setting up a Claude project on it), which its PROJECTS.md covers."
 ---
 
 # Create a factory
@@ -15,7 +15,7 @@ A factory is a repository where agents in a Claude project take work from idea t
 
 ## Before starting
 
-If the request is for an app, read [App scaffold](references/app.md) first: it adds questions. Ask once, with the answer you would assume for each: the name and one-line purpose, the repository (named for the settled name) and its visibility, and the kind of project. For an app whose name they have not settled, start "The brand" now. Create the repository only once the name and its visibility are settled, with an empty first commit on `main` so the setup can be a pull request.
+If the request is for an app, read [App scaffold](references/app.md) first, and for a game [Game scaffold](references/game.md): each adds questions. Ask once, with the answer you would assume for each: the name and one-line purpose, the repository (named for the settled name) and its visibility, and the kind of project. For an app or game whose name they have not settled, start "The brand" now. Create the repository only once the name and its visibility are settled, with an empty first commit on `main` so the setup can be a pull request.
 
 Every factory has two files, which the process and every later task read. Add whichever is missing:
 
@@ -25,11 +25,12 @@ Every factory has two files, which the process and every later task read. Add wh
 ## The kind of project
 
 - An app (web, phone): build the scaffold [App scaffold](references/app.md) describes.
+- A game: build the scaffold [Game scaffold](references/game.md) describes.
 - Anything else (a backend, a library): the stack is the person's to name. Give it format, lint, typecheck and tests, run in CI.
 
 ## The brand
 
-For an app, or when the person asks, the name, theme and logo are settled with the person in one brainstorming thread. The name comes first, because the identifiers take it and never change ([App scaffold](references/app.md)); the theme and logo follow while the setup runs. A name they gave is settled unless they called it a working name.
+For an app or a game, or when the person asks, the name, theme and logo are settled with the person in one brainstorming thread. The name comes first, because the identifiers take it and never change ([App scaffold](references/app.md)); the theme and logo follow while the setup runs. A name they gave is settled unless they called it a working name.
 
 1. Start the thread on the strongest model (the latest Fable, else Opus) at low effort: in a Claude project by the coordinator (ask it with `message_coordinator` unless you are it), elsewhere by the person in a new session, with the brief in your reply. Its brief stands alone and gives:
    - the purpose, the platforms, what the person settled (it stays unless they reopen it), and a look they described as the direction;
@@ -46,13 +47,13 @@ The repository owns its copy of the process: agents there read only the reposito
 python3 <skill-dir>/scripts/sync_process.py <checkout>
 ```
 
-It adds `PROJECTS.md`, `.agents/projects/`, `docs/plans/README.md`, `docs/contributing-with-claude.md` and the README's "Contributing with Claude" section, and records the template version in `.agents/projects/template-version`. Don't copy or compare the templates by hand. Then:
+It adds `PROJECTS.md`, `.agents/projects/`, `docs/plans/README.md`, `docs/contributing-with-claude.md` and the README's "Contributing with Claude" section, and records the template version in `.agents/projects/template-version`. For a game, [Game scaffold](references/game.md) adds an option to the command. Don't copy or compare the templates by hand. Then:
 
 1. In `PROJECTS.md`, fill in the title, the "This repository" list and the upstream list. In `docs/contributing-with-claude.md`, fill in `<owner>/<repo>` and the upstream repositories, dropping that clause when there are none. The required checks are the jobs that run on a pull request, by the names the workflows give them. Where the repository has none of something (a PR preview, an upstream repository), write "none": the steps that use a value say what happens without it. Leave the other angle-bracket words (`<head>`, `<N>`) and every `{word}` in the other files; the agent doing the work later fills those.
 2. A PR preview comes from whatever hosts the repository's site. Its line gives the address for a PR and the signal that the preview serves the head (a bot comment or a deployment that names the commit), since autoland waits on that signal. Add the preview deploy if the repository has a site and lacks it.
 3. The README says how to build and run the project locally as CI does.
 
-If the script says it `kept` a file or section, the repository already had process files of its own, and it recorded no version. Ask the person whether to bring them level with the template; if yes, rewrite each kept one as the template with the repository's values and rules, then run the script again with `--record`.
+If the script says it `kept` a file or section, the repository already had process files of its own, and it recorded no version. Ask the person whether to bring them level with the template; if yes, rewrite each kept one as the template with the repository's values and rules, then run the script again as it says.
 
 ## Delivering
 
