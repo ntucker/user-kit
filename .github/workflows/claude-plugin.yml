@@ -39,6 +39,9 @@ jobs:
         name: Test Codex invocation policy validation
         run: python3 scripts/test_build_claude_plugin.py
       - if: github.event_name == 'pull_request'
+        name: Test updating a repository from the create-factory templates
+        run: python3 factory/tests/test_sync_process.py
+      - if: github.event_name == 'pull_request'
         name: Check that claude/ is current and the release tree builds
         run: python3 scripts/build_release.py --out "$RUNNER_TEMP/release" --version 0.0.0
       - if: github.event_name == 'push'

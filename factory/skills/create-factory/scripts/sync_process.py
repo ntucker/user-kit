@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Copy the project process templates into a repository, or merge their upstream changes into it.
 
-    python3 sync_process.py <repository checkout> [--record | --base <kit commit>]
+    python3 sync_process.py <repository checkout> [--kind <kind>] [--record | --base <kit commit>]
 
 The repository records the template version it last took in `.agents/projects/template-version`
 (the git tree id of the templates folder). With no record, every template file the repository
@@ -14,6 +14,9 @@ finds it by the current template's marker lines, else by those of the recorded o
 there; a section found by neither is added at the end of the file, unless its marker lines are
 unchanged (then the repository removed it).
 
+--kind <kind>   also take the files only that kind of project has (`kinds/<kind>/`, such as `game`). They
+                are recorded in `template-version-<kind>` beside the other record, and every later run
+                updates both sets.
 --record        write the current template version and change nothing else: for a repository whose
                 own process files were brought level with the template by hand.
 --base <commit> merge from the templates at that kit commit, when the recorded version is no longer
@@ -37,6 +40,7 @@ KIT = os.environ.get("USER_KIT_URL", "https://github.com/ntucker/user-kit")
 BRANCH = "main"  # the public release build points this at its own branch
 TEMPLATES = "factory/skills/create-factory/templates"
 FORMER = ("skills/create-factory/templates",)  # where older kit commits keep them
+KINDS = "factory/skills/create-factory/kinds"
 RECORD = ".agents/projects/template-version"
 SECTIONS = ("README.md",)
 UNMARKED = "If the file already had this section without the marker lines, move its values and added lines into the new copy and delete the old one."
@@ -56,13 +60,27 @@ def git(cwd: Path, *args: str) -> str:
     return subprocess.run(["git", *args], cwd=cwd, check=True, capture_output=True, text=True).stdout
 
 
-def templates_tree(kit: Path, commit: str) -> str | None:
-    """The tree id of the templates folder at `commit`, under its current or a former path."""
-    for folder in (TEMPLATES, *FORMER):
-        found = subprocess.run(["git", "rev-parse", "--verify", "--quiet", f"{commit}:{folder}"], cwd=kit, capture_output=True, text=True)
-        if found.stdout.strip():
-            return found.stdout.strip()
-    return None
+class TemplateSet:
+    """Templates that share one record: the ones every factory has, or those of one kind of project."""
+
+    def __init__(self, kind: str | None = None):
+        self.folders = (f"{KINDS}/{kind}",) if kind else (TEMPLATES, *FORMER)
+        self.record = f"{RECORD}-{kind}" if kind else RECORD
+        self.always = f".agents/projects/{kind}.md" if kind else "PROJECTS.md"  # a file every version has
+
+    def tree(self, kit: Path, commit: str) -> str | None:
+        """The tree id of its folder at `commit`, under its current or a former path."""
+        for folder in self.folders:
+            found = subprocess.run(["git", "rev-parse", "--verify", "--quiet", f"{commit}:{folder}"], cwd=kit, capture_output=True, text=True)
+            if found.stdout.strip():
+                return found.stdout.strip()
+        return None
+
+
+def sets_of(repo: Path, kind: str | None) -> list[TemplateSet]:
+    """The sets this repository takes: the shared one, and each kind it has a record of or now asks for."""
+    kinds = {path.name.removeprefix("template-version-") for path in (repo / RECORD).parent.glob("template-version-*")}
+    return [TemplateSet(), *map(TemplateSet, sorted(kinds | ({kind} if kind else set())))]
 
 
 def files_of(kit: Path, tree: str) -> dict[str, str]:
@@ -70,12 +88,12 @@ def files_of(kit: Path, tree: str) -> dict[str, str]:
     return {n: git(kit, "show", f"{tree}:{n}") for n in git(kit, "ls-tree", "-r", "--name-only", tree).splitlines()}
 
 
-def base_tree(kit: Path, recorded: str, base_commit: str | None) -> str:
+def base_tree(kit: Path, templates: TemplateSet, recorded: str, base_commit: str | None) -> str:
     """The templates tree to merge from: the one at `base_commit` when given, else the recorded one."""
     if base_commit:
-        tree = templates_tree(kit, base_commit)
+        tree = templates.tree(kit, base_commit)
         if tree is None:
-            sys.exit(f"{base_commit} has no {TEMPLATES}: name a kit commit that has the templates.")
+            sys.exit(f"{base_commit} has no {templates.folders[0]}: name a kit commit that has the templates.")
         return tree
     if subprocess.run(["git", "cat-file", "-t", recorded], cwd=kit, capture_output=True, text=True).stdout.strip() != "tree":
         sys.exit(
@@ -83,7 +101,7 @@ def base_tree(kit: Path, recorded: str, base_commit: str | None) -> str:
             "process came from another branch of the kit, update it with the create-factory skill from that branch. "
             f"Otherwise pass --base <the {BRANCH} commit whose templates it last took>, found by the date the record last changed."
         )
-    if not git(kit, "ls-tree", "--name-only", recorded, "--", "PROJECTS.md").strip():
+    if not git(kit, "ls-tree", "--name-only", recorded, "--", templates.always).strip():
         sys.exit(f"Template version {recorded} is not a templates folder: pass --base <the kit commit whose templates this repository last took>.")
     return recorded
 
@@ -180,83 +198,103 @@ def unresolved(repo: Path, names: Iterable[str]) -> list[str]:
     return [n for n in names if (repo / n).exists() and "<<<<<<< this repository" in (repo / n).read_text()]
 
 
+def add_all(repo: Path, new: dict[str, str]) -> bool:
+    """Copy in every template the repository lacks; False when it already had one of its own."""
+    kept = False
+    for name, text in new.items():
+        target = Target(repo, name, bounds_of(name, text))
+        if target.exists:
+            kept = True
+            print(f"kept      {target.label} (already in the repository, not from the template)")
+            continue
+        unmarked = f" ({UNMARKED})" if target.appended else ""
+        target.add(text)
+        print(f"added     {target.label}{unmarked}")
+    return not kept
+
+
+def merge_all(repo: Path, base: dict[str, str], new: dict[str, str], tmp: Path) -> None:
+    """Merge what changed between two versions of the templates into the repository's files."""
+    for name, text in new.items():
+        now = bounds_of(name, text)
+        took = bounds_of(name, base[name]) if name in base else now  # the markers the repository took
+        target = Target(repo, name, now, took)
+        if name not in base or (not target.exists and took != now):  # new, or never marked by the old lines
+            if not target.exists:
+                unmarked = f" {UNMARKED}" if target.appended else ""
+                target.add(text)
+                print(f"added     {target.label} (fill in this repository's values.{unmarked})")
+            else:
+                print(f"kept      {target.label} (new in the template, already here: rewrite it as the template with this repository's values, rules and added lines)")
+        elif not target.exists:
+            print(f"skipped   {target.label} (the repository removed or renamed it" + (", or changed a marker line" if name in SECTIONS else "") + ")")
+        elif base[name] == text:
+            continue
+        elif target.merge(base[name], text, tmp):
+            print(f"merged    {target.label}" + (f" ({REMARKED})" if target.last_moved else ""))
+        else:
+            print(f"CONFLICT  {target.label} (take the template's new wording with this repository's values; where the two disagree on a rule, keep the repository's rule and name the place in the pull request" + (f". {REMARKED}" if target.last_moved else "") + ")")
+        if name in base and target.exists and base[name] != text:
+            after = read(target.path)[0]
+            for value in sorted(set(VALUE.findall(text)) - set(VALUE.findall(base[name]))):
+                if value in after:
+                    print(f"fill      {target.label}: {value} (move it from any file that states it now; where this file already states it, delete the new line)")
+    for name in base.keys() - new.keys():
+        print(f"removed upstream: {label(name)} (carry this repository's values to the file that replaced it, then delete it unless the repository still uses it)")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("checkout", type=Path)
+    parser.add_argument("--kind")
     how = parser.add_mutually_exclusive_group()
     how.add_argument("--record", action="store_true")
     how.add_argument("--base")
     args = parser.parse_args()
-    record_only, base_arg = args.record, args.base
     repo = args.checkout.resolve()
     if not (repo / ".git").exists():
         sys.exit(f"{repo} is not the top of a git checkout.")
-    record = repo / RECORD
     with tempfile.TemporaryDirectory() as tmp_name:
         tmp = Path(tmp_name)
         kit = tmp / "kit"
         if subprocess.run(["git", "clone", "--quiet", "--bare", "--no-local", "--single-branch", "--branch", BRANCH, KIT, str(kit)]).returncode != 0:
             sys.exit(f"Could not clone {KIT}: this needs git and network access to it.")
-        new_id = templates_tree(kit, "HEAD")
-        if new_id is None:
-            sys.exit(f"{KIT} has no {TEMPLATES} on its {BRANCH} branch.")
-        new = files_of(kit, new_id)
-        left = unresolved(repo, new)
+        latest = []
+        for templates in sets_of(repo, args.kind):
+            new_id = templates.tree(kit, "HEAD")
+            if new_id is None:
+                sys.exit(f"{KIT} has no {templates.folders[0]} on its {BRANCH} branch.")
+            latest.append((templates, new_id, files_of(kit, new_id)))
+        names = [name for _, _, new in latest for name in new]
+        left = unresolved(repo, names)
         if left:
             sys.exit("Resolve the conflict markers first: " + ", ".join(left))
+        recorded = {t.record: (repo / t.record).read_text().strip() for t, _, _ in latest if (repo / t.record).exists()}
+        behind = [t.record for t, new_id, _ in latest if recorded.get(t.record, new_id) != new_id]
+        if behind and not args.record and git(repo, "status", "--porcelain", "--", *names, *recorded).strip():
+            sys.exit("Commit the process files first, so the merge can be reviewed and undone.")
 
-        if record_only:
-            pass
-        elif not record.exists():
-            kept = False
-            for name, text in new.items():
-                target = Target(repo, name, bounds_of(name, text))
-                if target.exists:
-                    kept = True
-                    print(f"kept      {target.label} (already in the repository, not from the template)")
+        changed, unrecorded = False, []
+        for templates, new_id, new in latest:
+            if not args.record:
+                old_id = recorded.get(templates.record)
+                if old_id == new_id:
                     continue
-                unmarked = f" ({UNMARKED})" if target.appended else ""
-                target.add(text)
-                print(f"added     {target.label}{unmarked}")
-            if kept:
-                sys.exit("No version recorded: bring what was kept level with the template, then rerun with --record.")
-        else:
-            old_id = record.read_text().strip()
-            if old_id == new_id:
-                print("Already at the newest template.")
-                return
-            if git(repo, "status", "--porcelain", "--", *new, RECORD).strip():
-                sys.exit("Commit the process files first, so the merge can be reviewed and undone.")
-            base = files_of(kit, base_tree(kit, old_id, base_arg))
-            for name, text in new.items():
-                now = bounds_of(name, text)
-                took = bounds_of(name, base[name]) if name in base else now  # the markers the repository took
-                target = Target(repo, name, now, took)
-                if name not in base or (not target.exists and took != now):  # new, or never marked by the old lines
-                    if not target.exists:
-                        unmarked = f" {UNMARKED}" if target.appended else ""
-                        target.add(text)
-                        print(f"added     {target.label} (fill in this repository's values.{unmarked})")
-                    else:
-                        print(f"kept      {target.label} (new in the template, already here: rewrite it as the template with this repository's values, rules and added lines)")
-                elif not target.exists:
-                    print(f"skipped   {target.label} (the repository removed or renamed it" + (", or changed a marker line" if name in SECTIONS else "") + ")")
-                elif base[name] == text:
-                    continue
-                elif target.merge(base[name], text, tmp):
-                    print(f"merged    {target.label}" + (f" ({REMARKED})" if target.last_moved else ""))
+                changed = True
+                if old_id is None:
+                    if not add_all(repo, new):
+                        unrecorded.append(templates.record)
+                        continue
                 else:
-                    print(f"CONFLICT  {target.label} (take the template's new wording with this repository's values; where the two disagree on a rule, keep the repository's rule and name the place in the pull request" + (f". {REMARKED}" if target.last_moved else "") + ")")
-                if name in base and target.exists and base[name] != text:
-                    after = read(target.path)[0]
-                    for value in sorted(set(VALUE.findall(text)) - set(VALUE.findall(base[name]))):
-                        if value in after:
-                            print(f"fill      {target.label}: {value} (move it from any file that states it now; where this file already states it, delete the new line)")
-            for name in base.keys() - new.keys():
-                print(f"removed upstream: {label(name)} (carry this repository's values to the file that replaced it, then delete it unless the repository still uses it)")
+                    merge_all(repo, files_of(kit, base_tree(kit, templates, old_id, args.base)), new, tmp)
+            write(repo / templates.record, new_id + "\n")
+        if not changed and not args.record:
+            print("Already at the newest template.")
+        if behind and not args.record:
             print(AFTER_UPDATE)
-        write(record, new_id + "\n")
-        if unresolved(repo, new):
+        if unrecorded:
+            sys.exit(f"Not recorded ({', '.join(unrecorded)}): bring what was kept level with the template, then rerun with --record.")
+        if unresolved(repo, names):
             sys.exit(1)
 
 

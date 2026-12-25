@@ -1,0 +1,105 @@
+"""Updates repositories set up from an older kit, with the kit as a local repository."""
+
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+SKILL = Path(__file__).parents[1] / "skills" / "create-factory"
+SCRIPT = SKILL / "scripts" / "sync_process.py"
+FOLDER = "factory/skills/create-factory"
+SHARED = f"{FOLDER}/templates"
+RECORDS = ".agents/projects"
+
+
+def git(cwd, *args):
+    who = ("-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false")
+    return subprocess.run(["git", *who, *args], cwd=cwd, check=True, capture_output=True, text=True).stdout
+
+
+class SyncTest(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.kit, self.repo = Path(folder.name) / "kit", Path(folder.name) / "repo"
+        for each in (self.kit, self.repo):
+            each.mkdir()
+            git(each, "init", "-q", "-b", "main")
+        shutil.copytree(SKILL / "templates", self.kit / SHARED)
+        self.commit(self.kit)
+
+    def commit(self, where):
+        git(where, "add", "-A")
+        git(where, "commit", "-qm", "x", "--allow-empty")
+
+    def kit_file(self, name, text):
+        path = self.kit / FOLDER / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text)
+        self.commit(self.kit)
+
+    def sync(self, *args, code=0):
+        done = subprocess.run([sys.executable, SCRIPT, self.repo, *args], env={**os.environ, "USER_KIT_URL": str(self.kit)}, capture_output=True, text=True)
+        self.assertEqual(done.returncode, code, done.stdout + done.stderr)
+        return done.stdout + done.stderr
+
+    def set_up(self, *args):
+        self.sync(*args)
+        self.commit(self.repo)
+
+    def read(self, name):
+        return (self.repo / name).read_text()
+
+    def test_a_repository_takes_no_kind_it_did_not_ask_for(self):
+        self.kit_file("kinds/game/.agents/projects/game.md", "one\n")
+        self.set_up()
+        self.assertFalse((self.repo / RECORDS / "game.md").exists())
+        self.kit_file("kinds/game/.agents/projects/game.md", "two\n")
+        self.assertIn("Already at the newest", self.sync())
+        self.assertEqual(git(self.repo, "status", "--porcelain"), "")
+
+    def test_a_kind_is_added_once_and_then_updated_with_the_rest(self):
+        self.kit_file("kinds/game/.agents/projects/game.md", "one\n\n\n\nend\n")
+        self.set_up("--kind", "game")
+        (self.repo / RECORDS / "game.md").write_text("one\n\n\n\nours\n")
+        self.commit(self.repo)
+        self.kit_file("kinds/game/.agents/projects/game.md", "two\n\n\n\nend\n")
+        self.kit_file("kinds/game/Tools/new.py", "pass\n")
+        out = self.sync()
+        self.assertEqual(self.read(f"{RECORDS}/game.md"), "two\n\n\n\nours\n")
+        self.assertIn("added     Tools/new.py", out)
+        self.assertNotIn("PROJECTS.md", out)
+        self.commit(self.repo)
+        self.assertIn("Already at the newest", self.sync())
+
+    def test_a_kind_can_join_a_repository_that_already_has_the_process(self):
+        self.set_up()
+        self.kit_file("kinds/game/.agents/projects/game.md", "one\n")
+        self.assertIn("added     .agents/projects/game.md", self.sync("--kind", "game"))
+
+    def test_an_unknown_kind_changes_nothing(self):
+        self.assertIn("kinds/toaster", self.sync("--kind", "toaster", code=1))
+        self.assertEqual([p.name for p in self.repo.iterdir()], [".git"])
+
+    def test_a_clash_leaves_markers_and_stops_the_next_run(self):
+        self.kit_file("kinds/game/.agents/projects/game.md", "one\n")
+        self.set_up("--kind", "game")
+        (self.repo / RECORDS / "game.md").write_text("ours\n")
+        self.commit(self.repo)
+        self.kit_file("kinds/game/.agents/projects/game.md", "two\n")
+        self.assertIn("CONFLICT", self.sync(code=1))
+        self.assertIn("Resolve the conflict markers first", self.sync(code=1))
+
+    def test_no_kind_replaces_a_shared_file(self):
+        shared = {p.relative_to(SKILL / "templates") for p in (SKILL / "templates").rglob("*") if p.is_file()}
+        for kind in (SKILL / "kinds").glob("*"):
+            files = {p.relative_to(kind) for p in kind.rglob("*") if p.is_file()}
+            self.assertEqual(files & shared, set())
+            self.assertIn(Path(RECORDS) / f"{kind.name}.md", files)
+
+
+if __name__ == "__main__":
+    unittest.main()

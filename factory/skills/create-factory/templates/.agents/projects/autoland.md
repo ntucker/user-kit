@@ -13,7 +13,8 @@ copies.
   by a sign-off reviewer's, Bugbot's or the autoland review's comment on that PR, which the new PR
   links) may be built without asking. It lands like approved work only when it fixes, cleans up or
   finishes what the person approved and adds no behavior they didn't ask for; otherwise ask the
-  person once and wait for their yes.
+  person once and wait for their yes. If `PROJECTS.md` names an idea review, a worker's own idea may
+  be built once it passes ([Idea review](idea-review.md)); it still lands only after the person's yes.
 - It changes none of these, which wait for the person so a PR can't change the rules it lands by:
   `GOALS.md`, `docs/plans/`, `.github/`, `.claude/`, `.cursor/`, `.mcp.json`, `CLAUDE.md` and
   `AGENTS.md` at any depth, `.agents/`, `PROJECTS.md`, and any path
@@ -28,6 +29,9 @@ copies.
   - The sign-off review approves the head, recognized the way `PROJECTS.md` says; if it names no
     sign-off, the PR waits for the person. Anything else, a review still running included, means
     wait. Threads never write anything that could read as a sign-off.
+  - If `PROJECTS.md` names a second reviewer, the default one has reviewed the head and each finding
+    is fixed or answered on the PR. If its review hasn't come 30 minutes after it was asked, the PR
+    may land with a comment that says so.
   - The review below approves.
 - A PR that ends a GitHub issue says `Closes #N` with that issue's number; one that ends a queue
   item names the item and repeats its source. Write a queue item as "queue item N", never as `#N`, which
@@ -80,7 +84,10 @@ Brief:
 >    With nothing to see, check it still loads and its screens work. Blocking: a flow that
 >    doesn't work, a crash or console error from this change, unreadable or overlapping UI, or
 >    behavior the contract contradicts.
-> 4. Every point Bugbot or the sign-off reviewer made on the PR is fixed, or answered with a reason you
+>    When `PROJECTS.md` on `main` names a resource computer, don't build or run what only that
+>    computer can: judge the evidence the required checks stored for the head, and block if it doesn't
+>    show the behavior the contract names.
+> 4. Every point Bugbot, the sign-off reviewer or a second reviewer made on the PR is fixed, or answered with a reason you
 >    agree with after checking the code; otherwise it blocks.
 > 5. Bugs at the interfaces (inputs the contract allows but the code mishandles, stale state, work
 >    that never stops, swallowed errors) block only if a user would hit them.

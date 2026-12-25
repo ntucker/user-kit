@@ -25,6 +25,12 @@ project on this repo. Plain agent sessions follow `AGENTS.md` alone.
 
 - Device checks: <which changes need a check on a phone because no other check can show them working there; or none>.
 
+- Resource computer: <the computer, as `list_devices` names it, whose limited resources (a GPU, an engine, a license) the work itself needs, and the folder there that its sessions open; or none, also when a computer is used only for device checks>.
+
+- Second reviewer: <each agent whose review findings are settled before landing, the default one first: how to ask it, how to recognize its review of a head, and what work it may do; or none>.
+
+- Idea review: <the model that reviews a worker's own idea before anyone builds it; or none>.
+
 ## Roles and models
 
 - Coordinator: the project chat session. Worker: a thread, which implements on Opus. Tell the coordinator: `message_coordinator`.
@@ -73,6 +79,8 @@ The queue is `/mnt/project-files/work-queue/work-queue.json`, shared by every se
 - Take: the coordinator has no `queue` tool and only reads the file. It starts every ready item (`queued`, and each wait cleared: PR merged, item ended, an event's date reached or the event removed, decision removed), in the file's `order`, then priority, then age, naming the item in the brief. With none ready, it starts one worker at a time on the repository's oldest open issue no item links; that worker queues it.
 - Work: `get` your item. If it is already `running`, stop and tell the coordinator; otherwise mark it `running` with your thread and check that its premise still holds.
 - End: mark it `done` with the PR once that merges, or `dropped` with a reason, closing a stale item's issue as not planned. The PR names the item and repeats its source, and says `Closes #N` only for a GitHub issue it ends; autoland checks both.
+
+An item with `needs` works with something limited: a resource computer, or a file whose edits can't be merged. Before you add, start or work on one, read [Limited resources](.agents/projects/limited-resources.md).
 
 When a bug comes from an edge case, ask whether a weak abstraction allows it. If it may, have a Fable subagent load skill "clean-code" and look for a simpler design with stronger invariants that rules out that class of bug. Queue a good idea as a `high` item; its brief starts with a subagent's adversarial review of the plan.
 
