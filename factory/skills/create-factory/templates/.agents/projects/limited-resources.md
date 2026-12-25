@@ -3,8 +3,9 @@
 For queue items with `needs`: work that holds something other work also wants.
 
 - `file:<path>`: a file whose edits can't be merged. The queue refuses two open items that could
-  change it at once and names the other one. If that item is queued or its PR is still a draft, and
-  both would land by the same rule, the request joins it: one update adds the request to that item's
+  change it at once and names the other one. If both would land by the same rule, the request
+  joins that item while it is queued, or while its PR is a draft and the request brings no other need
+  and nothing to wait for: one update adds the request to that item's
   brief, and what it needs and waits on to what the item already has; message the item's thread if it runs. If the
   queue refuses that update, or the request can't join, the new item keeps all its needs and waits on
   each item the queue names. The rest of this page is not about files.
@@ -56,10 +57,12 @@ An hourly scheduled task ([Project setup](setup.md)) looks for a running item wh
 been silent for an hour without saying what it waits for. The coordinator first asks that thread to go
 on. If it can't, it gives the item to a new thread, which works on from the item's branch and PR: it sets
 the item's thread to itself and starts at step 1, so the place, if still held, passes to its session.
-That session first looks in `computer status` and in the item's worktree for what the earlier one left:
-it waits for or ends a job still running, then commits and pushes the work it finds.
+The earlier session may still work, though its thread ended. So the new one first looks in
+`computer status` and in the item's worktree, twice some minutes apart, and starts only when no job of
+the item runs and no file changes; then it commits and pushes the work it finds. While it can't tell,
+the item waits and the thread says so.
 
 The same task compares the queue with `computer status`, read by a session on the computer, when an item
-that needs a type ended or has waited at the gate for an hour. An item that is done, dropped or waiting
+that needs a type ended, has waited at the gate for an hour or waits only for the person. An item that is done, dropped or waiting
 for the person and still holds a place is released by that session. One the queue shows at the gate and the computer
 doesn't goes to its thread, which asks again.

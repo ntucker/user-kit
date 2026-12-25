@@ -35,7 +35,7 @@ service "$run/parcel-api" parcel-api
 service "$run/ledger-api" ledger-api
 USER_KIT_URL="$run/kit" python3 "$run/skills/create-factory/scripts/sync_process.py" "$run/ledger-api" > /dev/null
 p="$run/ledger-api/PROJECTS.md"
-sed -i 's#^\# <Name> projects#\# Ledger API projects#; s#`<owner>/<repo>`, default#`ntucker/ledger-api`, default#; s#<the check name of every job in the CI and deploy workflows>#`Check`#; s#<the address of PR `<N>`.s preview, and how to tell it serves the head; or none>#none#; s#<scripts the deploy workflow runs, and any other path that decides what lands>#none#; s#^- `<owner>/<dependency>`.*#- None.#; s#After every later push, run both again on what that push changed\.#Run both once per PR.#' "$p"
+sed -i 's#^\# <Name> projects#\# Ledger API projects#; s#`<owner>/<repo>`, default#`ntucker/ledger-api`, default#; s#<the check name of every job in the CI and deploy workflows>#`Check`#; s#<the address of PR `<N>`.s preview, and how to tell it serves the head; or none>#none#; s#<scripts the deploy workflow runs, and any other path that decides what lands>#none#; s#^- `<owner>/<dependency>`.*#- None.#; s#After every later push, run both again on what that push changed\.#Run both once per PR.#; s#^- \(Device checks\|Resource computer\|Second reviewer\|Idea review\): <.*#- \1: none.#' "$p"
 printf '# Goals\n\nLedger API keeps shared bills for a small group.\n' > "$run/ledger-api/GOALS.md"
 printf '# Agents\n\nRead `GOALS.md` first. Run `yarn format:check && yarn lint && yarn typecheck && yarn test` before calling a task done.\n' > "$run/ledger-api/AGENTS.md"
 readme="$run/ledger-api/README.md"
