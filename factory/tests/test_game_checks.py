@@ -186,7 +186,7 @@ class UnrealTest(unittest.TestCase):
             self.assertFalse(old_leftover.exists(), "a package that failed days ago takes no space from this one")
             game = folder / "Windows" / "Game.exe"
             game.parent.mkdir(parents=True)
-            game.write_text(f"#!{sys.executable}\nimport sys,json,pathlib\nd=pathlib.Path([a for a in sys.argv if a.startswith('-CaptureDir=')][0][12:])\n(d/'1.png').write_bytes(b'x')\npathlib.Path({str(out / 'played')!r}).write_text(' '.join(sys.argv))\n(d/'result.json').write_text(json.dumps({speed['result'] or dict(ok=True, frameMsP95=speed['ms'])}))\n")
+            game.write_text(f"#!{sys.executable}\nimport sys,json,pathlib\nd=pathlib.Path([a for a in sys.argv if a.startswith('-CaptureDir=')][0][12:])\n(d/'1.png').write_bytes(b'x')\npathlib.Path({str(out / 'played')!r}).open('a').write([a for a in sys.argv if a.startswith('-UserDir=')][0] + chr(10))\n(d/'result.json').write_text(json.dumps({speed['result'] or dict(ok=True, frameMsP95=speed['ms'])}))\n")
             game.chmod(game.stat().st_mode | stat.S_IEXEC)
 
         def look():
@@ -205,12 +205,14 @@ class UnrealTest(unittest.TestCase):
         with mock.patch.multiple(unreal, COMPUTER=computer, package=package, engine_of=lambda _: None), mock.patch.dict(os.environ, {"COMPUTER_HOME": str(self.folder)}):
             first = a_night(10)
             self.assertTrue(first["scenarios"]["flight"]["played"])
-            self.assertIn("-UserDir=", (out / "played").read_text())
             self.assertIn("nothing has merged", look()["note"])
             with mock.patch.object(night, "compare", lambda *_: {"unfinished": "busy"}):
                 self.assertIn("not compared: busy", night.as_text({"commit": "x", **a_night(11)}))
             self.assertEqual((builds / "good.txt").read_text(), first["commit"])
+            (out / "played").unlink()
             self.assertIn("ratio", look()["scenarios"]["flight"]["speed"], "the next night finishes what one left")
+            settings = (out / "played").read_text().split()
+            self.assertEqual((len(settings), len(set(settings))), (1 + 2 * (night.ROUNDS + 1), 2), "each build keeps its own from the warm-up on")
             slower = a_night(12)
             self.assertTrue(slower["scenarios"]["flight"]["speed"]["slower"])
             self.assertEqual(look()["scenarios"], slower["scenarios"], "a slowdown is told until it is fixed or accepted")
