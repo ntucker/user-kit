@@ -56,9 +56,10 @@ unless an open one covers it, for:
   package, and the worker who takes it finds which one did it;
 - a run that failed, or no report for the newest commit on `main`.
 
-These items land as follow-ups. The comparison stays with the last good package until the speed is back. If
-the person accepts the slower speed, a session on the resource computer writes the new commit into
-`good.txt`, beside the packages.
+These items repair approved work, so they land as follow-ups ([Autoland](autoland.md)): the link to the
+night run stands for the review comment, and the contract is that of the merged work. The
+comparison stays with the last good package until the speed is back. If the person accepts the slower speed,
+a session on the resource computer writes the new commit into `good.txt`, beside the packages.
 
 `Tools/play_latest.ps1` starts the newest package and shows its commit. What the person says about it in the
 project chat becomes a queue item with that commit.
