@@ -791,6 +791,9 @@ def call(place: Place, toolset: str | None, tool: str | None, arguments: str) ->
 def compile_live(place: Place) -> str:
     state = place.running()
     editor = Editor(state["url"])
+    this_editor, asked_for = f"{state['pid']} {state['started']}", os.environ.get("LIVE_EDITOR_TURN")
+    if asked_for and asked_for != this_editor:  # it waited for its turn, and what is open now may be someone else's
+        raise Failed("the editor this compile was for has closed, so nothing was compiled")
 
     def work(timeout: float) -> str:
         save_all(editor, place, "nothing was compiled", timeout)  # a live compile can take the editor down
@@ -801,11 +804,11 @@ def compile_live(place: Place) -> str:
                 raise Failed("Live Coding did not start")
         return editor.tool(LIVE, "CompileLiveCoding", timeout=max(timeout, 30 * MINUTE))
 
-    if has_computer() and not os.environ.get("LIVE_EDITOR_TURN"):
+    if has_computer() and not asked_for:
         # one compile at a time on this computer: run this same command again inside a turn
         turn = computer_job("compile", [], [*THIS, "compile"])
         with in_use(place):
-            code = subprocess.run(turn, env={**os.environ, "LIVE_EDITOR_TURN": "1"}).returncode
+            code = subprocess.run(turn, env={**os.environ, "LIVE_EDITOR_TURN": this_editor}).returncode
         if code:
             raise Failed("the live compile did not succeed")
         return ""

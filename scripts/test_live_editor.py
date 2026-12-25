@@ -196,6 +196,13 @@ class LiveEditor(unittest.TestCase):
         self.run_it("call", "EditorToolset.EditorAppToolset", "StartPIE")
         self.assertIn("playing with unsaved: []", self.log())
 
+    def test_a_compile_that_waited_leaves_a_later_editor_alone(self):
+        self.start()
+        self.python("import unreal\nunreal.did.dirty.append('BP_New')")
+        self.environment["LIVE_EDITOR_TURN"] = "1 1"  # asked for with an editor that has closed since
+        self.assertIn("has closed, so nothing was compiled", self.run_it("compile", fails=True))
+        self.assertIn("BP_New", self.run_it("status"), "it saved the later editor's work")
+
     def test_describes_a_toolset_where_the_engine_takes_a_list(self):
         self.start("--", "-ManyToolsets")
         self.assertIn("answered describe_toolsets", self.run_it("call", "Any"))
