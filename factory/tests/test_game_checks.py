@@ -275,19 +275,12 @@ class UnrealTest(unittest.TestCase):
             git(project, "checkout", "-q", "main")
             speed["result"] = None
             fixed = a_night(10.1)
-            with mock.patch.object(night, "compare", lambda *_: {"untimed": True}):
-                self.assertEqual(a_night(10.05)["scenarios"]["flight"], {"played": True, "new": True}, "the good package is from before a time was asked for")
-            self.assertEqual((builds / "good.txt").read_text(), git(project, "rev-parse", "HEAD"))
-            old = lambda _, __, ___, ____, folder, *_____: {"frameMsP95": 9.0} if folder.name.endswith("old") else {"frameMsP95": 9.0, "frameMsMedian": 9.0}
-            with mock.patch.object(unreal, "play", old):
-                self.assertEqual(night.measure(builds / fixed["commit"], builds / fixed["commit"], {}, "flight", out), {"untimed": True})
-            plays = iter([{"frameMsP95": 9.0, "frameMsMedian": 9.0}] * 2 + [{"frameMsP95": 0, "frameMsMedian": 9.0}])
-            with mock.patch.object(unreal, "play", lambda *_: next(plays)):
-                self.assertIn("did not write", night.measure(builds / fixed["commit"], builds / fixed["commit"], {}, "flight", out)["unfinished"], "one bad play is not an old format")
-            for bad in ({}, {"frameMsP95": 0}):
-                plays = iter([{"frameMsP95": 9.0, "frameMsMedian": 9.0}, bad])
-                with mock.patch.object(unreal, "play", lambda *_: next(plays)):
-                    self.assertIn("did not write", night.measure(builds / fixed["commit"], builds / fixed["commit"], {}, "flight", out)["unfinished"], bad)
+            times = {"frameMsP95": 9.0, "frameMsMedian": 9.0}
+            for bad in ({}, {"frameMsP95": 9.0}, {"frameMsP95": 0, "frameMsMedian": 9.0}):
+                for before in (1, 2):
+                    plays = iter([times] * before + [bad])
+                    with mock.patch.object(unreal, "play", lambda *_: next(plays)):
+                        self.assertIn("did not write", night.measure(builds / fixed["commit"], builds / fixed["commit"], {}, "flight", out)["unfinished"], "an old package without every time is not a pass")
             with mock.patch.object(unreal, "play", side_effect=unreal.Failed("flight ended with 3:\nlog")):
                 self.assertIn("broke in it: flight ended with 3:", night.measure(builds / fixed["commit"], builds / fixed["commit"], {}, "flight", out)["unfinished"])
             self.assertEqual(list(builds.glob("unfinished-*")), [])

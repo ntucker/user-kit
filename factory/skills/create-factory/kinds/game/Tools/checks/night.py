@@ -60,14 +60,11 @@ def verdict(times: dict[str, list[dict[str, float]]]) -> dict:
     return {"times": found, "slower": any(each["slower"] for each in found.values())}
 
 
-def is_time(value) -> bool:
-    return type(value) in (int, float) and 0.01 < value < float("inf")  # no game draws a frame in a hundredth of a millisecond
-
-
 def frame_times(result: dict) -> dict[str, float] | None:
     """What a play measured; None when the game did not write every time that is compared."""
     found = {key: result.get(key) for key in TIMES}
-    return found if all(map(is_time, found.values())) else None
+    # no game draws a frame in a hundredth of a millisecond
+    return found if all(type(each) in (int, float) and 0.01 < each < float("inf") for each in found.values()) else None
 
 
 def play_packaged(package: Path, scenario: dict, name: str, out: Path, shown: str, extra: list[str], start_up: float = unreal.START_UP) -> dict:
@@ -88,9 +85,6 @@ def measure(old: Path, new: Path, scenario: dict, name: str, out: Path) -> dict:
         except unreal.Failed as error:
             return {"unfinished": f"{package.name[:9]} broke in it: {str(error).splitlines()[0]}"}
         if (took := frame_times(result)) is None:
-            given = [result[key] for key in TIMES if key in result]
-            if which == "old" and not times["old"] and 0 < len(given) < len(TIMES) and all(map(is_time, given)):  # it was good when fewer were asked for
-                return {"untimed": True}
             return {"unfinished": f"{package.name[:9]} did not write {' and '.join(TIMES)}"}
         times[which].append(took)
     return verdict(times)
@@ -193,8 +187,7 @@ def play_and_compare(project: Path, builds: Path, out: Path, path: Path, before:
     earlier = plan.git(project, "ls-tree", "--name-only", before, f"Scenarios/{path.name}")
     if not earlier or not json.loads(plan.git(project, "show", f"{before}:Scenarios/{path.name}").lstrip("\ufeff")).get("measure"):
         return {"played": True, "new": True}  # the last good game can't play it, or doesn't time it
-    speed = compare(project, builds, out, name, scenario["minutes"], before, commit)
-    return {"played": True, "new": True} if speed.get("untimed") else {"played": True, "speed": speed}
+    return {"played": True, "speed": compare(project, builds, out, name, scenario["minutes"], before, commit)}
 
 
 def accept_unless_slower(good: Path, commit: str, report: dict) -> None:
