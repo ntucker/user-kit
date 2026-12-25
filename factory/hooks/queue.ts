@@ -229,7 +229,7 @@ export function itemText(queue: Queue, n: number, today: string): string {
 }
 
 /** Two names for one need: paths differ only by case on the computers that hold them */
-const needKey = (need: string) => need.toLowerCase();
+const needKey = (need: string) => need.normalize('NFC').toLowerCase();
 
 const hasNeed = (item: Item, need: string) =>
   item.needs?.some(own => needKey(own) === needKey(need)) ?? false;
@@ -487,10 +487,10 @@ function waitsFor(byN: ReadonlyMap<number, Item>, from: Item, to: Item): boolean
  * a file can't be merged, so one item must wait for the other. Items that name different repositories
  * never share a file.
  */
-function fileClashes(queue: Queue): Map<string, string> {
+function fileClashes(queue: Queue): Map<string, { items: [Item, Item]; need: string }> {
   const byN = byNumber(queue);
   const open = queue.items.filter(item => !isClosed(item));
-  const clashes = new Map<string, string>();
+  const clashes = new Map<string, { items: [Item, Item]; need: string }>();
   open.forEach((item, i) => {
     for (const need of item.needs ?? []) {
       if (!need.startsWith('file:')) continue;
@@ -501,10 +501,7 @@ function fileClashes(queue: Queue): Map<string, string> {
           !waitsFor(byN, item, other) &&
           !waitsFor(byN, other, item)
         )
-          clashes.set(
-            `${item.n} ${other.n} ${needKey(need)}`,
-            `#${item.n} (${item.title}) and #${other.n} (${other.title}) would both change ${need} at once, which can't be merged: put the work in one item, or add a wait on one to the other`,
-          );
+          clashes.set(`${item.n} ${other.n} ${needKey(need)}`, { items: [item, other], need });
     }
   });
   return clashes;
@@ -513,7 +510,11 @@ function fileClashes(queue: Queue): Map<string, string> {
 /** Refuses a change that makes a clash; one written into the file by hand stops nothing else */
 function checkFiles(before: Queue, after: Queue) {
   const known = fileClashes(before);
-  for (const [pair, message] of fileClashes(after)) assert(known.has(pair), message);
+  for (const [pair, { items: [a, b], need }] of fileClashes(after))
+    assert(
+      known.has(pair),
+      `#${a.n} (${a.title}) and #${b.n} (${b.title}) would both change ${need} at once, which can't be merged: put the work in one item, or add a wait on one to the other`,
+    );
 }
 
 /** Parses and checks the queue file; throws QueueError saying what is wrong */
@@ -564,7 +565,28 @@ export function settlePrs(
     changed = true;
     return { ...item, waits };
   });
-  return changed ? { ...queue, items } : queue;
+  return changed ? keepApart(queue, { ...queue, items }) : queue;
+}
+
+/** Where a settled PR wait was all that kept two items off one file, the later one waits for the other item instead */
+function keepApart(before: Queue, after: Queue): Queue {
+  const known = fileClashes(before);
+  const byN = byNumber(before);
+  const added = new Map<number, Set<number>>();
+  for (const [pair, { items: [a, b] }] of fileClashes(after)) {
+    if (known.has(pair)) continue;
+    const [first, later] = waitsFor(byN, byN.get(b.n)!, byN.get(a.n)!) ? [a.n, b.n] : [b.n, a.n];
+    added.set(later, (added.get(later) ?? new Set()).add(first));
+  }
+  if (added.size === 0) return after;
+  const items = after.items.map(item => ({
+    ...item,
+    waits: [
+      ...item.waits,
+      ...[...(added.get(item.n) ?? [])].map((n): Wait => ({ kind: 'item', item: n })),
+    ],
+  }));
+  return { ...after, items };
 }
 
 /** Items of `ready` (the new queue's) that were not ready in `before`, as of `beforeDay` */

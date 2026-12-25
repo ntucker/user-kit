@@ -120,6 +120,19 @@ describe('needs, gate and approval', () => {
     expect(change({ note: 'still going' }).queue).toBeDefined();
   });
 
+  test('a PR that merges or closes before its item ends still keeps the next item off the file', () => {
+    const pr = 'acme/game#7';
+    const waiting = add(holding, { needs: [MAP], addWaits: [{ kind: 'pr', pr }] }).queue!;
+    for (const [merged, closed] of [[[pr], []], [[], [pr]]]) {
+      const settled = settlePrs(waiting, new Set(merged), new Set(closed));
+      expect(settled.items[2]!.waits).toContainEqual({ kind: 'item', item: 1 });
+      const start = { action: 'update', n: 3, state: 'running', thread: { title: 'T' } } as const;
+      expect(() => runTool(settled, start, TODAY, [])).toThrow('#1 (Flame)');
+      const ended = runTool(settled, { action: 'update', n: 1, state: 'done' }, TODAY, []).queue!;
+      expect(runTool(ended, start, TODAY, []).queue).toBeDefined();
+    }
+  });
+
   test('the gate goes with the work', () => {
     const run = { action: 'update', n: 1, state: 'running', thread: { title: 'T' }, gate: 'waiting' } as const;
     const running = runTool(holding, run, TODAY, []);
