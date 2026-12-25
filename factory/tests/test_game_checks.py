@@ -1,5 +1,7 @@
 """The game kind's check scripts, without an engine or GitHub: a real git repository, and stand-ins for both."""
 
+import contextlib
+import io
 import json
 import os
 import stat
@@ -27,6 +29,10 @@ def git(cwd, *args):
 def write(path, text="x"):
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(text)
+
+
+def option(command, name):
+    return next(part for part in command if part.startswith(f"{name}=")).partition("=")[2]
 
 
 class PlanTest(unittest.TestCase):
@@ -86,7 +92,17 @@ class PlanTest(unittest.TestCase):
     def test_an_unknown_path_affects_the_game(self):
         self.commit("Whatever/new.thing")
         found = self.plan()
-        self.assertEqual((found["engine"], found["game_target"], found["scenarios"]), (True, False, ["flight"]))
+        self.assertEqual((found["engine"], found["game_target"], found["scenarios"]), (True, True, ["flight"]), "it may be compiled into it")
+
+    def test_only_content_and_scenarios_leave_the_game_target_out(self):
+        self.commit("Content/a.uasset", "Scenarios/b.json")
+        self.assertFalse(self.plan()["game_target"])
+        for path in ("Plugins/Cargo/Source/Cargo/Private/Content/a.cpp", "Shared/water.h", "Config/DefaultEngine.ini"):
+            with self.subTest(path):
+                before = self.commit("Content/a.uasset")
+                self.commit(path)
+                self.assertTrue(self.plan()["game_target"])
+                git(self.repo, "reset", "-q", "--hard", before)
 
     def test_source_compiles_the_game_too_and_rules_are_tested(self):
         self.commit("Source/Game/Ship.cpp", "Rules/score.cpp")
@@ -177,7 +193,7 @@ class UnrealTest(unittest.TestCase):
 
     def test_only_a_run_in_which_every_test_passed_is_a_pass(self):
         fine = [("Game.Flight", "Success"), ("Game.Play.Dock", "Success")]
-        self.assertEqual(unreal.judge_tests(self.report(fine), ["Game.Flight", "game.play"]), 2)
+        self.assertEqual(unreal.judge_tests(self.report(fine), ["Game.Flight", "game.play"]), ["Game.Flight", "Game.Play.Dock"])
         for states, counts, names, words in (
             ([], {}, ["Game"], "Game never ran"),
             *(([("Game.Hull", state), ("Game.Hull", "Success"), *fine], {}, ["Game"], f"Game.Hull ended as {state}") for state in ("Skipped", "Fail", "NotRun", "InProcess")),
@@ -191,16 +207,26 @@ class UnrealTest(unittest.TestCase):
         cut_off.write_text('{"tests": [')
         with self.assertRaisesRegex(unreal.Failed, "can't be read"):
             unreal.judge_tests(cut_off, ["Game"])
+        for text in ("{}", '{"tests": null}', '{"tests": [{"fullTestPath": "Game.Hull"}]}'):
+            cut_off.write_text(text)
+            with self.subTest(text), self.assertRaisesRegex(unreal.Failed, "without its tests"):
+                unreal.judge_tests(cut_off, ["Game"])
 
-    def launches(self, *tests):
+    def export(self, tests, command):
+        """Puts the report where Unreal would, given this command."""
+        folder = Path(option(command, "-ReportExportPath"))
+        folder.mkdir(parents=True)
+        self.report(tests).rename(folder / "index.json")
+
+    def game_json(self, *tests, **shared):
         path = self.folder / "game.json"
-        path.write_text(json.dumps({"tests": tests}))
+        path.write_text(json.dumps({"tests": tests, **shared}))
         patch = mock.patch.object(unreal, "GAME", path)
         patch.start()
         self.addCleanup(patch.stop)
 
     def test_every_launch_runs_its_tests_in_its_own_way(self):
-        self.launches({"draws": False}, {"draws": True, "names": ["Game.Play", "Game.Sky"], "args": ["/Game/Sea?Calm", "-game"], "sounds": True})
+        self.game_json({"draws": False}, {"draws": True, "names": ["Game.Play", "Game.Sky"], "map": "/Game/Sea?Calm", "args": ["-game"], "sounds": True})
         states, started, after_project = {}, [], []
 
         def run(kind, command, cwd, log, minutes):
@@ -211,13 +237,12 @@ class UnrealTest(unittest.TestCase):
             log.write_text("Fatal error: no GPU")
             if "crash" in states:
                 return 3
-            report = Path(next(part for part in command if part.startswith("-ReportExportPath=")).partition("=")[2])
-            report.mkdir(parents=True)
-            asked = next(part for part in command if part.startswith("-ExecCmds=")).split("RunTests ")[1].split(";")[0].split("+")
-            self.report([(f"{name}.One", states.get(name, "Success")) for name in asked]).rename(report / "index.json")
+            asked = option(command, "-ExecCmds").split("RunTests ")[1].split(";")[0].split("+")
+            self.export([(f"{name}.One", states.get(name, "Success")) for name in asked], command)
             return states.get("exit", 0)
 
-        look = lambda: unreal.test(self.folder / "Game.uproject", self.folder, self.folder / "out")
+        project = self.project()
+        look = lambda: unreal.test(project / "Game.uproject", self.folder, self.folder / "out")
         with mock.patch.object(unreal, "run", run):
             self.assertEqual(look(), "3 tests passed")
             self.assertEqual(started, [("headless", ["-NullRHI", "-NoSound"]), ("picture", ["-game", "-RenderOffscreen"])])
@@ -231,9 +256,124 @@ class UnrealTest(unittest.TestCase):
             states["crash"] = True
             with self.assertRaisesRegex(unreal.Failed, r"(?s)ended with 3 and wrote no report.*no GPU"):
                 look()
-            self.launches()
-            with self.assertRaisesRegex(unreal.Failed, "names no tests"):
-                look()
+
+    def test_a_group_holds_what_its_launches_share(self):
+        alone, first, second = unreal.launches({
+            "args": ["-Quiet"], "tests": [
+                {"names": ["Game"]},
+                {"draws": True, "names": ["Game.Play"], "args": ["-game"], "logs": ["ready"], "tests": [{"names": ["Game.Sea"], "args": ["-Calm"]}, {"draws": False}]},
+            ],
+        })
+        self.assertEqual((alone["args"], alone["names"], alone.get("draws")), (["-Quiet"], ["Game"], None))
+        self.assertEqual((first["args"], first["names"], first["draws"], first["logs"]), (["-Calm", "-game", "-Quiet"], ["Game.Sea"], True, ["ready"]))
+        self.assertEqual((second["args"], second["names"], second["draws"]), (["-game", "-Quiet"], ["Game.Play"], False))
+
+    def one_launch(self, log="", ran="Game.One", before=lambda command: None):
+        """Runs the tests with an engine that writes this log and reports one passed test in each launch."""
+        def run(kind, command, cwd, path, minutes):
+            command = [str(part) for part in command]
+            before(command)
+            path.write_text(log)
+            self.export([(ran, "Success")], command)
+            return 0
+
+        said = io.StringIO()
+        (self.folder / "out").mkdir(exist_ok=True)
+        with mock.patch.object(unreal, "run", run), contextlib.redirect_stdout(said):
+            unreal.test(self.folder / "p/Game.uproject", self.folder, self.folder / "out")
+        return said.getvalue()
+
+    def test_each_launch_gets_a_new_folder_and_a_port(self):
+        self.project()
+        self.game_json({"args": ["-UserDir={folder}/user"]}, {}, args=["-Log={folder}", "-Port={port}"])
+        seen = []
+
+        def before(command):
+            folder = Path(option(command, "-Log"))
+            self.assertEqual(list(folder.iterdir()), [], "nothing from an earlier run")
+            write(folder / "user/settings.ini")
+            self.assertGreater(int(option(command, "-Port")), 1023)
+            seen.append((folder, f"-UserDir={folder}/user" in command))
+
+        for _ in range(2):
+            self.one_launch(before=before)
+        self.assertEqual([named for _, named in seen], [True, False] * 2)
+        self.assertNotEqual(seen[0][0], seen[1][0])
+
+    def test_a_mistake_in_game_json_is_named(self):
+        self.project()
+        started = []
+        self.game_json()
+        with self.assertRaisesRegex(unreal.Failed, "game.json names no tests"):
+            self.one_launch(before=started.append)
+        for entry, words in (
+            ("Game.Play", "entry 2 is not an object"),
+            ({"tests": ["Game.Play"]}, "entry 2, entry 1 is not an object"),
+            ({"tests": {}}, "entry 2: `tests` is {}, not a list"),
+            ({"map": ["/Game/Sea"]}, "entry 2: `map`"),
+            ({"draws": "false"}, "entry 2: `draws`"),
+            ({"leftOut": {"Game.Sea": "needs two players"}}, "entry 2: there is no `leftOut` here"),
+            ({"neverLog": ["Fatal error"]}, "entry 2: there is no `neverLog`"),
+            ({"tests": []}, "entry 2 names no tests"),
+            ({"logs": "ready", "tests": [{"logs": "done"}]}, "entry 2: `logs`"),
+            ({"args": [None]}, "entry 2: `args`"),
+            ({"names": "Game.Play"}, "entry 2: `names`"),
+            ({"neverLogs": [""]}, "entry 2: `neverLogs`"),
+        ):
+            self.game_json({}, entry)
+            with self.subTest(entry), self.assertRaisesRegex(unreal.Failed, words):
+                self.one_launch(before=started.append)
+        self.game_json({}, leftOut=["Game.Sea"])
+        with self.assertRaisesRegex(unreal.Failed, "`leftOut` is not an object"):
+            self.one_launch(before=started.append)
+        unreal.GAME.write_text('{"tests": [{},]}')
+        with self.assertRaisesRegex(unreal.Failed, "game.json of the default branch can't be read"):
+            self.one_launch(before=started.append)
+        self.assertEqual(started, [], "no launch is started for a file with a mistake")
+
+    def test_a_launch_is_judged_by_its_log_too(self):
+        self.project()
+        self.game_json({"logs": ["renderer ready"]}, neverLogs=["Failed to compile Material"])
+        self.one_launch("the renderer ready now")
+        for log, words in (("", "lacks 'renderer ready'"), ("renderer ready\nFailed to compile Material x", "has 'Failed to compile Material'")):
+            with self.subTest(words), self.assertRaisesRegex(unreal.Failed, words):
+                self.one_launch(log)
+
+    def test_a_launch_that_hangs_is_the_last(self):
+        self.project()
+        self.game_json({}, {}, {})
+        started = []
+        with mock.patch.object(unreal.subprocess, "run", lambda *_, **__: mock.Mock(returncode=unreal.TOO_LONG)), self.assertRaises(unreal.TooLong):
+            unreal.run("headless", ["Unreal"], self.folder, self.folder / "x.log", 1)
+
+        def before(command):
+            started.append(command)
+            if len(started) == 2:
+                raise unreal.TooLong("headless had not ended")
+
+        with self.assertRaisesRegex(unreal.Failed, "launch 2, after which none was started: headless had not ended"):
+            self.one_launch(before=before)
+        self.assertEqual(len(started), 2)
+
+    def test_a_test_that_no_launch_ran_is_named(self):
+        project = self.project()
+        write(project / "Source/Game/Tests.cpp", """
+            IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOne, "Game.One", Flags)
+            IMPLEMENT_COMPLEX_AUTOMATION_TEST(FMaps, "Game.Maps",
+                Flags)
+            IMPLEMENT_CUSTOM_SIMPLE_AUTOMATION_TEST(FDock, FBase, TEXT("Game.Play.Dock"), Flags)
+            IMPLEMENT_SIMPLE_AUTOMATION_TEST(F##Name, "Game." #Name, Flags)
+            IMPLEMENT_SIMPLE_AUTOMATION_TEST(FNamed, NAME, Flags)
+            bool FNamed::RunTest(const FString&) { TestTrue("the ship docks", true); }
+            IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPart, PREFIX ".Dock", Flags)
+            BEGIN_DEFINE_SPEC(FSea, "Game.Sea.Calm", Flags)
+            DEFINE_SPEC(FSky, "Game.Sky", Flags)
+            DEFINE_LATENT_AUTOMATION_COMMAND(FWait); Say("Game.Words");
+        """)
+        git(project, "add", "-A")
+        self.game_json({"// why": "a note"}, leftOut={"Game.Sea": "needs two players"})
+        self.assertEqual([line.split()[0] for line in self.one_launch().splitlines()], ["::warning::Game.Maps", "::warning::Game.Play.Dock", "::warning::Game.Sky"])
+        self.assertNotIn("Game.Maps", self.one_launch(ran="Game.Maps.Harbour"), "Unreal adds what a test of many is run with")
 
     def project(self, **scripts):
         """A game in git, with its own `Tools/<name>.py` files."""

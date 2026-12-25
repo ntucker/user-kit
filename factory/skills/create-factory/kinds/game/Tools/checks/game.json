@@ -1,5 +1,15 @@
 {
-  "//": "How the checks start Unreal for this game's automation tests, one entry for each start. `draws` is true for tests that need a picture, and `sounds` for tests that need sound. `names` lists the tests to run by their path or its first parts, so `Game.Flight` includes `Game.Flight.Dock` (without it, all under the project's name). `args` adds options: the map to open comes first, if there is one, and `-game` runs the game instead of the editor. Unreal leaves out a test that a start can't run without saying so, and a name counts as run when one test under it ran. So let the start that draws run whole groups, not single tests: a new test is then in it too.",
+  "//": [
+    "How the checks start Unreal for this game's automation tests. `tests` has one entry for each launch.",
+    "names: the tests to run, by their path or its first parts, so `Game.Flight` includes `Game.Flight.Dock`. Without it, all under the project's name. A name counts as run when one test under it ran, and Unreal silently leaves out a test that the launch can't run.",
+    "draws, sounds: true for a launch whose tests need a picture, or sound. In one that draws, name a whole group such as `Game.Play` when its tests can share a launch, so that a new test is included.",
+    "map: the map to open.",
+    "args: more options for Unreal; `-game` runs the game instead of the editor. `{folder}` becomes a new, empty folder of this launch, and `{port}` a free network port.",
+    "logs, neverLogs: texts that the launch's log must have, or must not have. The log repeats the command line.",
+    "tests inside an entry: makes it a group. What stands beside `tests`, also at the top of this file, holds for every launch in it. A launch adds its own `args`, `logs` and `neverLogs` before the group's, and replaces anything else.",
+    "leftOut, only at the top of this file: the tests that no launch can run, by their path or its first parts, each with the reason. The check warns of any other that no launch ran, if the source has its whole path as text in one of Unreal's test macros."
+  ],
+  "leftOut": {},
   "tests": [
     {"draws": false}
   ]
