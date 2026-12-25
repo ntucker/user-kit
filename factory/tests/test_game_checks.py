@@ -246,6 +246,8 @@ class UnrealTest(unittest.TestCase):
             fixed = a_night(10.1)
             with mock.patch.object(unreal, "play", lambda *_: {"frameMsP95": None}):
                 self.assertIn("no frameMsP95", night.measure(builds / first["commit"], builds / first["commit"], {}, "flight", out)["unfinished"])
+            with mock.patch.object(unreal, "play", side_effect=unreal.Failed("flight ended with 3:\nlog")):
+                self.assertIn("broke in it: flight ended with 3:", night.measure(builds / first["commit"], builds / first["commit"], {}, "flight", out)["unfinished"])
             self.assertEqual(list(builds.glob("unfinished-*")), [])
             (project / "Scenarios/dock.json").write_text('{"size": [640, 360], "minutes": 1, "measure": true}')
             self.assertEqual(a_night(10)["scenarios"]["dock"], {"played": True, "new": True}, "the good game from before has no such scenario")

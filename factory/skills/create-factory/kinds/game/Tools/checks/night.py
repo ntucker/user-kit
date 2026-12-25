@@ -13,6 +13,7 @@ worse: the report says so, and a worker reads it. Exits 1 when it could not look
 from __future__ import annotations
 
 import argparse
+import contextlib
 import json
 import os
 import shutil
@@ -72,7 +73,10 @@ def measure(old: Path, new: Path, scenario: dict, name: str, out: Path) -> dict:
     for i, which in enumerate(order(ROUNDS)):
         package = old if which == "old" else new
         start_up = unreal.START_UP if i < 2 else WARM_START  # the first two warm each build up
-        result = play_packaged(package, scenario, name, out, f"speed/{name}-{i}-{which}", [], start_up)
+        try:
+            result = play_packaged(package, scenario, name, out, f"speed/{name}-{i}-{which}", [], start_up)
+        except unreal.Failed as error:
+            return {"unfinished": f"{package.name[:9]} broke in it: {str(error).splitlines()[0]}"}
         if (took := frame_time(result)) is None:
             return {"unfinished": f"{package.name[:9]} wrote no frameMsP95"}
         times[which].append(took)
@@ -152,7 +156,11 @@ def drop_old(builds: Path, keep: set[str | None]) -> None:
     packages = sorted((p for p in builds.iterdir() if (p / "built.json").is_file()), key=lambda p: p.stat().st_mtime)
     for package in packages[:-KEEP]:
         if package.name not in keep:
-            shutil.rmtree(package, ignore_errors=True)
+            gone = builds / f"unfinished-{package.name}"  # so one deleted in part is not taken for whole
+            with contextlib.suppress(OSError):  # someone plays it: another night deletes it
+                package.rename(gone)
+                (gone / "built.json").unlink()
+                shutil.rmtree(gone, ignore_errors=True)
 
 
 def drop_unfinished(builds: Path) -> None:
