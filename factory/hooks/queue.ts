@@ -228,8 +228,31 @@ export function itemText(queue: Queue, n: number, today: string): string {
   return item ? itemLines(item, byN, today).join('\n') : `No item #${n}.`;
 }
 
-/** Two names for one need: paths differ only by case on the computers that hold them */
-const needKey = (need: string) => need.toLowerCase();
+/** One key for every way to write a need: the computers that hold the files ignore case and how an accent is encoded. Both cases in turn, as some letters have two forms of one, on letters split from their accents, which a change of case can move */
+const needKey = (need: string) =>
+  need.replace(/^file:\s+/, 'file:').trim().normalize('NFD').toLowerCase().toUpperCase().normalize('NFC');
+
+const isFile = (need: string) => need.startsWith('file:');
+
+/** Whether the needs behind two keys can meet in one file: the same need, or a folder and something in it */
+const overlaps = (one: string, other: string) =>
+  one === other || one.startsWith(`${other}/`) || other.startsWith(`${one}/`);
+
+/** An address on GitHub, or of a page of the repository there. Another host may put something else before the owner */
+const REPO_ADDRESS = /^(?:[a-z+]+:\/\/)?(?:[^@/]+@)?(?:www\.)?github\.com(?::\d+(?=\/))?[:/]([\w-]+\/[\w.-]+?)(?:\.git)?(?:[/?#].*)?$/;
+const REPO_NAME = /^([\w-]+\/[\w.-]+?)(?:\.git)?\/?$/;
+
+/** `owner/repo` in lower case, however it was written; undefined when that can't be told */
+function repoKey(repo: string | undefined) {
+  const text = repo?.toLowerCase().trim() ?? '';
+  return (REPO_NAME.exec(text) ?? REPO_ADDRESS.exec(text))?.[1];
+}
+
+/** Only two repositories that are both known and differ rule out a shared file */
+const sameRepo = (a: Item, b: Item) => {
+  const [one, other] = [repoKey(a.repo), repoKey(b.repo)];
+  return !one || !other || one === other;
+};
 
 const hasNeed = (item: Item, need: string) =>
   item.needs?.some(own => needKey(own) === needKey(need)) ?? false;
@@ -446,13 +469,13 @@ function checkQueue(queue: Queue) {
       }
 }
 
-/** Refuses waits that would leave `n` waiting on itself through other open items */
+/** Refuses waits that would leave `n` waiting on itself through other items. One that runs waits for nothing */
 function checkNoCycle(queue: Queue, n: number) {
   const byN = byNumber(queue);
   const seen = new Set<number>();
   const visit = (at: number): void => {
     const item = byN.get(at);
-    if (!item || isClosed(item) || seen.has(at)) return;
+    if (!item || isClosed(item) || item.state === 'running' || seen.has(at)) return;
     seen.add(at);
     for (const wait of item.waits)
       if (wait.kind === 'item') {
@@ -482,38 +505,67 @@ function waitsFor(byN: ReadonlyMap<number, Item>, from: Item, to: Item): boolean
   return visit(from);
 }
 
+/** Two open items that would both change the file `need` names */
+type Clash = { items: [Item, Item]; need: string };
+
 /**
  * Pairs of open items that need one file and could run at once, by a key for the pair. Edits to such
  * a file can't be merged, so one item must wait for the other. Items that name different repositories
  * never share a file.
  */
-function fileClashes(queue: Queue): Map<string, string> {
+function fileClashes(queue: Queue): Map<string, Clash> {
   const byN = byNumber(queue);
-  const open = queue.items.filter(item => !isClosed(item));
-  const clashes = new Map<string, string>();
-  open.forEach((item, i) => {
-    for (const need of item.needs ?? []) {
-      if (!need.startsWith('file:')) continue;
-      for (const other of open.slice(i + 1))
-        if (
-          hasNeed(other, need) &&
-          (!other.repo || !item.repo || other.repo.toLowerCase() === item.repo.toLowerCase()) &&
-          !waitsFor(byN, item, other) &&
-          !waitsFor(byN, other, item)
-        )
-          clashes.set(
-            `${item.n} ${other.n} ${needKey(need)}`,
-            `#${item.n} (${item.title}) and #${other.n} (${other.title}) would both change ${need} at once, which can't be merged: put the work in one item, or add a wait on one to the other`,
-          );
+  const open = queue.items.flatMap(item => {
+    const files = (item.needs ?? []).filter(isFile).map(need => ({ need, key: needKey(need) }));
+    return files.length && !isClosed(item) ? [{ item, files }] : [];
+  });
+  const clashes = new Map<string, Clash>();
+  open.forEach(({ item, files }, i) => {
+    for (const { item: other, files: theirs } of open.slice(i + 1)) {
+      const shared = files.flatMap(({ need, key }) =>
+        theirs.filter(their => overlaps(key, their.key)).map(their => ({ need, pair: `${item.n} ${other.n} ${key} ${their.key}` })),
+      );
+      if (!shared.length || !sameRepo(item, other) || waitsFor(byN, item, other) || waitsFor(byN, other, item)) continue;
+      for (const { need, pair } of shared) clashes.set(pair, { items: [item, other], need });
     }
   });
   return clashes;
 }
 
-/** Refuses a change that makes a clash; one written into the file by hand stops nothing else */
+/**
+ * Refuses a change that makes a clash, or that starts work on an item in one. A clash written into the
+ * file some other way stops nothing else.
+ */
 function checkFiles(before: Queue, after: Queue) {
   const known = fileClashes(before);
-  for (const [pair, message] of fileClashes(after)) assert(known.has(pair), message);
+  const was = byNumber(before);
+  const starts = (item: Item) => item.state === 'running' && was.get(item.n)?.state !== 'running';
+  for (const [pair, { items, need }] of fileClashes(after)) {
+    const [a, b] = items;
+    // a running item's waits don't count, so the one that doesn't run waits
+    const later = items.find(item => item.state !== 'running') ?? items.find(starts);
+    const [wasA, wasB] = [was.get(a.n), was.get(b.n)];
+    const first = wasA && wasB && (waitsFor(was, wasA, wasB) ? b : waitsFor(was, wasB, wasA) ? a : undefined);
+    assert(
+      known.has(pair) && !items.some(starts),
+      `#${a.n} (${a.title}) and #${b.n} (${b.title}) would both change ${need} at once, which can't be merged: ${
+        first ? `finish #${first.n} first, which the other waits for`
+        : later ?
+          `put the work in one item, or first add a wait to #${later.n} on #${(later === a ? b : a).n}`
+        : 'both run, so end one or take the file out of its needs'
+      }`,
+    );
+  }
+}
+
+/**
+ * Refuses an update that closes a loop of waits. Waits hold a queued item only, so one that goes back to
+ * the queue brings its old ones with it. Nothing waits on a new item yet, so adding can't close one.
+ */
+function checkLoops(before: Queue, after: Queue, n: number, gainsWaits: boolean) {
+  const [was, now] = [before, after].map(queue => byNumber(queue).get(n));
+  const isBack = now?.state === 'queued' && was?.state !== 'queued';
+  if (now && !isClosed(now) && (gainsWaits || isBack)) checkNoCycle(after, n);
 }
 
 /** Parses and checks the queue file; throws QueueError saying what is wrong */
@@ -564,7 +616,24 @@ export function settlePrs(
     changed = true;
     return { ...item, waits };
   });
-  return changed ? { ...queue, items } : queue;
+  return changed ? keepApart(queue, { ...queue, items }) : queue;
+}
+
+/**
+ * Where a settled PR wait was all that kept two items off one file, the later one waits for the other
+ * item instead. One pair at a time: a pair that already waits either way is no clash, so no new wait
+ * can close a circle.
+ */
+function keepApart(before: Queue, after: Queue): Queue {
+  const known = fileClashes(before);
+  const [was, now] = [new Map(byNumber(before)), new Map(byNumber(after))];
+  for (const [pair, { items }] of fileClashes(after)) {
+    const [a, b] = [now.get(items[0].n)!, now.get(items[1].n)!];
+    if (known.has(pair) || waitsFor(now, a, b) || waitsFor(now, b, a)) continue;
+    const [first, later] = waitsFor(was, was.get(b.n)!, was.get(a.n)!) ? [a, b] : [b, a];
+    now.set(later.n, { ...later, waits: [...later.waits, { kind: 'item', item: first.n }] });
+  }
+  return { ...after, items: after.items.map(item => now.get(item.n)!) };
 }
 
 /** Items of `ready` (the new queue's) that were not ready in `before`, as of `beforeDay` */
@@ -674,14 +743,16 @@ export function runTool(
   assert(unknown.length === 0, `unknown field ${unknown.join(', ')}; waits go in addWaits`);
   input.clearWaits?.forEach((wait, i) => checkWait(wait, `clearWaits ${i}`));
   if (input.thread !== undefined) checkThread(input.thread, 'thread', { named: true });
+  if (input.action !== 'list')
+    for (const need of input.needs ?? [])
+      assert(!/^\s|^file:\s|\s$/.test(need), `needs: ${JSON.stringify(need)} has a space at its start or end`);
   const ran = runAction(queue, input, today, archived);
   if (ran.queue) {
     checkQueue(ran.queue);
     checkFiles(queue, ran.queue);
     for (const n of newItemWaits(queue, input))
       assert(archived.some(item => item.n === n), `no item #${n} in the queue or its archive`);
-    // nothing waits on a new item yet, so only an update can close a loop
-    if (input.action === 'update' && input.addWaits?.length) checkNoCycle(ran.queue, input.n!);
+    if (input.action === 'update') checkLoops(queue, ran.queue, input.n!, Boolean(input.addWaits?.length));
   }
   return ran;
 }

@@ -91,7 +91,11 @@ describe('needs, gate and approval', () => {
     // the wait is what allows it, until the work starts anyway
     expect(() =>
       runTool(waiting, { action: 'update', n: 3, state: 'running', thread: { title: 'T' } }, TODAY, []),
-    ).toThrow('#1 (Flame)');
+    ).toThrow('finish #1 first');
+    const running = { ...waiting, items: waiting.items.map(each => (each.n === 1 ? { ...each, state: 'running' as const } : each)) };
+    expect(() =>
+      runTool(running, { action: 'update', n: 3, state: 'running', thread: { title: 'T' } }, TODAY, []),
+    ).toThrow('finish #1 first');
     expect(() =>
       runTool(waiting, { action: 'update', n: 3, clearWaits: [{ kind: 'item', item: 1 }] }, TODAY, []),
     ).toThrow('#1 (Flame)');
@@ -120,6 +124,123 @@ describe('needs, gate and approval', () => {
     expect(change({ note: 'still going' }).queue).toBeDefined();
   });
 
+  test('a PR that merges or closes before its item ends still keeps the next item off the file', () => {
+    const pr = 'acme/game#7';
+    const waiting = add(holding, { needs: [MAP], addWaits: [{ kind: 'pr', pr }] }).queue!;
+    for (const [merged, closed] of [[[pr], []], [[], [pr]]]) {
+      const settled = settlePrs(waiting, new Set(merged), new Set(closed));
+      expect(settled.items[2]!.waits).toContainEqual({ kind: 'item', item: 1 });
+      const start = { action: 'update', n: 3, state: 'running', thread: { title: 'T' } } as const;
+      expect(() => runTool(settled, start, TODAY, [])).toThrow('#1 (Flame)');
+      const ended = runTool(settled, { action: 'update', n: 1, state: 'done' }, TODAY, []).queue!;
+      expect(ns(groupItems(ended, TODAY)[merged.length ? 'ready' : 'decision'])).toContain(3);
+      expect(runTool(ended, start, TODAY, []).queue).toBeDefined();
+    }
+  });
+
+  test('PRs that merge together never leave items waiting in a circle', () => {
+    const pr = (n: number) => `acme/game#${n}`;
+    const circle: Queue = {
+      ...holding,
+      items: [1, 2, 3].map(n =>
+        item(n, { needs: [MAP], prs: [pr(n)], waits: [{ kind: 'pr', pr: pr((n % 3) + 1) }] }),
+      ),
+    };
+    let queue = settlePrs(circle, new Set([1, 2, 3].map(pr)), new Set());
+    for (let left = 3; left > 0; left--) {
+      const ready = groupItems(queue, TODAY).ready;
+      expect(ready.length).toBe(1);
+      queue = runTool(queue, { action: 'update', n: ready[0]!.n, state: 'done' }, TODAY, []).queue!;
+    }
+  });
+
+  test('one file has one name, however its case and accents are written', () => {
+    for (const [one, other] of [['J\u030C', 'j\u030C'], ['caf\u00E9', 'CAFE\u0301'], ['\u039F\u03B4\u03CC\u03C2', '\u039F\u0394\u038C\u03A3'], ['\u00DF', '\u1E9E'], ['\u1FB3\u0301', '\u1FB4']]) {
+      const queue = add(holding, { needs: [`file:${one}.umap`] }).queue!;
+      expect(() => add(queue, { needs: [`file:${other}.umap`] })).toThrow('#3 (New)');
+    }
+  });
+
+  test('a folder and a file in it clash, and only two known repositories differ', () => {
+    expect(() => add(holding, { needs: ['file:Content'], addWaits: [] })).toThrow('#1 (Flame)');
+    expect(add(holding, { needs: [`${MAP}x`] }).queue).toBeDefined();
+    const queue: Queue = { ...holding, items: [item(1, { needs: [MAP], repo: 'acme/game' })] };
+    for (const repo of [
+      'game',
+      'a/b/c',
+      'https://github.com/Acme/Game.git',
+      'git@github.com:acme/game.git',
+      'ssh://git@git.acme.com:22/acme/game',
+      'github.com/acme/game/tree/main',
+      'https://github.com/acme/game/pull/7?w=1',
+      'https://api.github.com/repos/acme/game',
+    ])
+      expect(() => add(queue, { needs: [MAP], repo })).toThrow('#1');
+    for (const repo of ['https://github.com/acme/other', 'https://github.com/acme/other/tree/main'])
+      expect(add(queue, { needs: [MAP], repo }).queue).toBeDefined();
+  });
+
+  test('a need stored with a stray space stays readable and is still the same file', () => {
+    const queue = parseQueue(JSON.stringify({ ...holding, items: [item(1, { needs: [`${MAP} `] }), item(2)] }));
+    expect(runTool(queue, { action: 'update', n: 2, note: 'n' }, TODAY, []).queue).toBeDefined();
+    expect(() => add(queue, { needs: [MAP] })).toThrow('#1');
+  });
+
+  test('a clash already in the file stops only the start of its items, and says which one waits', () => {
+    const clash: Queue = {
+      ...holding,
+      items: [item(1, { needs: [MAP], state: 'running', thread: { title: 'T' } }), item(2, { needs: [MAP] })],
+    };
+    expect(runTool(clash, { action: 'update', n: 2, note: 'n' }, TODAY, []).queue).toBeDefined();
+    expect(() => runTool(clash, { action: 'update', n: 2, state: 'running', thread: { title: 'U' } }, TODAY, [])).toThrow(
+      'add a wait to #2 on #1',
+    );
+    const queued: Queue = { ...holding, items: [item(1, { needs: [MAP] }), item(2, { needs: [MAP] })] };
+    for (const [n, other] of [[1, 2], [2, 1]])
+      expect(() => runTool(queued, { action: 'update', n, state: 'running', thread: { title: 'U' } }, TODAY, [])).toThrow(
+        `add a wait to #${other} on #${n}`,
+      );
+  });
+
+  test('refuses to reopen an item into a circle of waits', () => {
+    const queue: Queue = {
+      ...holding,
+      items: [
+        item(1, { state: 'dropped', waits: [{ kind: 'item', item: 2 }] }),
+        item(2, { waits: [{ kind: 'item', item: 1 }] }),
+      ],
+    };
+    const change = (rest: Record<string, unknown>) => runTool(queue, { action: 'update', n: 1, ...rest }, TODAY, []);
+    expect(() => change({ state: 'queued' })).toThrow('wait on itself');
+    // its waits hold nothing while it stays ended, and it can come back without them
+    expect(change({ state: 'done', outcome: 'o' }).queue).toBeDefined();
+    expect(change({ state: 'queued', clearWaits: [{ kind: 'item', item: 2 }] }).queue).toBeDefined();
+  });
+
+  test('an item reopens behind one that runs, whatever that one once waited on', () => {
+    const queue: Queue = {
+      ...holding,
+      items: [
+        item(1, { state: 'dropped', waits: [{ kind: 'item', item: 2 }] }),
+        item(2, { state: 'running', thread: { title: 'T' }, waits: [{ kind: 'item', item: 1 }] }),
+      ],
+    };
+    const reopened = runTool(queue, { action: 'update', n: 1, state: 'queued' }, TODAY, []).queue!;
+    expect(() => runTool(reopened, { action: 'update', n: 2, state: 'queued' }, TODAY, [])).toThrow('wait on itself');
+  });
+
+  test('refuses to put a running item back into a circle of waits', () => {
+    const queue: Queue = {
+      ...holding,
+      items: [
+        item(1, { state: 'running', thread: { title: 'T' }, waits: [{ kind: 'item', item: 2 }] }),
+        item(2, { waits: [{ kind: 'item', item: 1 }] }),
+      ],
+    };
+    expect(runTool(queue, { action: 'update', n: 1, note: 'n' }, TODAY, []).queue).toBeDefined();
+    expect(() => runTool(queue, { action: 'update', n: 1, state: 'queued' }, TODAY, [])).toThrow('wait on itself');
+  });
+
   test('the gate goes with the work', () => {
     const run = { action: 'update', n: 1, state: 'running', thread: { title: 'T' }, gate: 'waiting' } as const;
     const running = runTool(holding, run, TODAY, []);
@@ -131,8 +252,9 @@ describe('needs, gate and approval', () => {
   });
 
   test('refuses malformed values', () => {
-    for (const bad of [{ needs: ['GPU'] }, { needs: ['file:'] }, { needs: ['file:./a'] }, { needs: ['file:a/../b'] }, { needs: ['file:a//b'] }, { needs: ['file:a\\b'] }, { gate: 'open' }, { approval: 'yes' }])
+    for (const bad of [{ needs: ['GPU'] }, { needs: ['file:'] }, { needs: ['file:./a'] }, { needs: ['file:a/../b'] }, { needs: ['file:a//b'] }, { needs: ['file:a\\b'] }, { needs: ['file: a'] }, { needs: ['file:a '] }, { gate: 'open' }, { approval: 'yes' }])
       expect(() => add(holding, bad)).toThrow(QueueError);
+    expect(add(holding, { needs: ['file:Docs/Map: winter.umap'] }).queue).toBeDefined();
     expect(add(holding, { approval: 'needed' }).text).toContain('Approval: needed');
     expect(add(holding, { approval: 'https://claude.ai/code/project/x' }).queue).toBeDefined();
   });
