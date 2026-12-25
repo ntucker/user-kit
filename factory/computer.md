@@ -35,8 +35,10 @@ A **place** belongs to a work item for as long as its work lasts, often hours. `
 A **job** is one command that runs for minutes:
 
 ```sh
-computer run --kind compile -- Build.bat MyGameEditor Win64 Development ...
+computer run --kind compile --item game/41 -- Build.bat MyGameEditor Win64 Development ...
 ```
+
+`--item` is optional. With it, `release` also ends the item's open editor, and cancels one that still waits.
 
 It starts when enough memory and GPU memory are free and no other job holds what it takes. It passes the command's output and exit code through. If the command is killed, everything it started ends with it.
 
@@ -64,4 +66,5 @@ A job that can close early, such as an open editor, starts with `--reclaim '["co
 | `inUseMinutes` | 10 | You use the computer if there was a key or mouse input in the last minutes. An agent's input counts as yours. Where the idle time can't be read (macOS, Linux), you always count as there |
 | `graceMinutes` | 30 | How long the place of a dead session is kept |
 | `marginMiB` | 2048 | Memory that is always left free |
-| `kinds` | The table above | What a job of each kind takes |
+| `watchGpu` | Set by `setup` | Whether GPU memory can be read here. If it can, a render waits while a reading fails |
+| `kinds` | The table above | What a job of each kind takes. A setting you give changes only that setting of the kind |

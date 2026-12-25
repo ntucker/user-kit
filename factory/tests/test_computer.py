@@ -19,9 +19,9 @@ class ComputerTest(unittest.TestCase):
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
         self.home = Path(folder.name) / "home"
-        self.env = {**os.environ, "COMPUTER_HOME": str(self.home), "COMPUTER_POLL_SECONDS": "0.1", "COMPUTER_FAKE_GPU": "32000,30000"}
+        self.env = {**os.environ, "COMPUTER_HOME": str(self.home), "COMPUTER_POLL_SECONDS": "0.1", "COMPUTER_ASK_SECONDS": "0.2", "COMPUTER_CLOSE_SECONDS": "1", "COMPUTER_FAKE_GPU": "32000,30000"}
         self.env.pop("COMPUTER_JOB", None)
-        done = subprocess.run([PY, SOURCE, "setup", "--yes", "--type", "gpu=1/2", "--type", "phone=1/1"], env=self.env, capture_output=True, text=True)
+        done = subprocess.run([PY, SOURCE, "setup", "--yes", "--type", "gpu=1/1", "--type", "phone=1/1"], env=self.env, capture_output=True, text=True)
         self.assertEqual(done.returncode, 0, done.stderr)
         self.configure(graceMinutes=0.02)
 
@@ -165,6 +165,36 @@ class ComputerTest(unittest.TestCase):
             _, err = each.communicate(timeout=20)
             self.assertEqual(each.returncode, 0, err)
 
+    def test_one_changed_setting_of_a_kind_keeps_the_others(self):
+        self.configure(kinds={"compile": {"memoryMiB": 1}})
+        self.job("compile", "import time; time.sleep(30)")
+        self.until(lambda: len(self.state()["jobs"]) == 1)
+        self.job("compile", "pass")
+        self.until(lambda: len(self.state()["queue"]) == 1)
+        self.configure(kinds={"compile": {"memoryMiB": -1}})
+        self.assertIn("negative", self.call("status", code=2))
+
+    def test_other_programs_memory_counts_beside_what_jobs_may_still_take(self):
+        self.env["COMPUTER_FAKE_GPU"] = "24000,16000"  # 8000 used by other programs
+        self.job("picture", "import time; time.sleep(30)", "--memory-mib", 1, "--gpu-mib", 12000)
+        self.until(lambda: len(self.state()["jobs"]) == 1)
+        path = self.home / "state.json"
+        state = json.loads(path.read_text())
+        state["jobs"][0]["since"] -= 1000  # no longer young, and it took only 2000 of its 12000 so far
+        path.write_text(json.dumps(state))
+        self.env["COMPUTER_FAKE_GPU"] = "24000,14000"
+        self.job("picture", "pass", "--memory-mib", 1, "--gpu-mib", 8000)
+        self.until(lambda: len(self.state()["queue"]) == 1)
+
+    def test_a_gpu_that_cannot_be_read_holds_a_render_back(self):
+        self.env["COMPUTER_FAKE_GPU"] = "none"
+        job = self.job("picture", "pass", "--memory-mib", 1, "--gpu-mib", 100)
+        self.until(lambda: len(self.state()["queue"]) == 1)
+        time.sleep(0.5)
+        self.assertIsNone(job.poll())
+        self.configure(watchGpu=False)
+        self.assertEqual(job.wait(timeout=10), 0)
+
     def test_gpu_memory_admits_what_fits(self):
         wait = "import time; time.sleep(30)"
         options = ("--memory-mib", 1, "--gpu-mib", 13000)
@@ -193,7 +223,7 @@ class ComputerTest(unittest.TestCase):
         process = self.job("compile", f"import os,time; open({str(mark)!r},'w').write(str(os.getpid())); time.sleep(60)")
         self.until(lambda: mark.exists() and mark.read_text() and self.state()["jobs"][0].get("child"))
         process.kill(), process.wait()
-        self.assertEqual(self.state()["jobs"], [])
+        self.until(lambda: self.state()["jobs"] == [])
         self.until(lambda: not running(int(mark.read_text())))
 
     def test_an_unused_editor_closes_for_a_job_that_needs_its_memory_and_a_busy_one_stays(self):
@@ -203,7 +233,6 @@ class ComputerTest(unittest.TestCase):
         reclaim = [PY, "-c", f"import os,sys\nif os.path.exists({str(busy)!r}): sys.exit(1)\nopen({str(stop)!r},'w').close()"]
         self.job("editor", editor, "--memory-mib", 1, "--gpu-mib", 20000, "--reclaim", json.dumps(reclaim))
         self.until(lambda: len(self.state()["jobs"]) == 1)
-        self.edit_installed("ASK_AGAIN = 20", "ASK_AGAIN = 0.2")
         capture = self.job("picture", "pass", "--memory-mib", 1, "--gpu-mib", 20000)
         time.sleep(1)
         self.assertIsNone(capture.poll())
@@ -211,11 +240,43 @@ class ComputerTest(unittest.TestCase):
         busy.unlink()
         self.assertEqual(capture.wait(timeout=10), 0)
 
+    def test_an_editor_that_waits_is_cancelled_by_release_and_one_without_the_scarce_thing_stays(self):
+        reclaim = json.dumps([PY, "-c", "raise SystemExit(0)"])
+        self.job("picture", "import time; time.sleep(30)", "--memory-mib", 1, "--gpu-mib", 25000)
+        self.job("editor", "import time; time.sleep(30)", "--memory-mib", 1, "--gpu-mib", 0, "--reclaim", reclaim)
+        self.until(lambda: len(self.state()["jobs"]) == 2)
+        waiting = self.job("editor", "pass", "--memory-mib", 1, "--gpu-mib", 20000, "--item", "g/1", "--reclaim", reclaim)
+        self.until(lambda: len(self.state()["queue"]) == 1)
+        time.sleep(0.5)
+        self.assertFalse(any("asked" in j for j in self.state()["jobs"]))
+        self.call("release", "g/1")
+        self.assertEqual(waiting.wait(timeout=10), 2)
+
+    def test_what_a_killed_command_started_ends_too(self):
+        mark = Path(self.home) / "pid"
+        code = f"import os,subprocess,sys,time; p=subprocess.Popen([sys.executable,'-c','import time; time.sleep(60)']); open({str(mark)!r},'w').write(str(p.pid)); time.sleep(.2); os.abort()"
+        self.assertNotEqual(self.job("compile", code).wait(timeout=20), 0)
+        self.until(lambda: not running(int(mark.read_text())))
+
+    def test_a_replaced_request_does_not_pass_with_the_new_ones_places(self):
+        self.gate("g/0", "gpu", self.session()).communicate(timeout=10)
+        session = self.session()
+        old = self.gate("g/1", "gpu", session)
+        self.until(lambda: self.waiting() == ["g/1"])
+        self.gate("g/1", "phone", session).communicate(timeout=10)
+        self.assertEqual(old.wait(timeout=10), 2)
+
+    def test_malformed_calls_are_refused(self):
+        for options in (("--reclaim", "[1]"), ("--reclaim", "{"), ("--memory-mib", "-5")):
+            self.assertIn("computer:", self.call("run", "--kind", "other", *options, "--", PY, "-c", "pass", code=2))
+        gone = self.session()
+        gone.kill(), gone.wait()
+        self.assertIn("not running", self.call("gate", "g/1", "--needs", "gpu", "--session-pid", gone.pid, code=2))
+
     def test_status_ends_the_editor_of_a_dead_session(self):
         session = self.session()
         process = self.job("editor", "import time; time.sleep(60)", "--memory-mib", 1, "--gpu-mib", 1, "--session-pid", session.pid, "--reclaim", json.dumps([PY, "-c", "raise SystemExit(1)"]))
         self.until(lambda: len(self.state()["jobs"]) == 1)
-        self.edit_installed("time.time() + 60", "time.time() + 1")
         session.kill(), session.wait()
         self.until(lambda: not self.state()["jobs"], 20)
         process.wait(timeout=10)
@@ -223,7 +284,6 @@ class ComputerTest(unittest.TestCase):
     def test_release_ends_the_items_editor(self):
         process = self.job("editor", "import time; time.sleep(60)", "--memory-mib", 1, "--gpu-mib", 1, "--item", "g/1", "--reclaim", json.dumps([PY, "-c", "raise SystemExit(1)"]))
         self.until(lambda: len(self.state()["jobs"]) == 1)
-        self.edit_installed("time.time() + 60", "time.time() + 1")
         self.call("release", "g/1")
         process.wait(timeout=10)
 
@@ -234,6 +294,13 @@ class ComputerTest(unittest.TestCase):
         self.assertEqual(self.job("compile", inner("package")).wait(timeout=10), 2)
         self.assertEqual(self.job("other", inner("measure")).wait(timeout=10), 2)
         self.assertEqual(self.job("measure", inner("compile")).wait(timeout=10), 0)
+
+    def test_compiles_side_by_side_in_one_package_take_turns(self):
+        mark = Path(self.home) / "mark"
+        code = f"import os,time; p={str(mark)!r}; assert not os.path.exists(p); open(p,'w').close(); time.sleep(.5); os.remove(p)"
+        nested = [PY, str(self.home / "computer.py"), "run", "--kind", "compile", "--", PY, "-c", code]
+        both = f"import subprocess,sys; ps=[subprocess.Popen({nested!r}) for _ in range(2)]; sys.exit(sum(p.wait() for p in ps))"
+        self.assertEqual(self.job("package", both).wait(timeout=20), 0)
 
     def test_many_at_once_never_hold_more_than_there_is(self):
         sessions = [self.session() for _ in range(6)]
@@ -261,12 +328,6 @@ class ComputerTest(unittest.TestCase):
         name = "computer.cmd" if os.name == "nt" else "computer"
         out = subprocess.run([str(self.home / name), "run", "--kind", "other", "--", PY, "-c", "import sys; print(sys.argv[1:]); sys.exit(3)", "two words"], env=self.env, capture_output=True, text=True)
         self.assertEqual((out.stdout.strip(), out.returncode), ("['two words']", 3), out.stderr)
-
-    def edit_installed(self, old, new):
-        path = self.home / "computer.py"
-        text = path.read_text()
-        self.assertIn(old, text)
-        path.write_text(text.replace(old, new))
 
 
 def running(pid):

@@ -36,8 +36,9 @@ POLL = float(os.environ.get("COMPUTER_POLL_SECONDS", "3"))
 WINDOWS = os.name == "nt"
 # a job younger than this may not have taken its memory yet, so its reservation still counts in full
 WARM_UP = 120
-# how often one job that can close early is asked to
-ASK_AGAIN = 20
+# how often one job that can close early is asked to, and how long it gets to end once it must
+ASK_AGAIN = float(os.environ.get("COMPUTER_ASK_SECONDS", "20"))
+CLOSE_WAIT = float(os.environ.get("COMPUTER_CLOSE_SECONDS", "60"))
 # the processes that are an agent's session: a place belongs to the nearest one above the command
 SESSIONS = ("claude", "codex")
 ITEM = re.compile(r"^[\w.-]+/[\w.-]+$")
@@ -49,6 +50,8 @@ DEFAULTS = {
     "inUseMinutes": 10,
     "graceMinutes": 30,
     "marginMiB": 2048,
+    # whether setup could read the GPU's memory: then a job that needs some waits when it can't be read
+    "watchGpu": False,
     # what one job of each kind takes at its peak. `takes` names things only one job has at a time.
     "kinds": {
         "compile": {"takes": ["compiler"]},
@@ -206,8 +209,11 @@ else:
         if Path("/proc/self/stat").exists():
             stat = _stat(pid)
             return None if stat is None or stat[1] == "Z" else int(stat[20])
-        found = subprocess.run(["ps", "-o", "lstart=", "-p", str(pid)], capture_output=True, text=True).stdout.strip()
-        return int(time.mktime(time.strptime(found, "%a %b %d %H:%M:%S %Y"))) if found else None
+        shown = ["ps", "-o", "stat=,lstart=", "-p", str(pid)]
+        found = subprocess.run(shown, env={**os.environ, "LC_ALL": "C"}, capture_output=True, text=True).stdout.split(None, 1)
+        if not found or found[0].startswith("Z"):
+            return None
+        return int(time.mktime(time.strptime(found[1].strip(), "%a %b %d %H:%M:%S %Y")))
 
     def processes() -> dict[int, tuple[int, str]]:
         listing = subprocess.run(["ps", "-axo", "pid=,ppid=,comm="], capture_output=True, text=True).stdout
@@ -220,7 +226,9 @@ else:
             return int(info["MemTotal"]) >> 10, int(info["MemAvailable"]) >> 10
         except (OSError, KeyError):
             total = os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES") >> 20
-            return total, total
+            shown = subprocess.run(["vm_stat"], capture_output=True, text=True).stdout  # macOS
+            pages = sum(int(n) for n in re.findall(r"^Pages (?:free|inactive|speculative):\s+(\d+)", shown, re.M))
+            return total, pages * int(re.search(r"page size of (\d+)", shown)[1]) >> 20
 
     def idle_minutes() -> float | None:
         return None
@@ -229,6 +237,7 @@ else:
         """The child leads its own process group here, and a dead job's group is ended by `sweep`."""
 
     def end_tree(pid: int) -> None:
+        """End the process group a job's command leads, also what is left of it once the command is gone."""
         for end in (os.killpg, os.kill):
             with contextlib.suppress(OSError):
                 end(pid, signal.SIGKILL)
@@ -245,8 +254,8 @@ else:
 def gpu_memory() -> tuple[int, int] | None:
     """The first NVIDIA GPU's memory: MiB in all, and free; None without one."""
     if fake := os.environ.get("COMPUTER_FAKE_GPU"):  # total,free: for tests
-        total, free = fake.split(",")
-        return int(total), int(free)
+        total, _, free = fake.partition(",")
+        return (int(total), int(free)) if free else None
     try:
         out = subprocess.run(
             ["nvidia-smi", "--id=0", "--query-gpu=memory.total,memory.free", "--format=csv,noheader,nounits"],
@@ -290,7 +299,15 @@ def config() -> dict:
         found = json.loads(CONFIG.read_text(encoding="utf-8"))
     except ValueError as error:
         raise Refused(f"{CONFIG} is not valid JSON: {error}") from None
-    return {**DEFAULTS, **found, "kinds": {**DEFAULTS["kinds"], **found.get("kinds", {})}}
+    conf = {**DEFAULTS, **found}
+    # one setting of a kind changes that one alone: a memory number must not make compiles overlap
+    kinds = found.get("kinds", {})
+    conf["kinds"] = {name: {**DEFAULTS["kinds"].get(name, {}), **kinds.get(name, {})} for name in {**DEFAULTS["kinds"], **kinds}}
+    numbers = [conf[k] for k in ("inUseMinutes", "graceMinutes", "marginMiB")]
+    numbers += [kind[k] for kind in conf["kinds"].values() for k in ("memoryMiB", "gpuMiB") if k in kind]
+    if any(n < 0 for n in numbers):
+        raise Refused(f"{CONFIG} has a negative number")
+    return conf
 
 
 @contextlib.contextmanager
@@ -300,13 +317,22 @@ def state():
     with open(LOCK, "a+b") as handle, locked_file(handle):
         text = STATE.read_text(encoding="utf-8") if STATE.exists() else ""
         # places: items that hold them. waiting: items at the gate. jobs: running. queue: jobs that wait.
-        now = json.loads(text) if text else {"next": 1, "places": [], "waiting": [], "jobs": [], "queue": []}
+        # outside: memory that programs other than jobs used, when last no job of that memory ran.
+        try:
+            now = json.loads(text) if text else {"next": 1, "places": [], "waiting": [], "jobs": [], "queue": [], "outside": {}}
+        except ValueError:
+            raise Refused(f"{STATE} is damaged: once nothing listed in it runs, delete it") from None
         yield now
         after = json.dumps(now, indent=1)
         if after != text:
-            fresh = STATE.with_suffix(".new")
-            fresh.write_text(after, encoding="utf-8")
-            os.replace(fresh, STATE)
+            replace(STATE, after)
+
+
+def replace(path: Path, text: str) -> None:
+    """Write a whole file at once, so a reader never sees half of it."""
+    fresh = path.with_name(path.name + ".new")
+    fresh.write_bytes(text.encode())
+    os.replace(fresh, path)
 
 
 def ticket(now: dict) -> int:
@@ -314,30 +340,41 @@ def ticket(now: dict) -> int:
     return now["next"] - 1
 
 
-def gone_for(entry: dict, who: str) -> float:
-    """Minutes since the process `entry[who]` names was first seen gone; 0 while it lives."""
+def lost(entry: dict, who: str, grace: float) -> bool:
+    """Whether the process `entry[who]` names has been gone for the grace time."""
     if alive(entry[who]):
         entry.pop("goneSince", None)
-        return 0
-    return (time.time() - entry.setdefault("goneSince", time.time())) / 60
+        return False
+    return time.time() - entry.setdefault("goneSince", time.time()) >= grace * 60
 
 
-def sweep(now: dict, conf: dict) -> list[dict]:
-    """Drop what dead processes left. Returns jobs whose session is gone, for `end_job`."""
+def sweep(now: dict, conf: dict) -> None:
+    """Drop what dead processes left."""
     grace = conf["graceMinutes"]
-    now["places"] = [p for p in now["places"] if gone_for(p, "session") < grace]
+    now["places"] = [p for p in now["places"] if not lost(p, "session", grace)]
     # a gate command that was cut off keeps its turn for a while, for the session to ask again
-    now["waiting"] = [t for t in now["waiting"] if gone_for(t, "waiter") < grace]
+    now["waiting"] = [t for t in now["waiting"] if not lost(t, "waiter", grace)]
     now["queue"] = [t for t in now["queue"] if alive(t["runner"])]
+    running = []
     for job in now["jobs"]:
-        if not alive(job["runner"]) and alive(job.get("child")):
-            end_tree(job["child"]["pid"])
-    now["jobs"] = [j for j in now["jobs"] if alive(j["runner"])]
+        if alive(job["runner"]):
+            running.append(job)
+            continue
+        child = job.get("child")
+        if child and started(child["pid"]) in (None, child["started"]):  # the id is still the command's own
+            end_tree(child["pid"])
+            if alive(child):
+                running.append(job)  # it still holds what it took: look again next time
+    now["jobs"] = running
+
+
+def claim_stale(now: dict, conf: dict) -> list[dict]:
+    """Jobs to close whose session is gone. The caller must end them: others leave them alone for a while."""
     stale = [
         j for j in now["jobs"]
-        if j["reclaim"] and j["session"] and gone_for(j, "session") >= grace and time.time() - j.get("ending", 0) > 300
+        if j["reclaim"] and j["session"] and lost(j, "session", conf["graceMinutes"]) and time.time() - j.get("ending", 0) > 300
     ]
-    for job in stale:  # so one waiting command ends it, not all of them
+    for job in stale:
         job["ending"] = time.time()
     return stale
 
@@ -367,21 +404,19 @@ def limited(needs: list[str], conf: dict) -> list[str]:
     return names
 
 
-def admit_items(now: dict, conf: dict, here: bool) -> None:
-    """Give places to waiting items in order. One passes an earlier one only if they share no type."""
-    free = {t: places_of(conf, t, here) - sum(t in p["needs"] for p in now["places"]) for t in conf["types"]}
-    passed: set[str] = set()
-    for item in sorted(now["waiting"], key=lambda t: t["ticket"]):
-        if not alive(item["waiter"]):  # nobody would hear that it passed
-            if alive(item["session"]):  # which may ask again, so its turn is kept
-                passed.update(item["needs"])
-            continue
-        if passed.isdisjoint(item["needs"]) and all(free[t] > 0 for t in item["needs"]):
-            for t in item["needs"]:
-                free[t] -= 1
-            now["waiting"].remove(item)
-            now["places"].append({k: item[k] for k in ("item", "needs", "session")} | {"since": time.time()})
-        passed.update(item["needs"])
+def must_wait(mine: dict, now: dict, conf: dict, here: bool) -> str:
+    """Why the waiting item `mine` can't have its places yet; empty when it can."""
+    # a cut-off command keeps its turn while its session lives, which may ask again
+    ahead = [t for t in now["waiting"] if t["ticket"] < mine["ticket"] and (alive(t["waiter"]) or alive(t["session"]))]
+    ahead = [t["item"] for t in ahead if not set(t["needs"]).isdisjoint(mine["needs"])]
+    full = [t for t in mine["needs"] if sum(t in p["needs"] for p in now["places"]) >= places_of(conf, t, here)]
+    why = []
+    if full:
+        holders = [p["item"] for p in now["places"] if not set(p["needs"]).isdisjoint(full)]
+        why.append(f"{', '.join(full)} held by {', '.join(holders) or 'nobody'}")
+    if ahead:
+        why.append(f"ahead of it: {', '.join(ahead)}")
+    return "; ".join(why)
 
 
 def gate(item: str, needs: list[str], session: dict | None) -> None:
@@ -392,6 +427,8 @@ def gate(item: str, needs: list[str], session: dict | None) -> None:
         return
     if session is None:
         raise Refused("found no agent session above this command: pass --session-pid with the process that does the work")
+    if not alive(session):
+        raise Refused(f"process {session['pid']} is not running: a place belongs to a live session")
     told = None
     with state() as now:
         held = next((p for p in now["places"] if p["item"] == item), None)
@@ -408,23 +445,26 @@ def gate(item: str, needs: list[str], session: dict | None) -> None:
             turn.update(waiter=me(), session=session)
         else:
             now["waiting"] = [t for t in now["waiting"] if t["item"] != item]
-            now["waiting"].append({"item": item, "needs": names, "ticket": ticket(now), "session": session, "waiter": me()})
+            turn = {"item": item, "needs": names, "ticket": ticket(now), "session": session, "waiter": me()}
+            now["waiting"].append(turn)
     while True:
-        conf, here = config(), person_is_here(config())
+        conf = config()
+        here = person_is_here(conf)
         with state() as now:
-            stale = sweep(now, conf)
-            admit_items(now, conf, here)
-            if any(p["item"] == item for p in now["places"]):
+            sweep(now, conf)
+            # only its own command gives an item its places, so none goes to a command that can't hear it
+            mine = next((t for t in now["waiting"] if t["ticket"] == turn["ticket"] and t["waiter"] == me()), None)
+            if mine is None:
+                raise Refused(f"{item} was released, or another command took over its turn")
+            why = must_wait(mine, now, conf, here)
+            if not why:
+                now["waiting"].remove(mine)
+                now["places"].append({"item": item, "needs": names, "session": session, "since": time.time()})
                 print(f"{item} holds {', '.join(names)}: go ahead")
                 return
-            mine = next((t for t in now["waiting"] if t["item"] == item), None)
-            if mine is None or mine["waiter"] != me():
-                raise Refused(f"{item} was released, or another command took over its turn")
-            holders = [p["item"] for p in now["places"] if not set(p["needs"]).isdisjoint(names)]
-            ahead = [t["item"] for t in now["waiting"] if t["ticket"] < mine["ticket"] and not set(t["needs"]).isdisjoint(names)]
+            stale = claim_stale(now, conf)
         end_jobs(stale)
-        why = f"{item} waits for {', '.join(names)}: held by {', '.join(holders) or 'nobody'}"
-        why += f"; ahead of it: {', '.join(ahead)}" if ahead else ""
+        why = f"{item} waits for {', '.join(names)}: {why}"
         if why != told:
             say(why)
             told = why
@@ -436,6 +476,7 @@ def release(item: str) -> None:
         held = any(e["item"] == item for e in now["places"] + now["waiting"])
         now["places"] = [p for p in now["places"] if p["item"] != item]
         now["waiting"] = [t for t in now["waiting"] if t["item"] != item]
+        now["queue"] = [t for t in now["queue"] if t["item"] != item or not t["reclaim"]]
         jobs = [j for j in now["jobs"] if j["item"] == item and j["reclaim"]]
     end_jobs(jobs, "released")
     print(f"{item} {'gave its places back' if held or jobs else 'held nothing'}")
@@ -447,7 +488,7 @@ def release(item: str) -> None:
 def ask_to_close(job: dict, reason: str) -> bool:
     """Run the job's own command for closing early. It decides: 0 means it closed or will now."""
     try:
-        done = subprocess.run(job["reclaim"], env={**os.environ, "COMPUTER_RECLAIM": reason}, capture_output=True, timeout=180)
+        done = subprocess.run(job["reclaim"], cwd=job["folder"], env={**os.environ, "COMPUTER_RECLAIM": reason}, capture_output=True, timeout=180)
         return done.returncode == 0
     except (OSError, subprocess.TimeoutExpired):
         return False
@@ -457,20 +498,24 @@ def end_jobs(jobs: list[dict], reason: str = "session-gone") -> None:
     """End jobs nobody owns any more: ask first, so they can save, then end what is left."""
     for job in jobs:
         ask_to_close(job, reason)
-        until = time.time() + 60
+        until = time.time() + CLOSE_WAIT
         while alive(job["runner"]) and time.time() < until:
-            time.sleep(1)
+            time.sleep(min(1, CLOSE_WAIT))
         if alive(job["runner"]):
             say(f"{job['kind']} of {job['item'] or 'no item'} did not close when asked, so it was ended")
             os.kill(job["runner"]["pid"], signal.SIGTERM)
 
 
-def room(kind: str, reserved: list[tuple[int, float]], measured: tuple[int, int], margin: int) -> int:
-    """MiB a new job can have. Two limits hold at once: what all running jobs may reach together must
-    fit, and what is free now must cover the new job and those too young to have taken theirs."""
+def room(key: str, now: dict, measured: tuple[int, int], margin: int) -> int:
+    """MiB a new job can have. Two limits hold at once: every running job at its peak, beside what other
+    programs use, must fit; and what is free now must cover the new job and those too young to have
+    taken theirs."""
     total, free = measured
+    reserved = [(j[key], j["since"]) for j in now["jobs"] if j[key]]
+    if not reserved:
+        now["outside"][key] = total - free
     young = sum(size for size, since in reserved if time.time() - since < WARM_UP)
-    return min(total - sum(size for size, _ in reserved), free - young) - margin
+    return min(total - now["outside"].get(key, 0) - sum(size for size, _ in reserved), free - young) - margin
 
 
 def blocked_by(job: dict, now: dict, conf: dict, mem: tuple[int, int], gpu: tuple[int, int] | None) -> dict[str, str]:
@@ -485,10 +530,12 @@ def blocked_by(job: dict, now: dict, conf: dict, mem: tuple[int, int], gpu: tupl
         if any(name in j["takes"] for j in running):
             why[name] = f"another job has the {name}"
     for key, measured, label in (("memoryMiB", mem, "memory"), ("gpuMiB", gpu, "GPU memory")):
-        if job[key] and measured:
-            left = room(key, [(j[key], j["since"]) for j in running if j[key]], measured, conf["marginMiB"])
-            if job[key] > left:
-                why[key] = f"needs {job[key]} MiB of {label} and {max(left, 0)} is left"
+        if not job[key] or key == "gpuMiB" and not conf["watchGpu"]:
+            continue
+        if not measured:
+            why[key] = f"the {label} could not be read"
+        elif job[key] > (left := room(key, now, measured, conf["marginMiB"])):
+            why[key] = f"needs {job[key]} MiB of {label} and {max(left, 0)} is left"
     return why
 
 
@@ -507,11 +554,29 @@ def reasons(job: dict, now: dict, conf: dict, mem, gpu) -> dict[str, str]:
     return blocked_by(job, now, conf, mem, gpu)
 
 
+def to_ask(now: dict, why: dict[str, str]) -> list[dict]:
+    """Jobs that can close early and hold what a waiting job lacks: all of them for the whole computer,
+    else one at a time, so no more closes than is needed."""
+    can = [j for j in now["jobs"] if j["reclaim"] and time.time() - j.get("asked", 0) > ASK_AGAIN]
+    asked = can if "whole" in why else [j for j in can if any(j[k] for k in ("memoryMiB", "gpuMiB") if k in why)][:1]
+    for job in asked:
+        job["asked"] = time.time()
+    return asked
+
+
 def make_job(args: argparse.Namespace, conf: dict) -> dict:
     kinds = conf["kinds"]
     if args.kind not in kinds:
         raise Refused(f"no kind {args.kind!r}: use one of {', '.join(kinds)}, or add it to {CONFIG}")
     kind = kinds[args.kind]
+    if min(args.memory_mib or 0, args.gpu_mib or 0) < 0:
+        raise Refused("memory can't be negative")
+    reclaim = None
+    if args.reclaim:
+        with contextlib.suppress(ValueError):
+            reclaim = json.loads(args.reclaim)
+        if not (isinstance(reclaim, list) and reclaim and all(isinstance(part, str) for part in reclaim)):
+            raise Refused("--reclaim takes a command as a JSON list of strings")
     return {
         "kind": args.kind,
         "item": args.item,
@@ -519,32 +584,54 @@ def make_job(args: argparse.Namespace, conf: dict) -> dict:
         "whole": kind.get("whole", False),
         "memoryMiB": kind.get("memoryMiB", 0) if args.memory_mib is None else args.memory_mib,
         "gpuMiB": kind.get("gpuMiB", 0) if args.gpu_mib is None else args.gpu_mib,
-        "reclaim": json.loads(args.reclaim) if args.reclaim else None,
+        "reclaim": reclaim,
+        "folder": os.getcwd(),
         "session": me(args.session_pid) if args.session_pid else session_above(),
         "runner": me(),
         "command": " ".join(args.command)[:200],
     }
 
 
-def inside(job: dict) -> bool:
-    """Whether this command already runs inside a job that covers it, so waiting would be for itself."""
-    outer = os.environ.get("COMPUTER_JOB")
-    if not outer:
-        return False
-    with state() as now:
-        parent = next((j for j in now["jobs"] if str(j["ticket"]) == outer and alive(j["runner"])), None)
-    if parent is None:
-        return False
-    if parent["whole"] or not job["whole"] and set(job["takes"]) <= set(parent["takes"]) and all(job[k] <= parent[k] for k in ("memoryMiB", "gpuMiB")):
-        return True
-    raise Refused(f"a {job['kind']} job inside a {parent['kind']} job would wait for itself: start it after, or give the outer job what both need")
+def outer_job(now: dict) -> dict | None:
+    """The job this command already runs in: waiting for what that one holds would never end."""
+    return next((j for j in now["jobs"] if str(j["ticket"]) == os.environ.get("COMPUTER_JOB") and alive(j["runner"])), None)
+
+
+def run_inside(job: dict, command: list[str]) -> int | None:
+    """Run it within the job around it, which must hold what it needs; None when there is none. Jobs
+    side by side in one job share what that one holds, so they take turns as jobs do elsewhere."""
+    while True:
+        with state() as now:
+            outer = outer_job(now)
+            if outer is None:
+                return None
+            if not outer["whole"] and (
+                job["whole"] or not set(job["takes"]) <= set(outer["takes"]) or any(job[k] > outer[k] for k in ("memoryMiB", "gpuMiB"))
+            ):
+                raise Refused(f"a {job['kind']} job inside a {outer['kind']} job would wait for itself: start it after, or give the outer job what both need")
+            beside = [j for j in outer.setdefault("inner", []) if alive(j["runner"])]
+            fits = all(outer["whole"] or job[k] + sum(j[k] for j in beside) <= outer[k] for k in ("memoryMiB", "gpuMiB"))
+            shared = any(job["whole"] or j["whole"] or set(j["takes"]) & set(job["takes"]) for j in beside)
+            if fits and not shared:
+                mine = {k: job[k] for k in ("runner", "whole", "takes", "memoryMiB", "gpuMiB")}
+                outer["inner"] = [*beside, mine]
+                break
+        time.sleep(POLL)
+    try:
+        return subprocess.run([shutil.which(command[0]) or command[0], *command[1:]]).returncode
+    finally:
+        with state() as now:
+            outer = outer_job(now)
+            if outer:
+                outer["inner"] = [j for j in outer["inner"] if j["runner"] != job["runner"]]
 
 
 def run(args: argparse.Namespace) -> int:
     conf = config()
     job = make_job(args, conf)
-    if inside(job):
-        return subprocess.run(args.command).returncode
+    code = run_inside(job, args.command)
+    if code is not None:
+        return code
     mem, gpu = memory(), gpu_memory() if job["gpuMiB"] else None
     for need, measured, label in ((job["memoryMiB"], mem, "memory"), (job["gpuMiB"], gpu, "GPU memory")):
         if need and measured and need > measured[0] - conf["marginMiB"]:
@@ -558,23 +645,20 @@ def run(args: argparse.Namespace) -> int:
             conf, mem = config(), memory()
             gpu = gpu_memory() if any(j["gpuMiB"] for j in [job, *now["queue"]]) else None
             with state() as now:
-                stale = sweep(now, conf)
+                sweep(now, conf)
+                if all(t["ticket"] != job["ticket"] for t in now["queue"]):
+                    raise Refused(f"{job['item']} was released while its {job['kind']} waited")
                 why = reasons(job, now, conf, mem, gpu)
                 if not why:
                     now["queue"] = [t for t in now["queue"] if t["ticket"] != job["ticket"]]
                     job["since"] = time.time()
                     now["jobs"].append(job)
                     break
-                # jobs that can close early are asked to, by whoever is first in line for what they hold
-                asked = []
-                if {"memoryMiB", "gpuMiB", "whole"} & set(why):
-                    asked = [j for j in now["jobs"] if j["reclaim"] and time.time() - j.get("asked", 0) > ASK_AGAIN]
-                    for other in asked:
-                        other["asked"] = time.time()
+                stale = claim_stale(now, conf)
+                asked = to_ask(now, why)
             end_jobs(stale)
             for other in asked:
-                if ask_to_close(other, "needed") and not job["whole"]:
-                    break  # look again before asking for more than it takes
+                ask_to_close(other, "needed")
             text = "; ".join(why.values())
             if text != told:
                 say(f"{job['kind']} waits: {text}")
@@ -591,23 +675,32 @@ def start(job: dict, command: list[str], conf: dict) -> int:
     bind_children(True)
     program = shutil.which(command[0]) or command[0]
     was_here = person_is_here(conf)
-    child = subprocess.Popen(
-        [program, *command[1:]], env={**os.environ, "COMPUTER_JOB": str(job["ticket"])}, start_new_session=not WINDOWS
-    )
+    child = None
 
     def stop(*_):
-        end_tree(child.pid)
+        if child:
+            end_tree(child.pid)
         raise SystemExit(130)
 
     for name in ("SIGINT", "SIGTERM", "SIGBREAK"):
         if hasattr(signal, name):
             signal.signal(getattr(signal, name), stop)
-    with state() as now:
-        for entry in now["jobs"]:
-            if entry["ticket"] == job["ticket"]:
-                entry["child"] = me(child.pid)
-    code = child.wait()
-    bind_children(False)
+    child = subprocess.Popen(
+        [program, *command[1:]], env={**os.environ, "COMPUTER_JOB": str(job["ticket"])}, start_new_session=not WINDOWS
+    )
+    try:
+        with state() as now:
+            for entry in now["jobs"]:
+                if entry["ticket"] == job["ticket"]:
+                    entry["child"] = me(child.pid)
+        code = child.wait()
+    except BaseException:  # nobody else would know of it
+        end_tree(child.pid)
+        raise
+    if code < 0 or code >= 0x80000000:  # it was killed or crashed, so what it started has no owner
+        end_tree(child.pid)
+    else:
+        bind_children(False)
     if job["whole"] and idle_minutes() is not None and (was_here or person_is_here(conf)):
         say("someone used this computer during the job, so its timings may be off")
     line = {k: job[k] for k in ("kind", "item", "memoryMiB", "gpuMiB", "command")}
@@ -624,7 +717,8 @@ def status(as_json: bool) -> None:
     conf = config()
     here = person_is_here(conf)
     with state() as now:
-        stale = sweep(now, conf)
+        sweep(now, conf)
+        stale = claim_stale(now, conf)
     if stale:
         end_jobs(stale)
         with state() as now:
@@ -650,7 +744,7 @@ def status(as_json: bool) -> None:
 def setup(yes: bool, types: list[str]) -> None:
     mem, gpu, disk = memory(), gpu_memory(), shutil.disk_usage(Path.home())
     before = json.loads(CONFIG.read_text(encoding="utf-8")) if CONFIG.exists() else {}
-    conf = {**DEFAULTS, **before, "version": VERSION}
+    conf = {**DEFAULTS, **before, "version": VERSION, "watchGpu": bool(gpu) or before.get("watchGpu", False)}
     if gpu and not before:
         conf["types"] = {"gpu": {"inUse": 1, "away": 2 if gpu[0] >= 24000 else 1}}
     for each in types:
@@ -677,18 +771,18 @@ def setup(yes: bool, types: list[str]) -> None:
         theirs = re.search(r"^VERSION = (\d+)", installed.read_text(encoding="utf-8"), re.M)
         if theirs and int(theirs[1]) > VERSION:
             raise Refused(f"{installed} is version {theirs[1]}, newer than this copy ({VERSION}): update the plugin")
-    if Path(__file__).resolve() != installed.resolve():
-        with state():  # no other command is between reading and writing while the program changes
-            shutil.copyfile(__file__, installed)
-    # the interpreter by its full path: `python` in another shell can be a different version
-    (HOME / "computer.cmd").write_bytes(f'@"{sys.executable}" "%~dp0computer.py" %*\r\n'.encode())
-    shim = HOME / "computer"
-    shim.write_bytes(f'#!/bin/sh\nexec "{Path(sys.executable).as_posix()}" "$(dirname "$0")/computer.py" "$@"\n'.encode())
-    shim.chmod(0o755)
-    keep = {k: v for k, v in conf.items() if k != "kinds" or before.get("kinds")}
+    keep = {k: v for k, v in conf.items() if k != "kinds"}
     if before.get("kinds"):
         keep["kinds"] = before["kinds"]
-    CONFIG.write_text(json.dumps(keep, indent=2) + "\n", encoding="utf-8")
+    shim = HOME / "computer"
+    with state():  # no other command is between reading and writing while the program changes
+        if Path(__file__).resolve() != installed.resolve():
+            replace(installed, Path(__file__).read_text(encoding="utf-8"))
+        # the interpreter by its full path: `python` in another shell can be a different version
+        replace(HOME / "computer.cmd", f'@"{sys.executable}" "%~dp0computer.py" %*\r\n')
+        replace(shim, f'#!/bin/sh\nexec "{Path(sys.executable).as_posix()}" "$(dirname "$0")/computer.py" "$@"\n')
+        shim.chmod(0o755)
+        replace(CONFIG, json.dumps(keep, indent=2) + "\n")
     print(f"\nInstalled: {shim} (in PowerShell or cmd: {HOME / 'computer.cmd'}). Settings: {CONFIG}")
 
 
