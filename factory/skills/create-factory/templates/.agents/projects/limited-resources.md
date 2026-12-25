@@ -9,7 +9,7 @@ work needs, and split off a part that needs less. An item's `needs` are:
 - `file:<path>`: it changes a file whose edits can't be merged. The queue refuses a second open item
   that could change it and names the first. If both would land by the same rule, the request joins the
   first while that is queued, or while its PR is a draft and the request brings no other need and no
-  wait: one update adds the request to its brief, needs and waits; message its thread if it runs.
+  wait: one update adds the request to the brief, needs and waits it has; message its thread if it runs.
   If the queue refuses that update, or the request can't join, add the new item with a wait on each item
   the queue names.
 
@@ -41,10 +41,11 @@ session on the computer does the hands-on work, started with `start_remote_contr
    before (at first, the one it branched from) and after each push. The thread fetches the branch and
    reviews that range in a checkout of the second commit.
 4. Once the PR merges, closes, or waits only for the person, the session clears the computer:
-   1. Save and close the item's editor, and any that still opens. If one can't save, ask the person.
-   2. Let the item's other jobs in `computer status` end, except an editor that still waits.
-   3. Push what is left. After a merge, that goes to a new branch and is reported as new work.
-   4. Run `computer release <item>`, and only then remove the worktree, which a running or queued job
+   1. Until `computer status` shows no job of the item, save and close its editor, also one that opens
+      meanwhile, and let its other jobs end. If an editor can't save, ask the person. One that waits
+      behind nothing of the item needs no wait: the release cancels it.
+   2. Push what is left. After a merge, that goes to a new branch and is reported as new work.
+   3. Run `computer release <item>`, and only then remove the worktree, which a running or queued job
       still needs.
 
    Then end the session with `stop_remote_control`. Later work on the item starts again at step 1, as
@@ -66,8 +67,8 @@ because two sessions in one worktree overwrite each other:
    person, in the app.
 3. Start at step 1 above, from the item's branch and PR. A place still held passes to the new session; for
    an item without a type it runs `computer gate <item> --needs computer`, so that what is open counts as its own.
-4. Before it commits anything, that session closes the item's editor, and any that still opens, as when
-   clearing the computer, waits until all of the item's jobs have ended, and reviews what the earlier one left in the worktree.
+4. Before it commits anything, that session does step 1 of clearing the computer, but waits for every
+   job, and reviews what the earlier one left in the worktree.
 
 **A place without work**, looked for when an item that needs a type ended, or for an hour has waited at
 the gate or only for the person. A session on the computer reports `computer status`, for the task to
