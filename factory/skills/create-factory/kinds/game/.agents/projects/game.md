@@ -56,7 +56,7 @@ an item, unless an open one covers it, for:
 
 - each scenario that broke, became slower, or shows a defect. The item names the merges since the last good
   package, and the worker who takes it finds which one did it;
-- a scenario whose speed was not compared two nights in a row;
+- a scenario that is not new and whose speed was not compared two nights in a row;
 - a run that failed, or no report for the newest commit on `main`.
 
 These items repair approved work, so they are follow-ups ([Autoland](autoland.md)). The PR links the night

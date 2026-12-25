@@ -932,12 +932,12 @@ def wait_for(child: subprocess.Popen, minutes: float | None, inputs: Inputs | No
     """The command's exit code. Looks at the input all the while, since the computer only knows the last one."""
     if not inputs:
         return child.wait(None if minutes is None else minutes * 60)
-    until = None if minutes is None else time.time() + minutes * 60
+    until = float("inf") if minutes is None else time.monotonic() + minutes * 60
     while True:
         with contextlib.suppress(subprocess.TimeoutExpired):
-            return child.wait(0.5)
+            return child.wait(max(0, min(0.5, until - time.monotonic())))
         inputs.look()
-        if until is not None and time.time() > until:
+        if time.monotonic() >= until:
             raise subprocess.TimeoutExpired(child.args, minutes * 60)
 
 

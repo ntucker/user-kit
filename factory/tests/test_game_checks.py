@@ -281,6 +281,9 @@ class UnrealTest(unittest.TestCase):
             old = lambda _, __, ___, ____, folder, *_____: {"frameMsP95": 9.0} if folder.name.endswith("old") else {"frameMsP95": 9.0, "frameMsMedian": 9.0}
             with mock.patch.object(unreal, "play", old):
                 self.assertEqual(night.measure(builds / fixed["commit"], builds / fixed["commit"], {}, "flight", out), {"untimed": True})
+            plays = iter([{"frameMsP95": 9.0, "frameMsMedian": 9.0}] * 2 + [{"frameMsP95": 0, "frameMsMedian": 9.0}])
+            with mock.patch.object(unreal, "play", lambda *_: next(plays)):
+                self.assertIn("did not write", night.measure(builds / fixed["commit"], builds / fixed["commit"], {}, "flight", out)["unfinished"], "one bad play is not an old format")
             with mock.patch.object(unreal, "play", lambda *_: {"frameMsP95": None}):
                 self.assertIn("did not write", night.measure(builds / fixed["commit"], builds / fixed["commit"], {}, "flight", out)["unfinished"])
             with mock.patch.object(unreal, "play", side_effect=unreal.Failed("flight ended with 3:\nlog")):
@@ -300,6 +303,11 @@ class UnrealTest(unittest.TestCase):
             lost("it names a package that is gone")
             self.assertEqual((builds / "good.txt").read_text(), "0" * 40)
             (builds / "good.txt").write_text(good)
+            game = night.game_of(builds / good)
+            game.rename(game.with_suffix(".gone"))
+            with self.assertRaisesRegex(unreal.Failed, "expected one game"):
+                look()
+            game.with_suffix(".gone").rename(game)
             self.assertTrue(look()["scenarios"]["flight"]["speed"]["slower"], "the good one is still there to name again")
             (project / "Scenarios/flight.json").unlink()
             (project / "Scenarios/dock.json").unlink()

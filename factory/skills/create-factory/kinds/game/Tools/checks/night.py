@@ -85,7 +85,7 @@ def measure(old: Path, new: Path, scenario: dict, name: str, out: Path) -> dict:
         except unreal.Failed as error:
             return {"unfinished": f"{package.name[:9]} broke in it: {str(error).splitlines()[0]}"}
         if (took := frame_times(result)) is None:
-            if which == "old":  # it was good when fewer times were asked for
+            if which == "old" and not times["old"] and any(key not in result for key in TIMES):  # it was good when fewer times were asked for
                 return {"untimed": True}
             return {"unfinished": f"{package.name[:9]} did not write {' and '.join(TIMES)}"}
         times[which].append(took)
@@ -216,6 +216,8 @@ def look(project: Path, builds: Path, out: Path, report: dict) -> None:
     # nothing to compare with is right only for the first package ever checked
     if before is None and (good.exists() or any(checked(p.parent) for p in builds.glob("*/built.json"))):
         raise unreal.Failed(f"{good} names no package that is still here, so a slower game would go unnoticed. With the person's yes, write the commit of the package to compare with into it or, if none is left, delete it")
+    if before:
+        game_of(builds / before)  # a package without its game compares nothing
     make_package(project, builds, commit, out / "package.log")
     seen = checked(package)
     if seen and before in (commit, seen["since"]):  # not when it was compared with another package

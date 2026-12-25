@@ -28,9 +28,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh api "repos/$GITHUB_REPOSITORY" --jq '"private=\(.private)\nbranch=\(.default_branch)"' >> "$GITHUB_OUTPUT"
-      - if: github.ref_name != steps.look.outputs.branch
+      - env:
+          BRANCH: refs/heads/${{ steps.look.outputs.branch }}
         run: |
-          echo "::error::the night run plays only the default branch: another one would replace the packages that later nights compare with"; exit 1
+          [ "$GITHUB_REF" = "$BRANCH" ] || { echo "::error::the night run plays only the default branch: another one would replace the packages that later nights compare with"; exit 1; }
 
   night:
     needs: private

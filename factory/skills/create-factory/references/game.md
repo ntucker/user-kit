@@ -7,7 +7,7 @@ Ask with the rest in "Before starting":
 - The engine version, and which of the choices below they want otherwise. Unanswered, assume the latest Unreal release and all of them.
 - The computer that builds and draws the game: it needs the engine and a strong GPU. Check with `list_devices` that it can be reached, and ask which folder there the project goes in.
 - Where sound comes from, and a budget for paid generation. Assume ElevenLabs, without asking which, when its connector is there; still ask for the budget.
-- Whether Codex, when that computer or the repository has it, is the second reviewer. Its GitHub app, `chatgpt-codex-connector`, reviews a later push only when a comment asks: `@codex review`.
+- Whether Codex, when that computer or the repository has it, is the second reviewer.
 - Which model reviews ideas that workers have on their own. Assume the latest Fable.
 
 If the GPU can't trace paths in real time, say so and propose another renderer before anything is built on it.

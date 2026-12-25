@@ -1,6 +1,7 @@
 # Ignored files that a checkout keeps between builds, one .gitignore pattern a line: caches, and what a build
 # needs but Git ignores, such as a plugin someone installs in each checkout. Packages and check results are told
-# apart by commit alone, so a new version of such a file needs a commit that names it.
+# apart by commit alone, so a new version of such a file needs a commit that names it in a file that can affect
+# the game, by reach.json.
 Intermediate
 Binaries
 DerivedDataCache
