@@ -251,6 +251,13 @@ class UnrealTest(unittest.TestCase):
             unreal.clean(project)
         self.assertTrue(left["Plugins/Vendor/Binaries/x.dll"].exists() and left["Saved/log.txt"].exists(), "it refuses before it deletes anything")
         git(project, "rm", "-q", "--cached", "Plugins/Vendor/Binaries/x.dll")
+        if os.name != "nt":  # a program of the game's own, found from any folder
+            (project / "make").write_text("#!/bin/sh\nmkdir -p Plugins/Vendor\n")
+            (project / "make").chmod(0o755)
+            git(project, "add", "make")
+            self.about(restore=[{"folder": "Plugins/Vendor", "run": ["make"]}])
+            unreal.clean(project)
+            self.assertTrue((project / "Plugins/Vendor").is_dir())
         for script in ("raise SystemExit(3)", "pass"):  # it fails, or makes nothing
             self.about(restore=[{"folder": "Plugins/Vendor", "run": [sys.executable, "-c", script]}])
             with self.assertRaisesRegex(unreal.Failed, "Plugins/Vendor was not restored"):

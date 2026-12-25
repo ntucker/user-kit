@@ -13,9 +13,9 @@ permissions:
   actions: read
 
 concurrency:
-  group: game-${{ github.event.pull_request.number }}
-  # a new description must not end a capture, nor a repeated run, which may be for an older commit
-  cancel-in-progress: ${{ github.event.action != 'edited' && github.run_attempt == 1 }}
+  # a repeated run may be for an older commit, so it has a group of its own and takes no other run's place
+  group: game-${{ github.event.pull_request.number }}${{ github.run_attempt > 1 && format('-again-{0}', github.run_id) || '' }}
+  cancel-in-progress: ${{ github.event.action != 'edited' }} # a new description must not end a capture
 
 jobs:
   plan:
@@ -65,6 +65,9 @@ jobs:
   workstation:
     needs: plan
     if: needs.plan.outputs.engine == 'true'
+    concurrency: # so that a newer commit also ends a repeated run's work, and never the other way round
+      group: game-workstation-${{ github.event.pull_request.number }}
+      cancel-in-progress: ${{ github.run_attempt == 1 }}
     runs-on: [self-hosted, windows, unreal]
     timeout-minutes: 720 # most of it may be waiting for the computer
     defaults:

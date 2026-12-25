@@ -102,8 +102,9 @@ def clean(project: Path) -> None:
     for each in restore:
         # with the caches inside it, since an earlier pull request may have changed any of it
         subprocess.run([*remove, "--", each["folder"]], cwd=project, check=True)
-        command = [shutil.which(each["run"][0]) or each["run"][0], *each["run"][1:]]
-        code = subprocess.run(command, cwd=project).returncode
+        program, *rest = each["run"]
+        own = project / program  # Windows would look for it from the caller's folder
+        code = subprocess.run([own if own.is_file() else shutil.which(program) or program, *rest], cwd=project).returncode
         if code or not (project / each["folder"]).is_dir():
             raise Failed(f"{each['folder']} was not restored: `{subprocess.list2cmdline(each['run'])}` ended with {code}")
 
