@@ -178,10 +178,15 @@ class UnrealTest(unittest.TestCase):
         computer.write_text("import subprocess,sys; sys.exit(subprocess.run(sys.argv[sys.argv.index('--')+1:]).returncode)")
         speed = {"ms": 10, "result": None}
 
+        old_leftover = builds / "unfinished-1"
+        old_leftover.mkdir()
+        os.utime(old_leftover, (1, 1))
+
         def package(uproject, engine, folder, log):
+            self.assertFalse(old_leftover.exists(), "a package that failed days ago takes no space from this one")
             game = folder / "Windows" / "Game.exe"
             game.parent.mkdir(parents=True)
-            game.write_text(f"#!{sys.executable}\nimport sys,json,pathlib\nd=pathlib.Path([a for a in sys.argv if a.startswith('-CaptureDir=')][0][12:])\n(d/'1.png').write_bytes(b'x')\n(d/'result.json').write_text(json.dumps({speed['result'] or dict(ok=True, frameMsP95=speed['ms'])}))\n")
+            game.write_text(f"#!{sys.executable}\nimport sys,json,pathlib\nd=pathlib.Path([a for a in sys.argv if a.startswith('-CaptureDir=')][0][12:])\n(d/'1.png').write_bytes(b'x')\npathlib.Path({str(out / 'played')!r}).write_text(' '.join(sys.argv))\n(d/'result.json').write_text(json.dumps({speed['result'] or dict(ok=True, frameMsP95=speed['ms'])}))\n")
             game.chmod(game.stat().st_mode | stat.S_IEXEC)
 
         def look():
@@ -200,6 +205,7 @@ class UnrealTest(unittest.TestCase):
         with mock.patch.multiple(unreal, COMPUTER=computer, package=package, engine_of=lambda _: None), mock.patch.dict(os.environ, {"COMPUTER_HOME": str(self.folder)}):
             first = a_night(10)
             self.assertTrue(first["scenarios"]["flight"]["played"])
+            self.assertIn("-UserDir=", (out / "played").read_text())
             self.assertIn("nothing has merged", look()["note"])
             with mock.patch.object(night, "compare", lambda *_: {"unfinished": "busy"}):
                 self.assertIn("not compared: busy", night.as_text({"commit": "x", **a_night(11)}))

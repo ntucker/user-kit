@@ -53,15 +53,21 @@ def verdict(times: dict[str, list[float]]) -> dict:
     return {"oldMs": round(old, 3), "newMs": round(new, 3), "ratio": round(new / old, 4), "slower": new / old >= SLOWER}
 
 
+def play_packaged(package: Path, scenario: dict, name: str, folder: Path, extra: list[str], start_up: float = unreal.START_UP) -> dict:
+    """Play it with saved games and settings of its own: a person plays the same package, which keeps theirs in itself."""
+    game = game_of(package)
+    return unreal.play([game], scenario, name, game.parent, folder, [f"-UserDir={folder / 'user'}", *extra], start_up)
+
+
 def measure(old: Path, new: Path, scenario: dict, name: str, out: Path) -> dict:
     """Play both builds in turn. The caller holds the whole computer, so nothing else runs meanwhile."""
     times: dict[str, list[float]] = {"old": [], "new": []}
     for i, which in enumerate(order(ROUNDS)):
-        game = game_of(old if which == "old" else new)
+        package = old if which == "old" else new
         start_up = unreal.START_UP if i < 2 else WARM_START  # the first two warm each build up
-        result = unreal.play([game], scenario, name, game.parent, out / "speed" / f"{name}-{i}-{which}", [], start_up)
+        result = play_packaged(package, scenario, name, out / "speed" / f"{name}-{i}-{which}", [], start_up)
         if not (result.get("frameMsP95") or 0) > 0:
-            return {"unfinished": f"{game.parent.parent.name[:9]} wrote no frameMsP95"}
+            return {"unfinished": f"{package.name[:9]} wrote no frameMsP95"}
         times[which].append(result["frameMsP95"])
     return verdict(times)
 
@@ -107,6 +113,7 @@ def build_package(project: Path, builds: Path, commit: str, log: Path) -> None:
     can't take each other's away."""
     unfinished, package = builds / f"unfinished-{os.getpid()}", builds / commit
     unreal.empty(unfinished)
+    drop_unfinished(builds)
     uproject = unreal.project_file(project)
     unreal.package(uproject, unreal.engine_of(uproject), unfinished, log)
     (unfinished / "built.json").write_text(json.dumps({"commit": commit}))
@@ -128,6 +135,9 @@ def drop_old(builds: Path, keep: set[str | None]) -> None:
     for package in packages[:-KEEP]:
         if package.name not in keep:
             shutil.rmtree(package, ignore_errors=True)
+
+
+def drop_unfinished(builds: Path) -> None:
     for left in builds.glob("unfinished-*"):
         if time.time() - left.stat().st_mtime > 86400:  # its night was cut off
             shutil.rmtree(left, ignore_errors=True)
@@ -137,7 +147,7 @@ def play_and_compare(project: Path, builds: Path, out: Path, path: Path, before:
     """What one scenario showed in tonight's package."""
     name, scenario, package = path.stem, unreal.read_scenario(project, path.stem), builds / commit
     try:
-        result = unreal.play([game_of(package)], scenario, name, package, out / "scenarios" / name, ["-RenderOffscreen"])
+        result = play_packaged(package, scenario, name, out / "scenarios" / name, ["-RenderOffscreen"])
     except unreal.Failed as error:
         return {"played": False, "why": str(error)}
     if not scenario.get("measure"):
