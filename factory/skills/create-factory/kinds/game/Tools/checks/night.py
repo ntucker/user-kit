@@ -58,7 +58,7 @@ def measure(old: Path, new: Path, scenario: dict, name: str, out: Path) -> dict:
     for i, which in enumerate(order(ROUNDS)):
         game = game_of(old if which == "old" else new)
         result = unreal.play([game], scenario, name, game.parent, out / "speed" / f"{name}-{i}-{which}", [])
-        if not result.get("frameMsP95"):
+        if not (result.get("frameMsP95") or 0) > 0:
             return {"unfinished": f"{game.parent.parent.name[:9]} wrote no frameMsP95"}
         times[which].append(result["frameMsP95"])
     return verdict(times)
@@ -132,7 +132,7 @@ def play_and_compare(project: Path, builds: Path, out: Path, path: Path, before:
         return {"played": False, "why": str(error)}
     if not scenario.get("measure"):
         return {"played": True}
-    if not result.get("frameMsP95"):
+    if not (result.get("frameMsP95") or 0) > 0:
         return {"played": False, "why": "it has `measure`, but its result.json has no frameMsP95"}
     # the last good game can't play a scenario that is newer than it
     if before in (None, commit) or not plan.git(project, "ls-tree", "--name-only", before, f"Scenarios/{path.name}"):
