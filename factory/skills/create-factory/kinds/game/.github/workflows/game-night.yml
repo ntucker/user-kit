@@ -53,4 +53,5 @@ jobs:
             ${{ runner.temp }}/night/report.*
             ${{ runner.temp }}/night/*.log
             ${{ runner.temp }}/night/scenarios
+            ${{ runner.temp }}/night/speed/*/game.log
           retention-days: 14
