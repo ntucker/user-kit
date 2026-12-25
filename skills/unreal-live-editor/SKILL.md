@@ -66,4 +66,4 @@ If the same command hangs it twice, the command is the problem.
 
 `live_editor.py stop` saves and closes. Do it when you stop needing the editor: an idle one holds its memory all day. If something can't be saved, it stays open and names it.
 
-On a computer with the shared `computer` command, another job that needs the memory can close your editor, but only one that nobody uses: no command at work or in the last five minutes, nothing unsaved, no compile or shader build, and no game playing. A playing game counts for 30 minutes after your last command. `live_editor.py keep <minutes>` holds it longer, for a long watch.
+On a computer with the shared `computer` command, another job that needs the memory can close your editor, but only one that nobody uses: no command at work or in the last five minutes, nothing unsaved, no compile or shader build, and no game playing. A playing game counts for 30 minutes after your last command. `live_editor.py keep <minutes>` holds it longer, for a long watch. When the item given with `--item` is over, the editor saves and closes even while a command works.

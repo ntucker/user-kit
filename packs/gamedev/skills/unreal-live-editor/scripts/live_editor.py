@@ -523,6 +523,8 @@ def start_alone(place: Place, args: argparse.Namespace) -> str:
             if state.get("ready"):
                 if args.view not in (None, state["view"]):
                     raise Failed(f"already open, with --view {state['view']}: `stop` it first, or use it as it is")
+                if args.item and state.get("item") not in (None, args.item):
+                    raise Failed(f"already open for {state['item']}, and closes when that ends: `stop` it first")
                 return "Already open."
             break
         if time.time() > until:
@@ -555,6 +557,7 @@ def start_alone(place: Place, args: argparse.Namespace) -> str:
             print(last, file=sys.stderr, flush=True)
             told = last
         time.sleep(min(1, MINUTE))
+    place.save(item=args.item)
     alone = args.item and not has_computer()
     return f"Ready. Its log: {place.log}" + ("\nThis computer has no `computer` command to close it with its item: `stop` it yourself." if alone else "")
 
@@ -608,7 +611,7 @@ def watch_alone(place: Place, args: argparse.Namespace) -> None:
                 if time.time() > until:
                     raise Failed(f"the editor did not answer within {READY_WITHIN} minutes")
                 time.sleep(min(3, MINUTE))
-        if f"Starting MCP server on port {args.port}" not in place.log.read_text(errors="replace"):
+        if not opened(place, url):
             raise Failed(f"port {args.port} answers, but this editor did not open it")
         place.used_file.touch()
         place.save(ready=True)
@@ -622,6 +625,12 @@ def watch_alone(place: Place, args: argparse.Namespace) -> None:
                 end_tree(process.pid)
         finally:
             place.save(ready=False)
+
+
+def opened(place: Place, url: str) -> bool:
+    """Whether the last editor started here opened that address: another checkout's may answer there."""
+    port = url.rsplit(":", 1)[1].split("/")[0]
+    return f"Starting MCP server on port {port}" in (place.log.read_text(errors="replace") if place.log.exists() else "")
 
 
 def answers(url: str) -> bool:
@@ -643,14 +652,15 @@ def follow(place: Place, url: str, process: subprocess.Popen) -> str:
             return ""
         except subprocess.TimeoutExpired:
             pass
-        answered = answers(url)
+        answered = False
         # while the computer slept nobody could answer, so one look never counts for more than two minutes
         passed, looked = min(2, (time.time() - looked) / MINUTE), time.time()
         try:
+            answered = answers(url)
             now_size, now_used = place.log.stat().st_size, processor_seconds(tree(process.pid))
             if process.pid not in now_used:
                 raise OSError("no processor time of the editor")
-        except OSError:  # what can't be seen may be work
+        except Exception:  # what can't be seen may be work, and an error here must not end the editor
             silent = 0 if answered else silent + passed
             still = quiet = 0
             continue
@@ -677,7 +687,11 @@ def quit_editor(place: Place, whatever_runs: bool) -> str:
         if not wait_while(lambda: command_at_work(place), MINUTE) and not whatever_runs:
             raise Failed("a command is at work, so it stays open. Try again after it, or use `stop --lose-unsaved`")
         state = place.state()  # also of one that never got ready
-        return save_and_quit(place, state if alive(state.get("pid"), state.get("started")) else place.running())
+        if not alive(state.get("pid"), state.get("started")):
+            state = place.running()
+        if not opened(place, state["url"]):
+            raise Failed("the last editor still runs and never got ready, so it can't save. `stop --lose-unsaved` ends it")
+        return save_and_quit(place, state)
 
 
 def save_and_quit(place: Place, state: dict) -> str:
@@ -728,7 +742,11 @@ def why_in_use(place: Place, state: dict, editor: Editor) -> str:
 def reclaim(place: Place) -> str:
     """Another job needs the memory, or the editor's item is over. Closes it only when that loses nothing."""
     if os.environ.get("COMPUTER_RECLAIM", "needed") != "needed":
-        return quit_editor(place, whatever_runs=True)  # `computer` ends it in a minute, so better saved than not
+        try:
+            return quit_editor(place, whatever_runs=True)  # `computer` ends it in a minute, so better saved than not
+        except (Failed, NoAnswer) as error:
+            write_whole(place.told, f"The last editor was ended with its item, not all saved: {error}")
+            raise
 
     def must_be_unused() -> dict:
         state = place.running()

@@ -281,6 +281,11 @@ class LiveEditor(unittest.TestCase):
         self.assertIn("M_Rock", self.run_it("start", "--editor", str(self.editor), fails=True))
         self.python("import unreal\nunreal.did.stubborn = False")
         (folder / "state.json").write_text(json.dumps({**state, "ready": False}))  # its watcher may have ended before
+        log = folder / "editor.log"
+        said = log.read_text()
+        log.write_text("")  # nothing shows that the answer at its address is its own
+        self.assertIn("never got ready", self.run_it("start", "--editor", str(self.editor), fails=True))
+        log.write_text(said)
         self.start()
         self.assertNotEqual(json.loads((folder / "state.json").read_text())["pid"], state["pid"])
 
@@ -332,7 +337,13 @@ class LiveEditor(unittest.TestCase):
         self.assertEqual(state()["jobs"], [])
 
     def test_closes_with_its_item_even_when_used(self):
-        self.start()
+        self.start("--item", "game/1")
+        self.assertIn("Already open", self.start("--item", "game/1"))
+        self.assertIn("already open for game/1", self.run_it("start", "--item", "game/2", fails=True))
+        self.python("import unreal\nunreal.did.stubborn = True")
+        self.assertIn("M_Rock", self.run_it("reclaim", COMPUTER_RECLAIM="released", fails=True))
+        self.assertIn("not all saved", (self.checkout / "Saved/LiveEditor/ended.txt").read_text())
+        self.python("import unreal\nunreal.did.stubborn = False")
         self.assertIn("Saved and closed", self.run_it("reclaim", COMPUTER_RECLAIM="released"))
 
     def test_a_hung_editor_is_ended_and_its_log_kept(self):
@@ -385,8 +396,13 @@ class Watching(unittest.TestCase):
                 place.log.unlink()
             raise subprocess.TimeoutExpired("editor", 1)
 
+        def answers(_):
+            if "e" in looks[minute]:
+                raise RuntimeError("something nobody thought of")
+            return "a" in looks[minute]
+
         process = types.SimpleNamespace(pid=1, wait=wait)
-        with mock.patch.multiple(script, answers=lambda _: "a" in looks[minute], tree=lambda pid: [pid], processor_seconds=lambda _: {} if "c" in looks[minute] else {1: work[0]}), mock.patch.object(script.time, "time", lambda: clock[0]):
+        with mock.patch.multiple(script, answers=answers, tree=lambda pid: [pid], processor_seconds=lambda _: {} if "c" in looks[minute] else {1: work[0]}), mock.patch.object(script.time, "time", lambda: clock[0]):
             return minute if script.follow(place, "", process) else None
 
     def test_only_five_quiet_minutes_in_a_row_are_a_hang(self):
@@ -395,6 +411,7 @@ class Watching(unittest.TestCase):
         self.assertIsNone(self.ends_after(["a", "", "", "", "", "w", "", "", "", "", "l"]))
         self.assertIsNone(self.ends_after(["a", "?", "a"]), "a log that can't be read ends nothing")
         self.assertIsNone(self.ends_after(["a", "", "", "", "", "?", "a"]), "nor does it count as the last quiet minute")
+        self.assertIsNone(self.ends_after(["a", "e", "a"]), "nor does an error in the look itself")
         self.assertIsNone(self.ends_after(["a", "", "", "", "", "c", "a"]), "nor does processor time that can't be read")
 
     def test_thirty_minutes_without_an_answer_or_a_log_line_end_it_even_at_work(self):
