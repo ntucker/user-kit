@@ -21,7 +21,8 @@ import sys
 from pathlib import Path
 
 REACH = Path(__file__).with_name("reach.json")
-LINE = re.compile(r"^[^\w\n]*Scenarios:[*_ \t]*(\S.*?)\s*$", re.M | re.I)
+LINE = re.compile(r"^[*_]*Scenarios:[*_ \t]*(\S.*?)\s*$", re.M | re.I)
+NOT_SAID = re.compile(r"<!--.*?-->|^ {0,3}(```|~~~).*?(?:^ {0,3}\1|\Z)", re.M | re.S)  # comments and code
 NAME = re.compile(r"^[a-z0-9][a-z0-9-]*$")
 WORKFLOW = "game.yml"
 NATIVE = ("Source/*", "Rules/*", "Plugins/*/Source/*", "*.uproject", "*.uplugin")
@@ -43,11 +44,11 @@ def affecting(paths: list[str], reach: dict, scenario: str | None = None) -> lis
 
 def named_scenarios(body: str) -> list[str]:
     """The description's `Scenarios:` line: names, or `none` with a reason."""
-    found = LINE.findall(re.sub(r"<!--.*?-->", "", body or "", flags=re.S))
+    found = LINE.findall(NOT_SAID.sub("", body or ""))
     if len(found) > 1:
         raise Refused("the description has more than one `Scenarios:` line: keep the one that counts")
     if not found:
-        raise Refused("the description needs a line `Scenarios: <names that show this change>`, or `Scenarios: none (<why nothing can be seen or heard>)`")
+        raise Refused("the description needs a line of its own `Scenarios: <names that show this change>`, or `Scenarios: none (<why nothing can be seen or heard>)`")
     value = found[0]
     if re.fullmatch(r"none\s*\(.*\w{3,}.*\)[.*_]*", value, re.I):
         return []

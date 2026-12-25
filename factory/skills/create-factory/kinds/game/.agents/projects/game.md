@@ -37,6 +37,8 @@ The check reads the line again whenever the description changes.
 
 `Tools/checks/` and `.github/workflows/game.yml` decide what counts as passing. The check uses the copies
 on `main`, so a change to them is proven only after it lands, and a PR with one waits for the person.
+The PR's own code still runs on that computer and makes the evidence, so reviewers refuse code that acts
+differently when it is checked.
 
 ## What lands without the person
 

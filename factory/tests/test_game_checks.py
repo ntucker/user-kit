@@ -89,7 +89,7 @@ class PlanTest(unittest.TestCase):
 
     def test_the_description_must_name_scenarios_that_exist(self):
         self.commit("Content/a.uasset")
-        for body, words in (("", "needs a line"), ("Scenarios: nope", "no Scenarios/nope.json"), ("Scenarios: none", "reason"), ("Scenarios: none, flight", "stands alone"), ("Scenarios: none-flight", "no Scenarios/none-flight.json"), ("Scenarios: flight\nScenarios: start", "more than one"), ("Scenarios: ../../x", "not a scenario name")):
+        for body, words in (("", "needs a line"), ("Scenarios: nope", "no Scenarios/nope.json"), ("Scenarios: none", "reason"), ("Scenarios: none, flight", "stands alone"), ("Scenarios: none-flight", "no Scenarios/none-flight.json"), ("Scenarios: flight\nScenarios: start", "more than one"), ("Scenarios: ../../x", "not a scenario name"), *((example, "needs a line") for example in ("```\nScenarios: none (docs only)\n```", "~~~\nScenarios: none (docs only)", "> Scenarios: none (quoted)", "    Scenarios: none (indented)", "- Scenarios: none (a bullet)"))):
             self.body = body
             self.refused(words)
         self.body = "<!-- Scenarios: none (an example) -->\n**Scenarios:** `flight`, start\r\nmore"
@@ -158,12 +158,12 @@ class UnrealTest(unittest.TestCase):
         (project / "Scenarios/flight.json").write_text('{"size": [640, 360], "minutes": 1, "measure": true}')
         computer = self.folder / "computer.py"
         computer.write_text("import subprocess,sys; sys.exit(subprocess.run(sys.argv[sys.argv.index('--')+1:]).returncode)")
-        speed = {"ms": 10}
+        speed = {"ms": 10, "result": None}
 
         def package(uproject, engine, folder, log):
             game = folder / "Windows" / "Game.exe"
             game.parent.mkdir(parents=True)
-            game.write_text(f"#!{sys.executable}\nimport sys,json,pathlib\nd=pathlib.Path([a for a in sys.argv if a.startswith('-CaptureDir=')][0][12:])\n(d/'1.png').write_bytes(b'x')\n(d/'result.json').write_text(json.dumps(dict(ok=True,frameMsP95={speed['ms']})))\n")
+            game.write_text(f"#!{sys.executable}\nimport sys,json,pathlib\nd=pathlib.Path([a for a in sys.argv if a.startswith('-CaptureDir=')][0][12:])\n(d/'1.png').write_bytes(b'x')\n(d/'result.json').write_text(json.dumps({speed['result'] or dict(ok=True, frameMsP95=speed['ms'])}))\n")
             game.chmod(game.stat().st_mode | stat.S_IEXEC)
 
         def look():
@@ -190,10 +190,16 @@ class UnrealTest(unittest.TestCase):
             slower = a_night(12)
             self.assertTrue(slower["scenarios"]["flight"]["speed"]["slower"])
             self.assertEqual((builds / "good.txt").read_text(), first["commit"])
+            for ms, result, why in ((1, {"ok": False, "why": "fell"}, "fell"), (2, {"ok": True}, "no frameMsP95")):
+                speed["result"] = result
+                a_night(ms)
+                self.assertIn(why, look()["scenarios"]["flight"]["why"], "a failure is told every night, not once")
+                self.assertEqual((builds / "good.txt").read_text(), first["commit"])
+            speed["result"] = None
             fixed = a_night(10.1)
         self.assertFalse(fixed["scenarios"]["flight"]["speed"]["slower"])
         self.assertEqual(fixed["since"], first["commit"], "it compares with the last good build, not the slower one")
-        self.assertEqual(len(fixed["merges"]), 3)
+        self.assertEqual(len(fixed["merges"]), 5)
         self.assertIn("frame time 10.0 to 10.1 ms", night.as_text(fixed))
 
     def test_a_night_that_fails_still_reports(self):

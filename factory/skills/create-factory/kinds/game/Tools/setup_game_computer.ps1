@@ -45,7 +45,19 @@ foreach ($tool in $tools) {
     winget install --exact --id $tool.id --source winget --accept-source-agreements --accept-package-agreements --disable-interactivity | Out-Host
     if ($LASTEXITCODE) { Show 'failed' $tool.name "winget ended with $LASTEXITCODE"; continue }
     Update-Path
+    $found = Find-Command $tool.command
+    if ($tool.good -and (!$found -or (Get-Version $found $tool.version) -notmatch $tool.good)) {
+        Show 'failed' $tool.name "$($tool.id) is installed, but ``$($tool.command)`` still starts $found"
+        $script:left += "Turn off the alias for $($tool.command) in Settings, Apps, Advanced app settings, App execution aliases. It hides the installed $($tool.name)."
+        continue
+    }
     Show 'installed' $tool.name $tool.id
+}
+if (Find-Command 'git-lfs') {
+    # without these filters a checkout holds small text files in place of the assets
+    if (git config --get filter.lfs.process) { Show 'found' 'Git LFS filters' '' }
+    elseif ($Install) { git lfs install | Out-Host; Show $(if ($LASTEXITCODE) { 'failed' } else { 'installed' }) 'Git LFS filters' 'git lfs install' }
+    else { Show 'recommended' 'Git LFS filters' 'off; -Install turns them on' }
 }
 
 # --- the compiler: its license is the person's to accept ---

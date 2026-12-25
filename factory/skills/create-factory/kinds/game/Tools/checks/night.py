@@ -57,7 +57,7 @@ def measure(old: Path, new: Path, scenario: dict, name: str, out: Path) -> dict:
         game = game_of(old if which == "old" else new)
         result = unreal.play([game], scenario, name, game.parent, out / "speed" / f"{name}-{i}-{which}", [], kind="picture")
         if "frameMsP95" not in result:
-            return {"note": "result.json has no frameMsP95"}
+            return {"note": f"{game.parent.parent.name[:9]} wrote no frameMsP95"}
         times[which].append(result["frameMsP95"])
     return verdict(times)
 
@@ -95,10 +95,10 @@ def look(project: Path, builds: Path, out: Path, report: dict) -> None:
     commit = report["commit"] = unreal.commit_of(project)
     report["placeholders"] = placeholders.lines(project)
     latest, good, package = builds / "latest.txt", builds / "good.txt", builds / commit
-    # `checked` says that a night looked at everything: one that was cut off starts again from the package
+    # `checked` says that a night saw everything play: until then, each night plays the package again
     built = json.loads((package / "built.json").read_text()) if (package / "built.json").exists() else None
     if built and built.get("checked"):
-        report["note"] = "nothing has merged since the last run that looked at everything"
+        report["note"] = "nothing has merged since the last run, which played and compared everything"
         return
     if not built:
         unreal.empty(package)
@@ -111,7 +111,9 @@ def look(project: Path, builds: Path, out: Path, report: dict) -> None:
     for path in sorted((project / "Scenarios").glob("*.json")):
         name, scenario = path.stem, unreal.read_scenario(project, path.stem)
         try:
-            unreal.play([game_of(package)], scenario, name, package, out / "scenarios" / name, ["-RenderOffscreen"])
+            result = unreal.play([game_of(package)], scenario, name, package, out / "scenarios" / name, ["-RenderOffscreen"])
+            if scenario.get("measure") and "frameMsP95" not in result:
+                raise unreal.Failed("it has `measure`, but its result.json has no frameMsP95")
         except unreal.Failed as error:
             report["scenarios"][name] = {"played": False, "why": str(error)}
             continue
@@ -120,9 +122,9 @@ def look(project: Path, builds: Path, out: Path, report: dict) -> None:
             report["scenarios"][name]["speed"] = compare(project, builds, out, name, before, commit)
     found = report["scenarios"].values()
     speeds = [each.get("speed", {}) for each in found]
-    if not any("unfinished" in speed for speed in speeds):
+    if all(each["played"] for each in found) and not any("unfinished" in speed for speed in speeds):
         (package / "built.json").write_text(json.dumps({"commit": commit, "checked": True}))
-        if all(each["played"] for each in found) and not any(speed.get("slower") for speed in speeds):
+        if not any(speed.get("slower") for speed in speeds):
             good.write_text(commit)
     drop_old(builds, {commit, before or commit})
 
@@ -135,7 +137,7 @@ def as_text(report: dict) -> str:
         lines.append(report["note"])
     for name, each in report["scenarios"].items():
         speed = each.get("speed", {})
-        told = "did not finish: " + each["why"].splitlines()[0] if not each["played"] else "plays"
+        told = "failed: " + each["why"].splitlines()[0] if not each["played"] else "plays"
         if "ratio" in speed:
             told += f"; frame time {speed['oldMs']} to {speed['newMs']} ms" + (" (SLOWER)" if speed["slower"] else "")
         elif speed:
