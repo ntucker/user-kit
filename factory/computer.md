@@ -29,7 +29,7 @@ A **place** belongs to a work item for as long as its work lasts, often hours. `
 - An item is named `<project>/<number>`, so items of two projects never mix.
 - The order is fair. An item passes an earlier one only if they need none of the same types.
 - An item that needs one more place gives back what it has and waits again. Two items can then never block each other.
-- A place belongs to the agent session that asked for it. When that process has been gone for 30 minutes, the place is free and the item's editor closes. Running `gate` again is harmless, and tells a session that came back whether it still has its place. A new session that runs it takes over the place and the editor.
+- A place belongs to the agent session that asked for it. When that process has been gone for 30 minutes, the place is free, and the item's editor closes at the next `status` or when another command waits. Running `gate` again is harmless, and tells a session that came back whether it still has its place. A new session that runs it takes over the place and the editor.
 - `computer` and `file:<path>`, which a [queue item](work-queue.md) can also need, take no place here.
 
 A **job** is one command that runs for minutes:
@@ -73,6 +73,6 @@ A job that can close early, such as an open editor, starts with `--reclaim '["co
 | `types` | `gpu`, if the computer has an NVIDIA GPU | Places by type: `inUse` while you use the computer, `away` otherwise |
 | `inUseMinutes` | 10 | You use the computer if there was a key or mouse input in the last minutes. An agent's input counts as yours. Where the idle time can't be read (macOS, Linux), you always count as there |
 | `graceMinutes` | 30 | How long the place of a dead session is kept |
-| `marginMiB` | 2048 | Memory kept free when a job starts. Other programs can still take it later |
+| `marginMiB` | 2048 | Memory kept free when a job starts. Other programs can still take it later. They can also have more than this command can see: it can't tell how much of the memory in use belongs to which program |
 | `watchGpu` | Set by `setup` | Whether GPU memory can be read here. If it can, a render waits while a reading fails |
 | `kinds` | The table above | What a job of each kind takes. A setting you give changes only that setting of the kind |

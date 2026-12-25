@@ -320,6 +320,35 @@ class ComputerTest(unittest.TestCase):
         self.assertEqual(outer.wait(timeout=10), 0)
         self.assertFalse(mark.exists())
 
+    def test_jobs_inside_one_job_close_for_each_other(self):
+        stop = str(Path(self.home) / "stop")
+        reclaim = json.dumps([PY, "-c", f"open({stop!r}, 'w')"])
+        editor = [PY, str(self.home / "computer.py"), "run", "--kind", "editor", "--gpu-mib", "6000", "--reclaim", reclaim, "--", PY, "-c", f"import os,time\nwhile not os.path.exists({stop!r}): time.sleep(.05)"]
+        picture = self.nested("picture", "pass", "--gpu-mib", "10240")
+        outer = self.job("headless", f"import subprocess,time; subprocess.Popen({editor!r}); time.sleep(1); {picture}", "--gpu-mib", 15000)
+        self.assertEqual(outer.wait(timeout=20), 0)
+
+    def test_an_editor_that_has_not_answered_is_not_asked_again(self):
+        asked = Path(self.home) / "asked"
+        reclaim = json.dumps([PY, "-c", f"import time; open({str(asked)!r}, 'a').write('x'); time.sleep(3)"])
+        self.job("editor", "import time; time.sleep(30)", "--gpu-mib", 1, "--reclaim", reclaim)
+        self.until(lambda: len(self.state()["jobs"]) == 1)
+        for _ in range(2):
+            self.job("measure", "pass")
+        self.until(asked.exists)
+        time.sleep(1.5)
+        self.assertEqual(asked.read_text(), "x")
+
+    def test_a_waiting_editor_whose_session_ended_never_opens(self):
+        session = self.session()
+        block = self.job("other", "import time; time.sleep(60)", "--gpu-mib", 25000)
+        self.until(lambda: len(self.state()["jobs"]) == 1)
+        editor = self.job("editor", "pass", "--gpu-mib", 9000, "--session-pid", session.pid, "--reclaim", '["x"]')
+        self.until(lambda: len(self.state()["queue"]) == 1)
+        session.kill(), session.wait()
+        self.assertEqual(editor.wait(timeout=10), 2)
+        self.assertIsNone(block.poll())
+
     def test_a_session_that_takes_an_item_over_keeps_the_editor_about_to_be_ended(self):
         old, new = self.session(), self.session()
         mark = Path(self.home) / "asked"

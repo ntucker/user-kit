@@ -407,7 +407,8 @@ def sweep(now: dict, conf: dict) -> None:
     now["places"] = [p for p in now["places"] if not lost(p, "session", grace)]
     # a gate command that was cut off keeps its turn for a while, for the session to ask again
     now["waiting"] = [t for t in now["waiting"] if not (lost(t, "waiter", grace) or lost(t, "session", grace))]
-    now["queue"] = [t for t in now["queue"] if alive(t["runner"])]
+    # an editor whose session is gone would open for nobody
+    now["queue"] = [t for t in now["queue"] if alive(t["runner"]) and not (t["reclaim"] and t["session"] and lost(t, "session", grace))]
     running = []
     for job in now["jobs"]:
         if alive(job["runner"]):
@@ -619,6 +620,12 @@ def lender(job: dict, now: dict) -> dict | None:
     return next((j for j in ancestors(job, now) if not j["whole"]), None)
 
 
+def sharers(job: dict, key: str, now: dict) -> list[dict]:
+    """The other jobs that take `key` from the same memory: that of the job around them, or the computer's."""
+    lends, around = lender(job, now), ancestors(job, now)
+    return [j for j in now["jobs"] if j[key] and j not in around and lender(j, now) == lends]
+
+
 def room(key: str, now: dict, measured: tuple[int, ...], margin: int) -> int:
     """MiB a new job can have. Two limits hold at once: every running job at its peak, beside what other
     programs use, must fit; and what is free now must cover the new job and those too young to have
@@ -665,9 +672,9 @@ def blocked_by(job: dict, now: dict, conf: dict, mem: tuple[int, int], gpu: tupl
         if not job[key]:
             continue
         if lends:
-            left = lends[key] - sum(j[key] for j in beside if lender(j, now) == lends)
+            left = lends[key] - sum(j[key] for j in sharers(job, key, now))
             if job[key] > left:
-                why[key + "?"] = f"needs {job[key]} MiB of {label} and the {lends['kind']} job around it has {left} left"
+                why[key] = f"needs {job[key]} MiB of {label} and the {lends['kind']} job around it has {left} left"
         elif key == "gpuMiB" and not conf["watchGpu"]:
             continue
         elif not measured:
@@ -696,7 +703,7 @@ def endless(job: dict, why: dict[str, str], now: dict) -> bool:
         return True
     if "whole" in why and any(map(refused, beside)):
         return True
-    holders = [[j for j in beside if j[key]] for key in ("memoryMiB", "gpuMiB") if key in why]
+    holders = [sharers(job, key, now) for key in ("memoryMiB", "gpuMiB") if key in why]
     return any(held and all(map(refused, held)) for held in holders)
 
 
@@ -722,22 +729,29 @@ def reasons(job: dict, now: dict, conf: dict, mem, gpu) -> dict[str, str]:
     return blocked_by(job, now, conf, mem, gpu)
 
 
-def to_ask(now: dict, why: dict[str, str]) -> list[dict]:
-    """Jobs that can close early and hold what a waiting job lacks: all of them for the whole computer,
+def closing(job: dict) -> bool:
+    """Whether this job may be about to close: it has not answered yet, or it agreed a moment ago."""
+    answer = job.get("answer")
+    if answer:
+        return answer["agreed"] and time.time() - answer["at"] < CLOSE_WAIT
+    return time.time() - job.get("asked", 0) < ANSWER_WAIT
+
+
+def to_ask(job: dict, now: dict, why: dict[str, str]) -> list[dict]:
+    """Jobs that can close early and hold what the waiting `job` lacks: all of them for the whole computer,
     else one at a time, so no more closes than is needed, and the one asked longest ago first, so one
-    that is in use doesn't hide the others. One that uses the memory of the job around it would free none."""
+    that is in use doesn't hide the others."""
     clock = time.time()
     can = [j for j in now["jobs"] if j["reclaim"] and "ending" not in j]
-    due = sorted((j for j in can if clock - j.get("asked", 0) > ASK_AGAIN), key=lambda j: j.get("asked", 0))
+    due = sorted((j for j in can if clock - j.get("asked", 0) > ASK_AGAIN and not closing(j)), key=lambda j: j.get("asked", 0))
     if "whole" not in why:
-        for job in can:
-            answer = job.get("answer")
-            if answer["agreed"] and clock - answer["at"] < CLOSE_WAIT if answer else clock - job.get("asked", 0) < ANSWER_WAIT:
-                return []  # it may be closing: its room may be enough
-        due = [j for j in due if any(j[k] for k in ("memoryMiB", "gpuMiB") if k in why or f"spare {k}" in why) and not lender(j, now)][:1]
-    for job in due:
-        job["asked"] = clock
-        job.pop("answer", None)
+        if any(map(closing, can)):
+            return []  # its room may be enough
+        holders = [j for key in ("memoryMiB", "gpuMiB") if key in why or f"spare {key}" in why for j in sharers(job, key, now)]
+        due = [j for j in due if j in holders][:1]
+    for asked in due:
+        asked["asked"] = clock
+        asked.pop("answer", None)
     return due
 
 
@@ -815,7 +829,7 @@ def run(args: argparse.Namespace) -> int:
                 sweep(now, conf)
                 queued = next((t for t in now["queue"] if t["ticket"] == job["ticket"]), None)
                 if queued is None:
-                    raise Refused(f"{job['item']} was released while its {job['kind']} waited")
+                    raise Refused(f"{job['item']} was released, or its session ended, while its {job['kind']} waited")
                 skipped, timed = timed, any(j["whole"] for j in now["jobs"] if j not in ancestors(queued, now))
                 if skipped and not timed:
                     continue  # it ended: look again, now at the GPU too
@@ -830,7 +844,7 @@ def run(args: argparse.Namespace) -> int:
                     now["jobs"].append(job)
                     break
                 stale = claim_stale(now, conf)
-                asked = to_ask(now, why)
+                asked = to_ask(queued, now, why)
             text = "; ".join(why.values())
             end_jobs(stale)
             together(lambda other: ask_to_close(other, "needed"), asked)
