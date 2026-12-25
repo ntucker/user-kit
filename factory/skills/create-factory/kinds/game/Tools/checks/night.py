@@ -8,6 +8,15 @@ Each package is `<builds>/<game>/<commit>`. Beside them, `latest.txt` names the 
 the last one that played every scenario without getting slower, which the next night compares with.
 Writes `report.json` and `report.md` to --out, also when it failed. Exits 0 even when the game got
 worse: the report says so, and a worker reads it. Exits 1 when it could not look.
+
+`speed` in `game.json` names a script of the project's own, beside it, that compares the speed instead:
+
+    python <speed> --old <package> --new <package> --scenario <name> --project <checkout> --out <file>
+
+It plays both packages itself, while nothing else runs on the computer, and writes {"slower": true or false,
+"text": <what it found, in one line>} to the file. It starts each game as a `picture` job, as `unreal.play` does:
+the `computer` command takes any other game that closes for a person at the computer. When it can't tell, it exits with an error or writes
+{"unfinished": <why>}, and the next night compares again.
 """
 
 from __future__ import annotations
@@ -90,6 +99,24 @@ def measure(old: Path, new: Path, scenario: dict, name: str, out: Path) -> dict:
     return verdict(times)
 
 
+def measure_with(script: Path, old: Path, new: Path, project: Path, name: str, out: Path) -> dict:
+    """Let the project's own script compare the speed. Only a clear answer counts as one."""
+    answer = out / f"{name}-answer.json"
+    answer.unlink(missing_ok=True)
+    code = subprocess.run([sys.executable, script, "--old", old, "--new", new, "--scenario", name, "--project", project, "--out", answer]).returncode
+    if code or not answer.is_file():
+        return {"unfinished": f"{script.name} ended with {code}" + ("" if code else " and wrote no answer")}
+    try:
+        found = unreal.read_object(answer, script.name)
+    except unreal.Failed as error:
+        return {"unfinished": str(error)}
+    if "unfinished" in found:
+        return {"unfinished": str(found["unfinished"])}
+    if type(found.get("slower")) is not bool or not isinstance(found.get("text"), str):
+        return {"unfinished": f"{script.name} did not write `slower` as true or false, and `text`"}
+    return {"slower": found["slower"], "text": " ".join(found["text"].split())}
+
+
 def newest_first(project: Path, since: str | None) -> list[str]:
     span = f"{since}..HEAD" if since else "-20"
     return plan.git(project, "log", "--first-parent", "--format=%h %s", span).splitlines()
@@ -113,7 +140,7 @@ def compare(project: Path, builds: Path, out: Path, name: str, minutes: float, b
     again = [sys.executable, __file__, "--measure", name, "--project", project, "--out", out, "--old", builds / before, "--new", builds / commit]
     # each play has its own limit, but not its wait for memory, and meanwhile nobody else can use the computer
     limit = 2 * (unreal.START_UP + minutes) + 2 * ROUNDS * (WARM_START + minutes)
-    code = subprocess.run([sys.executable, unreal.COMPUTER, "run", "--kind", "measure", "--alone", "--minutes", str(limit), "--", *again]).returncode
+    code = subprocess.run([sys.executable, unreal.guard(), "run", "--kind", "measure", "--alone", "--minutes", str(limit), "--", *again]).returncode
     if code:
         return {"unfinished": NOT_MEASURED.get(code, f"the comparison ended with {code}")}
     return json.loads((out / f"{name}-speed.json").read_text())
@@ -180,7 +207,7 @@ def play_and_compare(project: Path, builds: Path, out: Path, path: Path, before:
         return {"played": False, "why": str(error)}
     if not scenario.get("measure"):
         return {"played": True}
-    if frame_times(result) is None:
+    if not unreal.own_script("speed") and frame_times(result) is None:
         return {"played": False, "why": f"it has `measure`, but its result.json does not give {' and '.join(TIMES)}"}
     if before in (None, commit):
         return {"played": True}
@@ -255,7 +282,9 @@ def as_text(report: dict) -> str:
     for name, each in report["scenarios"].items():
         speed = each.get("speed", {})
         told = "failed: " + each["why"].splitlines()[0] if not each["played"] else "plays"
-        if "times" in speed:
+        if "text" in speed:
+            told += f"; {speed['text']}" + (" (SLOWER)" if speed["slower"] else "")
+        elif "times" in speed:
             told += "".join(f"; {TIMES[key]} frame {time['oldMs']} to {time['newMs']} ms" + (" (SLOWER)" if time["slower"] else "") for key, time in speed["times"].items())
         elif each.get("new"):
             told += "; new, renamed or not timed in the last good package, so its speed was not compared"
@@ -280,7 +309,11 @@ def main() -> int:
     args = parser.parse_args()
     project, out = args.project.resolve(), args.out.resolve()
     if args.measure:
-        result = measure(Path(args.old), Path(args.new), unreal.read_scenario(project, args.measure), args.measure, out)
+        old, new, script = Path(args.old), Path(args.new), unreal.own_script("speed")
+        if script:
+            result = measure_with(script, old, new, project, args.measure, out)
+        else:
+            result = measure(old, new, unreal.read_scenario(project, args.measure), args.measure, out)
         (out / f"{args.measure}-speed.json").write_text(json.dumps(result))
         return 0
     report: dict = {"commit": None, "scenarios": {}, "placeholders": []}

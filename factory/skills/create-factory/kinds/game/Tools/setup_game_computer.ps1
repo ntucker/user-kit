@@ -107,7 +107,12 @@ else { Show 'recommended' 'Long paths' 'off'; $script:left += 'Turn on long path
 
 $computer = if ($env:COMPUTER_HOME) { $env:COMPUTER_HOME } else { Join-Path $HOME '.factory-computer' }
 $guarded = (Test-Path "$computer\computer.py") -and (Test-Path "$computer\computer.json")
-if ($guarded) { Show 'found' 'computer command' $computer }
+$own = (Get-Content "$PSScriptRoot\checks\game.json" -Raw | ConvertFrom-Json).guard
+if ($own) {
+    $guarded = (Get-ChildItem "$PSScriptRoot\checks" -File).Name -contains $own
+    Show $(if ($guarded) { 'found' } else { 'recommended' }) 'own job guard' "Tools\checks\$own"
+}
+elseif ($guarded) { Show 'found' 'computer command' $computer }
 else { Show 'recommended' 'computer command' 'run `computer.py setup` from the factory plugin (its computer.md says how)' }
 
 $gh = Find-Command 'gh'
@@ -119,7 +124,7 @@ else { Show 'recommended' 'GitHub sign-in' 'needed for pushes and runners'; $scr
 # --- runners, in the person's own session: a service has no desktop, and a game needs one ---
 if ($Runner -gt 0) {
     if (!$Repository) { throw 'Name the repository: -Repository owner/name' }
-    if (!$guarded) { throw 'Set up the `computer` command first: every check runs through it.' }
+    if (!$guarded) { throw 'Set up the `computer` command first, or name your own guard in Tools\checks\game.json: every check runs through it.' }
     if (!$signedIn) { throw 'Sign in first: gh auth login' }
     if ((& $gh api "repos/$Repository" --jq .private) -ne 'true') { throw "$Repository is not private. A runner here would run any stranger's pull request." }
     # read as objects: PowerShell 5.1 drops the quotes that a filter for gh would need
