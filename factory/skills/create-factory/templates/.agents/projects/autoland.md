@@ -10,8 +10,9 @@ copies.
 - The person approved the work: they asked for it in their own words (in the thread, or a message
   of theirs the coordinator attached), or the PR's `Plan piece: <plan>/<piece>` line names a piece
   of a plan in `docs/plans/` on `main`. A follow-up handed on from approved work ("Follow-ups"; named
-  by a sign-off reviewer's, Bugbot's or the autoland review's comment on that PR, which the new PR
-  links) may be built without asking. It lands like approved work only when it fixes, cleans up or
+  by a sign-off reviewer's, Bugbot's or the autoland review's comment on that PR, or by a scheduled
+  check whose findings the project's process files on `main` call follow-ups; the new PR links
+  either) may be built without asking. It lands like approved work only when it fixes, cleans up or
   finishes what the person approved and adds no behavior they didn't ask for; otherwise ask the
   person once and wait for their yes. If `PROJECTS.md` names an idea review, a worker's own idea may
   be built once it passes ([Idea review](idea-review.md)); it still lands only after the person's yes.
@@ -48,7 +49,7 @@ Run it once every other gate passes, since a push restarts everything. Note the 
 Sonnet subagent at high effort that has not seen the work. Give it the brief below, the PR number,
 that SHA, the project's name (the title of `PROJECTS.md`), how `PROJECTS.md` says to recognize the
 comments of the sign-off reviewer and of a second reviewer it names, the contract (the plan piece's section; the person's ask as they wrote it; or for a
-follow-up, its review comment and the approved work's contract; each with its link) and the PR's
+follow-up, the comment or report that names it and the approved work's contract; each with its link) and the PR's
 preview address from `PROJECTS.md`, if it gives one. Add nothing else.
 
 With a preview, wait until it serves the head, which `PROJECTS.md` says how to tell; before that,
