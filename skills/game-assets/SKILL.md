@@ -1,44 +1,23 @@
 ---
 name: game-assets
-description: "Get models, textures, and animations into a game. Use when finding, buying, generating, modeling, or importing art for a game, when choosing between those, when scripting Blender for one, when an asset arrives at the wrong size, rotation, or pivot, or looks faceted, too dark, or broken up close, when setting up Nanite or collision, when judging an AI-generated model, or when an asset's licence or origin matters. Not for a surface's material values (skill \"physical-materials\") or audio (skill \"game-audio\")."
+description: "Get models, textures, and animations into a game. Use when finding, buying, generating, modeling, or importing art for a game, when scripting Blender for one, when setting up Nanite, when judging an AI-generated model, or when an asset's licence or origin matters. Not for a surface's material values (skill \"physical-materials\") or audio (skill \"game-audio\")."
 ---
 
 # Game assets
 
-The closest view a player gets decides how much detail an asset needs.
+The closest view a player gets decides how much detail an asset needs. Look at each new asset in the game's own light, beside something of known size: a script can check import settings, not whether it looks right.
 
-## Choose the source
-
-| Source | Suits | Watch for |
-|---|---|---|
-| Scans | Rock, ground, plants, worn objects | Light baked into the colour; everyone knows the popular ones |
-| Bought or free packs | Breadth, animation sets | A different style and scale per pack; the licence |
-| Scripted geometry | Architecture, machines, repeated parts | A clean look that needs wear and variation |
-| Hand-made | The hero object the game is remembered for | Time |
-| AI-generated meshes | Concepts, background shapes, a base to rebuild | Dense shapeless topology, melted details, fused parts, no real back side |
-| AI-generated textures | Variation, decals, a starting point | Baked shading, seams, invented lettering or marks that read as a logo |
-
-Judge a generated mesh by its wireframe and its back before the render: are moving parts separate, and are straight edges straight? Rebuilding over its shape is often faster than repairing it.
+Judge an AI-generated mesh by its wireframe and its back before the render. Rebuilding over its shape is often faster than repairing it.
 
 ## Record where it came from
 
 When an asset enters the project, record its creator, source address, licence and version at that date, changes, and a hash of the original. For a generated one, add the service, model, prompt, job id, and plan. Keep the untouched original outside what ships.
 
-Only a licence for the exact file counts, and "free" isn't one: a marketplace page can offer something its seller doesn't own. Look for commercial use, credit, redistribution, and limits on use with AI tools.
+Only a licence for the exact file counts: a marketplace page can offer something its seller doesn't own. Its limits can include use with AI tools.
 
 ## Build by script
 
-A model made by a script is reviewed, merged, and changed as text. Commit the script and its inputs; the exported file is their product. `blender --background --factory-startup --python make.py -- <arguments>` runs Blender without a window and without one person's add-ons.
-
-- Work in metres at true size, and apply all transforms before export.
-- Fix every random seed, so that making it twice gives the same file.
-- Prefer mesh data to operators, which depend on selection and context that differ without a window.
-
-## Check what arrives
-
-View it beside a 100 cm cube and a person-sized figure, at different angles, in the game's light. Look for a pivot where the object neither turns nor stands, dark triangles or seams in the shading, and collision that closes a doorway or is missing. Bumps that look like dents need the normal map's green channel flipped.
-
-A script can check import settings across all assets, such as that only colour maps are sRGB. Whether an asset looks right, it can't.
+Where a script can make the model, commit the script and its inputs, so that a change to the model is reviewed and merged as text; the exported file is their product. Fix its random seeds.
 
 ## Nanite and rays
 
