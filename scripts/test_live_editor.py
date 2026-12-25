@@ -349,14 +349,16 @@ class LiveEditor(unittest.TestCase):
         self.environment |= shared
         subprocess.run([sys.executable, str(COMPUTER), "setup", "--yes"], env=self.environment, check=True, capture_output=True)
         settings = self.root / "computer/computer.json"
-        settings.write_text(json.dumps({**json.loads(settings.read_text()), "marginMiB": 0}))
+        conf = {**json.loads(settings.read_text()), "marginMiB": 0}
+        conf["kinds"] = {"compile": {"memoryMiB": 200}}  # more than the editor takes here, whose start holds the compiler
+        settings.write_text(json.dumps(conf))
         computer = [sys.executable, str(self.root / "computer/computer.py")]
         busy = subprocess.Popen([*computer, "run", "--kind", "compile", "--", sys.executable, "-c", "import time; time.sleep(3)"], env=self.environment)
         self.addCleanup(busy.wait)
         state = lambda: json.loads(subprocess.run([*computer, "status", "--json"], env=self.environment, capture_output=True, text=True).stdout)  # noqa: E731
         while not state()["jobs"]:
             time.sleep(0.05)
-        self.start("--view", "none", "--item", "game/1")
+        self.start("--view", "none", "--memory-mib", "100", "--item", "game/1")
         self.assertIsNotNone(busy.poll(), "it started beside a compile")
         self.assertEqual([(job["kind"], job["gpuMiB"]) for job in state()["jobs"]], [("editor", 0)], "it gave the compiler back")
         done = self.root / "computer/jobs.jsonl"

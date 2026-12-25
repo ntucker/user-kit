@@ -11,7 +11,7 @@ The picture passes through the scene, the tone mapper, the output encoding, the 
 
 **Paper white** is the brightness of a white page, for UI and a lit matte wall, often 100 to 300 nits by taste and room. **Peak** is the most the screen can do, for glints and sparks. HDR adds room above white: most pixels should sit where they would in SDR. A scene whose average got brighter lost the effect.
 
-It needs all of these: a screen in HDR mode, Windows HDR on for that screen, the game window on it, a swap chain in an HDR format and colour space, and a frame that holds values above paper white. Each can be right while the next is wrong, and a setting that reads "on" proves only the setting: check the swap chain as created, and the pixel values of a captured frame.
+It needs all of these: a screen in HDR mode, Windows HDR on for that screen, the game window on it, a swap chain in an HDR format and colour space, and a frame that holds values above paper white. A setting that reads "on" proves only the setting. Check what the swap chain was created as, what the viewport says it uses, and the pixel values of a captured frame: each can be right while the next is wrong.
 
 In Unreal 5.9:
 

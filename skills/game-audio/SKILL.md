@@ -26,7 +26,7 @@ Record each source as skill "game-assets" describes. Some libraries forbid use w
 - **Repetition**: several takes, no immediate repeat. Large random pitch makes objects change size.
 - **One cause, one voice.** A scrape restarted every frame, or an impact played by both objects, doubles.
 - **Too many voices**: drop the quiet and the far, never a warning.
-- **Loops**: listen to ten rounds of the imported asset. Lossy formats can add silence at the ends, and a feature that stands out once becomes a rhythm.
+- **Loops** must join in phase, level, and character. Listen to ten rounds of the imported asset. Lossy formats can add silence at the ends, and a feature that stands out once becomes a rhythm.
 
 ## Where it is
 

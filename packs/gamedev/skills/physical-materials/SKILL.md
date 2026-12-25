@@ -27,7 +27,8 @@ Start from measured values for the real substance and depart from them on purpos
 | Most dielectrics | reflectance at normal incidence about 0.04 (Unreal `Specular` 0.5); water about 0.02 |
 | Iron, aluminium, copper, gold | base colour is the reflectance: about (0.56, 0.57, 0.58), (0.91, 0.92, 0.92), (0.95, 0.64, 0.54), (1.0, 0.77, 0.34) |
 
-- Paint, rust, dirt, and oxide on metal are dielectric.
+- Base colour carries no baked light, shadow, or occlusion.
+- Metallic is 0 or 1; in-between only in a texel that covers both. Paint, rust, dirt, and oxide on metal are dielectric.
 - Variation in roughness is what reads as handled, cleaned, rained on. One constant value reads as plastic.
 - Know the depth of normals and height in millimetres, or every surface looks embossed.
 - Layers are physical: a clear coat has its own roughness over the paint's, and dust sits on top of both where nothing wipes it.

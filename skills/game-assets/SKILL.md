@@ -36,7 +36,7 @@ A model made by a script is reviewed, merged, and changed as text. Commit the sc
 
 ## Check what arrives
 
-View it beside a 100 cm cube and a person-sized figure, at different angles, in the game's light. Look for a pivot where the object neither turns nor stands, dark triangles or seams in the shading, and collision that closes a doorway or is missing. Bumps that look like dents need the normal map's green channel flipped.
+View it beside a 100 cm cube and a person-sized figure, at different angles, in the game's light. Look for a pivot where the object neither turns nor stands, faceted curves, dark triangles, or seams in the shading (lost smoothing, flipped faces, or another tool's tangents), and collision that closes a doorway or is missing. Bumps that look like dents need the normal map's green channel flipped.
 
 A script can check import settings across all assets, such as that only colour maps are sRGB. Whether an asset looks right, it can't.
 

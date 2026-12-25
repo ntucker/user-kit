@@ -17,7 +17,7 @@ To find out what a light does, change one thing at a time at fixed exposure: tur
 
 ## Find the cause with a converged still
 
-Skill "game-testing" says how small a picture can answer a question. One test belongs to path tracing: the player's picture beside a converged still of the same moment (many samples, more bounces, no upscaling). A fault in both comes from the art or the lighting. One only in real time comes from noise, reconstruction, or a shortcut. It can't show motion, or errors that both renderings share.
+Skill "game-testing" says how small a picture can answer a question. One test belongs to path tracing: the player's picture beside a converged still of the same moment (many samples, more bounces, no upscaling). A fault in both comes from what they share: the art, the lighting, or a shared input such as a coarse stand-in mesh. One only in real time comes from noise, reconstruction, or a shortcut. It can't show motion.
 
 Don't keep a raster view as the cheaper test. In one game it cost as much, the player never sees it, and every effect then has to be made and checked twice.
 

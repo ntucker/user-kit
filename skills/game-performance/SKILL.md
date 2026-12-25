@@ -20,7 +20,7 @@ Give the target as milliseconds per frame, on named hardware, at a named resolut
 2. Look inside it. Unreal Insights (`-trace=cpu,gpu,frame,bookmark`) shows both sides on one timeline; `ProfileGPU` splits the GPU's frame into passes. An editor's times aren't the game's, but they can still rank passes.
 3. Follow the largest item down to one thing you can change: a pass, a system's tick, an asset.
 
-For a hitch, look at the one long frame instead. Skill "unreal-project" has Unreal's log lines for shader and pipeline compiles, under "Pipelines and first-use hitches" in its build traps.
+For a hitch, look at the one long frame instead, for a shader or pipeline compile, a synchronous load, garbage collection, or many objects made at once. Skill "unreal-project" has Unreal's log lines for shader and pipeline compiles, under "Pipelines and first-use hitches" in its build traps.
 
 ## Try ideas on the slow part alone
 
