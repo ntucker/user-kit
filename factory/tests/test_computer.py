@@ -605,7 +605,7 @@ class ComputerTest(unittest.TestCase):
         self.env["COMPUTER_FAKE_GPU"] = "none"
         self.job("picture", "pass", "--memory-mib", free * 2 // 3, "--gpu-mib", 1)
         self.until(lambda: len(self.state()["queue"]) == 1)
-        time.sleep(0.5)
+        self.assertEqual(self.job("headless", "pass", "--memory-mib", free // 6).wait(timeout=10), 0, "nobody knows when it can be read again")
         self.assertNotIn("asked", self.state()["jobs"][0])
 
     def test_what_a_failed_command_started_ends_too(self):

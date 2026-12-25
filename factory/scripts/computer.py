@@ -722,7 +722,7 @@ def refused(job: dict) -> bool:
 def endless(job: dict, why: dict[str, str], now: dict) -> bool:
     """Whether `job` waits for what may stay in use for as long as someone likes."""
     beside = [j for j in now["jobs"] if j not in ancestors(job, now)]
-    if "whole?" in why:  # another program keeps the GPU busy
+    if any(need.endswith("?") for need in why):  # another program is busy, or a reading fails
         return True
     if "whole" in why and any(map(refused, beside)):
         return True
