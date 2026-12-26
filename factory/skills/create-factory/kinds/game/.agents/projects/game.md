@@ -8,8 +8,6 @@ What a game changes in how work is done and proven. For anything on the resource
 - Work in one open editor of your own: edit, compile into it, look, repeat. A PR never needs a
   package.
 - Show the person what you already have on screen. Start nothing only to make a picture for them.
-- Judge a look in motion, at the size `GOALS.md` says the game is played. Answer any other question with
-  the cheapest run that can, often one that draws nothing.
 - A stand-in for an asset or effect is an asset of its own, with a text file `<asset>.placeholder.txt`
   beside it that says what it stands for. Queue the finished one, waiting on your PR, and name that
   item in the file. `python Tools/checks/placeholders.py --release` fails while any is left.
@@ -25,7 +23,6 @@ Name each scenario that shows the change, and add one (`Scenarios/<name>.json`) 
 nothing could be seen or heard, write `Scenarios: none (<reason>)`.
 The check reads the line again whenever the description changes.
 
-- Close your editor before you push: the check needs the memory.
 - The pictures are in the run's `evidence-…` artifact, or in the earlier run that the `plan` job lists
   under `reused`. The last reviewer judges them, and `result.json` beside them, against the contract. A
   picture can't show motion, sound or feel, and the check plays without sound. The evidence for those is

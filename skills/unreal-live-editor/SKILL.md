@@ -1,6 +1,6 @@
 ---
 name: unreal-live-editor
-description: "Open, connect to, live-compile into, and close your own running Unreal editor from the command line, on Windows. Use when an agent needs a running Unreal editor to work in, when starting one without a window, when Unreal's MCP server is unreachable or answers for the wrong project, when several editors or checkouts share a computer, when choosing between a live compile and a normal build, or when an editor hangs or won't close. Not for the work inside a connected editor (actors, Blueprints, materials), which Epic's Unreal skills or the editor's own tool descriptions cover."
+description: "Open, connect to, live-compile into, and close your own running Unreal editor from the command line, on Windows. Use when changing an Unreal project or looking at the result, when starting an editor without a window, when Unreal's MCP server is unreachable or answers for the wrong project, when several editors or checkouts share a computer, when choosing between a live compile and a normal build, or when an editor hangs or won't close."
 ---
 
 # Your own live Unreal editor
@@ -20,7 +20,7 @@ Work inside an open editor costs seconds; a package for every look costs minutes
 
 ## Open
 
-1. Build this checkout's editor target. An unattended editor loads stale modules without a warning.
+1. If this checkout's editor is not open yet, build its editor target. An unattended editor loads stale modules without a warning.
 2. Inside the checkout, run `python3 <skill-dir>/scripts/live_editor.py start`, which returns once the editor answers. Unreal's own Python works too: `Engine/Binaries/ThirdParty/Python3/Win64/python.exe`.
    - `--view none` for code and data, or a size such as `1280x540` (the default), which shows where things are. Whether a hidden editor draws a picture larger than the screen is not confirmed, so check the size of the first capture.
    - `--item <project>/<number>` when the editor serves a work item, so that it closes with the item.
@@ -29,7 +29,7 @@ Work inside an open editor costs seconds; a package for every look costs minutes
 
 An MCP client can instead call the editor at what `address` prints. The script can't see all such calls, so the editor then counts as in use for 60 minutes; `keep` extends that. `--help` lists the rest.
 
-Each checkout's editor has an address of its own; the default port, 8000, may be another project's. Never drive an editor someone else opened, and never build a checkout while its own editor is open.
+Each checkout's editor has an address of its own; the default port, 8000, may be another project's. Never drive an editor someone else opened, and never run a normal build of a checkout while its own editor is open.
 
 ## What it holds
 
@@ -48,9 +48,9 @@ A computer that several agents share may have the factory plugin's `computer` co
 
 ## Compile into it
 
-`live_editor.py compile` saves, because a live compile can crash the editor, then compiles and reports the compiler's output. If something can't be saved, it compiles nothing and names it. Starting a game through `call` does the same.
+`live_editor.py compile` saves, then compiles and reports the compiler's output. If something can't be saved, it compiles nothing and names it. Starting a game through `call` does the same.
 
-- The first one turns Live Coding on. From then until the editor closes, no other checkout on that engine install can build its editor or a package, unless the computer is set up to allow it. Skill "unreal-project" has the setting.
+- The first one turns Live Coding on. From then until the editor closes, a normal editor build of another checkout on that engine install needs a flag, or a setting of the computer that also covers packages. Skill "unreal-project" has both.
 - It suits function bodies, and headers in most cases. Constructors, default values of objects that already exist, new modules, and build-rule changes need a restart. New source files are untested here.
 - The change lives only in the running editor. Build normally after closing it, or the next editor opens with the old code and no warning.
 - Unreal warns that a package can fail if an asset was saved with a type changed this way. A normal build and a reload of the asset settle it.

@@ -16,7 +16,7 @@ Assumes Unreal Engine 5. Facts marked 5.9 were read or measured there; check the
 | Tuning and content definitions | Data assets, data tables, curves: one file per thing, changed without a compile |
 | Which mesh, material, sound, and component go together; one-off level logic | Blueprint on a C++ base |
 
-Two edits of a Blueprint, map, or material can't be merged. Keep logic out of them and keep them small. When an asset will be rebuilt often, build it with a script or commandlet, and the script is what merges. Turn on One File Per Actor for maps.
+Two edits of a Blueprint, map, or material can't be merged. Keep logic out of them and keep them small. When an asset will be rebuilt often, build it with a script, and the script is what merges. Turn on One File Per Actor for maps.
 
 Fixed-step simulation belongs in your own accumulator or in the physics async tick, not in `Tick(DeltaTime)`.
 
