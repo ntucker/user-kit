@@ -27,7 +27,7 @@ Work inside an open editor costs seconds; a package for every look costs minutes
    - After `--`, flags the project needs.
 3. Work through `call` and `python` of the same script. `call` alone lists the toolsets, and with a toolset's name describes it. From `python`, only a last expression comes back; what the code prints goes to the editor's log.
 
-In Claude Code, tool `unreal` of this pack (`mcp__user-kit-gamedev__unreal`) calls the editor's MCP tools from the session. Give it the address that `address` prints, or that the project's launcher printed, and the checkout. Without a tool name it lists the editor's own tools with their input schemas. It returns a capture as an image, and refuses an editor that has another folder open. Any other MCP client can call that address too. The script can't see such calls, so its editor then counts as in use for 60 minutes (`keep` extends that), and nothing saves before a game starts: save first. `--help` lists the rest.
+`call` returns text only. To see a capture, call the editor with tool `mcp__user-kit-gamedev__unreal`, if the session has it, at what `address` prints: it returns the picture as an image. The script can't see calls that another MCP client makes, so the editor then counts as in use for 60 minutes (`keep` extends that), and nothing saves before a game starts: save first. `--help` lists the rest.
 
 Each checkout's editor has an address of its own; the default port, 8000, may be another project's. Never drive an editor someone else opened, and never run a normal build of a checkout while its own editor is open.
 
