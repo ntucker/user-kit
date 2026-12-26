@@ -1,6 +1,8 @@
 import type { On } from 'claude-code';
 import { describe, expect, test } from 'claude-code/testing';
 
+import { unanswered } from '../hooks/register';
+
 const TOOL = 'mcp__user-kit-gamedev__unreal';
 const EDITOR = 'http://127.0.0.1:25529/mcp';
 const PROJECT = 'D:/Games/Mine';
@@ -38,6 +40,7 @@ function fakeEditor(on: On, folder: string, options: { asEvents?: boolean; isClo
     if (request.method === 'notifications/initialized') return reply();
     if (request.method === 'tools/list') return reply({ tools: [{ name: 'call_tool' }, { name: 'list_toolsets' }] });
     const called = request.params?.arguments?.tool_name;
+
     if (called === 'execute_python') return words(JSON.stringify({ returnValue: folder }));
     if (called === 'Capture')
       return reply({
@@ -108,6 +111,14 @@ describe('tool unreal', () => {
     const ran = await unreal($, {});
     expect(ran.isError).toBe(true);
     expect(ran.result).toContain('No editor answered at http://127.0.0.1:25529/mcp');
+  });
+
+  test('says how to ask for less when the answer is too large to carry', () => {
+    // The host's own words for an 11 MB capture, from a real editor.
+    const said = unanswered(EDITOR, `$.http.fetch: ${EDITOR} refused: body of 11166049 bytes is over the 4194304-byte limit`);
+    expect(said).toContain('too large for this tool');
+    expect(said).not.toContain('Is it open?');
+    expect(unanswered(EDITOR, 'ECONNREFUSED')).toContain('Is it open?');
   });
 
   test("gives the editor's own error", async ($, on) => {

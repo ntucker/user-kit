@@ -18,7 +18,7 @@ const CONNECT_MS = 30_000;
 const CALL_MS = 600_000;
 
 const DESCRIPTION =
-  "Calls the MCP server of a running Unreal editor: how to look at and change what is open in it. Give the address its launcher printed and the checkout it was opened from. The call is refused when the editor at that address has another folder open, so it never changes someone else's editor. Leave `name` out to list the editor's own MCP tools with their input schemas (in Unreal 5.9: list_toolsets, describe_toolsets, describe_tools and call_tool), then call one by `name`. A picture in an answer comes back as an image. To open, compile into or close the editor, use its launcher (skill unreal-live-editor).";
+  "Calls the MCP server of a running Unreal editor: how to look at and change what is open in it. Give the address its launcher printed and the checkout it was opened from. The call is refused when the editor at that address has another folder open, so it never changes someone else's editor. Leave `name` out to list the editor's own MCP tools with their input schemas (in Unreal 5.9: list_toolsets, describe_toolsets, describe_tools and call_tool), then call one by `name`. A picture in an answer comes back as an image; an answer over 4 MiB is refused, so ask for a capture of at most 2048 pixels on its long edge. To open, compile into or close the editor, use its launcher (skill unreal-live-editor).";
 
 const SCHEMA = {
   type: 'object',
@@ -67,6 +67,14 @@ function sameFolder(a: string, b: string): boolean {
   return plain(a) === plain(b);
 }
 
+/** What to tell the caller when the host gave no answer from `url`, for the reason `why`. */
+export function unanswered(url: string, why: string): string {
+  // The host reads at most 4 MiB of an answer, and says so in these words.
+  if (/over the \d+-byte limit/.test(why))
+    return `The editor's answer is too large for this tool, which carries 4 MiB. Ask for less, such as a capture of at most 2048 pixels on its long edge, or have the editor write the result to a file. (${why})`;
+  return `No editor answered at ${url} (${why}). Is it open? Its launcher prints the address.`;
+}
+
 /** A new MCP session with the editor at `url`: initialized, and ready for requests. */
 async function connect($: EngineInterface, url: string): Promise<Send> {
   const headers: Record<string, string> = {
@@ -85,9 +93,7 @@ async function connect($: EngineInterface, url: string): Promise<Send> {
     try {
       reply = await $.http.fetch(url, { method: 'POST', headers, body, timeoutMs, redirect: 'manual' });
     } catch (error) {
-      throw new Refused(
-        `No editor answered at ${url} (${(error as Error).message}). Is it open? Its launcher prints the address.`,
-      );
+      throw new Refused(unanswered(url, (error as Error).message));
     }
     if (reply.headers['mcp-session-id']) headers['mcp-session-id'] = reply.headers['mcp-session-id'];
     let text = reply.text;
