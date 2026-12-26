@@ -4,7 +4,7 @@
     python unreal.py clean --project <checkout>
     python unreal.py build --project <checkout> [--game-target]
     python unreal.py test --project <checkout> --out <folder>
-    python unreal.py capture <scenario> --project <checkout> --out <folder>
+    python unreal.py idle
 
 `clean` deletes everything in the checkout that git does not track, except caches, and then runs the game's own
 `Tools/restore.py`, if there is one: it makes what the game needs that is not in git, such as a licensed plugin.
@@ -19,6 +19,8 @@ It waits until there is room, runs the command, passes on its output and exits w
 room came up, and with 124 when it ended the command at the limit, which counts from the command's start.
 Kind `measure`, the night run's speed comparison, has the computer to itself, except for the jobs its own command starts.
 With `--alone`, it exits with 76 when a person used the computer meanwhile.
+`python guard.py idle` exits with 0 when nobody uses the computer, neither a person nor a session, and with 75
+otherwise. `idle` here prints that as `idle=true` or `idle=false`.
 
 A scenario is `Scenarios/<name>.json`: {"size": [width, height], "minutes": <longest it may run>}.
 The game plays it when started with `-Scenario=<name> -CaptureDir=<folder>`: it runs at a fixed step
@@ -47,7 +49,7 @@ COMPUTER = Path(os.environ.get("COMPUTER_HOME") or Path.home() / ".factory-compu
 START_UP = 60  # minutes a game may need before its scenario begins: the first run compiles all shaders
 TEST_MINUTES = 60
 CLOSING = 120  # seconds the programs of a cancelled run may take to close, and until then they keep their files
-TOO_LONG = 124  # what the guard exits with when it ended a command
+GAVE_UP, TOO_LONG = 75, 124  # what the guard exits with when the computer is in use, and when it ended a command
 # a test's whole path, as the macros of Unreal's automation tests and specs take it
 TEST = re.compile(r'\b(?:IMPLEMENT_\w*AUTOMATION_TEST\w*|(?:BEGIN_)?DEFINE_SPEC)\s*\([^;")]*"([^".\n][^"\n]*[^".\n])"')
 KEYS = {"tests": list, "names": list, "args": list, "logs": list, "neverLogs": list, "map": str, "draws": bool, "sounds": bool}  # of a launch or a group in game.json
@@ -87,10 +89,20 @@ def engine_of(uproject: Path) -> Path:
     raise Failed(f"Unreal {version}, which {uproject.name} names, is not installed on this computer")
 
 
+def guard(*args) -> list[str]:
+    return [str(part) for part in (sys.executable, OWN_GUARD if OWN_GUARD.is_file() else COMPUTER, *args)]
+
+
 def guarded(kind: str, minutes: float, command: list, *options: str) -> list[str]:
     """The command line that runs the command as a job of the guard."""
-    guard = OWN_GUARD if OWN_GUARD.is_file() else COMPUTER
-    return [str(part) for part in (sys.executable, guard, "run", "--kind", kind, "--minutes", minutes, *options, "--", *command)]
+    return guard("run", "--kind", kind, "--minutes", minutes, *options, "--", *command)
+
+
+def idle() -> bool:
+    code = subprocess.run(guard("idle"), stdout=sys.stderr).returncode  # what it says is not this command's answer
+    if code not in (0, GAVE_UP):
+        raise Failed(f"the guard ended with {code} when asked whether the computer is in use")
+    return code == 0
 
 
 def run(kind: str, command: list, cwd: Path, log: Path, minutes: float) -> int:
@@ -330,20 +342,6 @@ def commit_of(project: Path) -> str:
     return subprocess.run(["git", "rev-parse", "HEAD"], cwd=project, check=True, capture_output=True, text=True).stdout.strip()
 
 
-def capture(uproject: Path, engine: Path, out: Path, name: str) -> str:
-    folder = out / name
-    program = [engine / "Engine/Binaries/Win64/UnrealEditor-Cmd.exe", uproject, "-game"]
-    # evidence.json is ours, not the game's: which commit and engine made the pictures
-    result = play(program, read_scenario(uproject.parent, name), name, uproject.parent, folder, ["-RenderOffscreen"])
-    version = json.loads((engine / "Engine/Build/Build.version").read_text(encoding="utf-8-sig"))
-    evidence = {
-        "scenario": name, "commit": commit_of(uproject.parent), "captured": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
-        "engine": ".".join(str(version[k]) for k in ("MajorVersion", "MinorVersion", "PatchVersion")), "result": result,
-    }
-    (folder / "evidence.json").write_text(json.dumps(evidence, indent=1), encoding="utf-8")
-    return f"{name}: {len(result['pictures'])} pictures"
-
-
 def package(uproject: Path, engine: Path, out: Path, log: Path) -> None:
     command = [engine / "Engine/Build/BatchFiles/RunUAT.bat", "BuildCookRun", "-WaitForUATMutex", f"-project={uproject}", "-noP4", "-platform=Win64", "-clientconfig=Development", "-build", "-cook", "-stage", "-pak", "-archive", f"-archivedirectory={out}", "-utf8output"]
     if run("package", command, uproject.parent, log, 240) or "BUILD SUCCESSFUL" not in log.read_text(encoding="utf-8", errors="replace"):
@@ -352,15 +350,19 @@ def package(uproject: Path, engine: Path, out: Path, log: Path) -> None:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("do", choices=("clean", "build", "test", "capture"))
-    parser.add_argument("scenario", nargs="?")
-    parser.add_argument("--project", required=True, type=Path)
+    parser.add_argument("do", choices=("clean", "build", "test", "idle"))
+    parser.add_argument("--project", type=Path, help="for all but `idle`")
     parser.add_argument("--out", type=Path, default=Path("results"))
     parser.add_argument("--game-target", action="store_true")
     args = parser.parse_args()
+    if args.do != "idle" and not args.project:
+        parser.error("--project is needed")
     out = args.out.resolve()
     sys.stdout.reconfigure(errors="backslashreplace")  # Windows can't print every character of a log or a test's path
     try:
+        if args.do == "idle":
+            print(f"idle={json.dumps(idle())}")
+            return 0
         if args.do == "clean":  # first, since a project file that an earlier run left would be a second one
             clean(args.project.resolve())
             return 0
@@ -369,10 +371,8 @@ def main() -> int:
         if args.do == "build":
             build(uproject, engine, out, args.game_target)
             print("it compiles")
-        elif args.do == "test":
-            print(test(uproject, engine, out))
         else:
-            print(capture(uproject, engine, out, args.scenario))
+            print(test(uproject, engine, out))
     except Failed as error:
         print(f"::error::{str(error).splitlines()[0]}")
         print(error)

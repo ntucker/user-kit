@@ -1,32 +1,66 @@
 name: Game night run
 
+# The only workflow that uses the resource computer. It compiles the default branch, runs every test, packages
+# it, plays every scenario and compares its speed. It starts only when nobody uses that computer.
 on:
   schedule:
-    - cron: "0 8 * * *" # UTC: set it to an hour the person is asleep
+    # UTC: set these to hours the person is asleep. Each later hour tries again when the computer was in use.
+    - cron: "0 7,9,11 * * *"
   workflow_dispatch:
 
 permissions:
   contents: read
+  actions: read
 
 concurrency: game-night
 
 jobs:
-  # a runner on a person's computer is for private repositories only
-  private:
+  due:
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     outputs:
-      private: ${{ steps.look.outputs.private }}
-      branch: ${{ steps.look.outputs.branch }}
+      run: ${{ steps.look.outputs.run }}
+      whenever: ${{ steps.look.outputs.whenever }}
     steps:
       - id: look
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh api "repos/$GITHUB_REPOSITORY" --jq '"private=\(.private)\nbranch=\(.default_branch)"' >> "$GITHUB_OUTPUT"
+          BY_HAND: ${{ github.event_name == 'workflow_dispatch' }}
+        run: |
+          read -r private branch <<< "$(gh api "repos/$GITHUB_REPOSITORY" --jq '"\(.private) \(.default_branch)"')"
+          # the newest report, also of a night that failed: its commit needs no second night
+          read -r commit day <<< "$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=night-report&per_page=1" --jq '.artifacts[0] | "\(.workflow_run.head_sha) \(.created_at)"')"
+          week_ago=$(date -u -d '7 days ago' +%Y-%m-%dT%H:%M:%SZ)
+          # A runner on a person's computer is for private repositories only, and another branch would replace
+          # the packages that later nights compare with.
+          run=false; whenever=$BY_HAND
+          if [ "$private" = true ] && [ "$GITHUB_REF_NAME" = "$branch" ]; then
+            if [ "$BY_HAND" = true ] || [ "$commit" != "$GITHUB_SHA" ]; then run=true; fi
+            # after a week without a report, it no longer waits for a free computer
+            if [ "$day" = null ] || [[ "$day" < "$week_ago" ]]; then whenever=true; fi
+          fi
+          echo "run=$run" | tee -a "$GITHUB_OUTPUT"
+          echo "whenever=$whenever" | tee -a "$GITHUB_OUTPUT"
+
+  free:
+    needs: due
+    if: needs.due.outputs.run == 'true'
+    runs-on: [self-hosted, windows, unreal]
+    timeout-minutes: 10
+    outputs:
+      go: ${{ needs.due.outputs.whenever == 'true' || steps.ask.outputs.idle == 'true' }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          sparse-checkout: Tools/checks
+          path: checks
+      - id: ask
+        shell: pwsh
+        run: python checks/Tools/checks/unreal.py idle >> $env:GITHUB_OUTPUT
 
   night:
-    needs: private
-    # another branch would replace the packages that later nights compare with
-    if: needs.private.outputs.private == 'true' && github.ref_name == needs.private.outputs.branch
+    needs: free
+    if: needs.free.outputs.go == 'true'
     runs-on: [self-hosted, windows, unreal]
     timeout-minutes: 720
     defaults:
@@ -41,7 +75,10 @@ jobs:
           clean: false
       - run: python game/Tools/checks/unreal.py clean --project game
       # RUNNER_TEMP is empty when a job starts, so a report is always this night's
-      - run: python game/Tools/checks/night.py --project game --out $env:RUNNER_TEMP/night
+      - run: python game/Tools/checks/unreal.py build --project game --out $env:RUNNER_TEMP/night
+      - run: python game/Tools/checks/unreal.py test --project game --out $env:RUNNER_TEMP/night
+      - if: ${{ !cancelled() }} # a failed test must not hide what the package shows
+        run: python game/Tools/checks/night.py --project game --out $env:RUNNER_TEMP/night
       - if: always()
         run: Get-Content $env:RUNNER_TEMP/night/report.md | Add-Content $env:GITHUB_STEP_SUMMARY
       - uses: actions/upload-artifact@v6
@@ -51,6 +88,7 @@ jobs:
           path: |
             ${{ runner.temp }}/night/report.*
             ${{ runner.temp }}/night/*.log
+            ${{ runner.temp }}/night/tests/*/index.json
             ${{ runner.temp }}/night/scenarios
             ${{ runner.temp }}/night/speed/*/game.log
           retention-days: 14

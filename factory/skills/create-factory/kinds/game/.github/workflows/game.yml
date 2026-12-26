@@ -1,159 +1,28 @@
 name: Game
 
-# One required check, `Game`, that always reports. `pull_request_target` runs this file and Tools/checks,
-# all but game.json, as they are on the default branch, so a pull request can't change what it is judged by.
-# It would also run a stranger's code with this repository's rights, so nothing here runs in a public one.
+# One required check, `Game`, that always reports. It runs on GitHub's own computers. Nothing that a push or
+# a pull request starts may run on the resource computer: only the night run (game-night.yml) uses it.
 on:
-  pull_request_target:
-    types: [opened, synchronize, reopened, ready_for_review, edited]
+  pull_request:
 
 permissions:
   contents: read
-  pull-requests: read
-  actions: read
 
 concurrency:
-  # a repeated run may be for an older commit, so it has a group of its own and takes no other run's place
-  group: game-${{ github.event.pull_request.number }}-${{ github.run_attempt > 1 && github.run_id || 'first' }}
-  cancel-in-progress: ${{ github.event.action != 'edited' }} # a new description must not end a capture
+  group: game-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
 
 jobs:
-  plan:
-    if: github.event.repository.private
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    outputs:
-      engine: ${{ steps.plan.outputs.engine }}
-      game_target: ${{ steps.plan.outputs.game_target }}
-      rules: ${{ steps.plan.outputs.rules }}
-      scenarios: ${{ steps.plan.outputs.scenarios }}
-      passed: ${{ steps.plan.outputs.passed }}
-      evidence: ${{ steps.plan.outputs.evidence }}
-    steps:
-      - uses: actions/checkout@v6
-        with:
-          ref: ${{ github.event.pull_request.head.sha }}
-          persist-credentials: false # what runs from here on is the pull request's code
-          fetch-depth: 0
-          # the plan reads only these and which files changed, so nothing else is downloaded
-          sparse-checkout: |
-            Scenarios
-            Tools/checks
-          path: game
-      - uses: actions/checkout@v6
-        with:
-          ref: ${{ github.workflow_sha }} # one version of the checks for the whole run
-          persist-credentials: false
-          path: judge
-      - id: plan
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          python3 judge/Tools/checks/plan.py --repo "$GITHUB_REPOSITORY" --pr ${{ github.event.pull_request.number }} --checkout game > plan.txt
-          cat plan.txt | tee -a "$GITHUB_OUTPUT" "$GITHUB_STEP_SUMMARY"
-
-  rules:
-    needs: plan
-    if: needs.plan.outputs.rules == 'true'
+  game:
+    name: Game
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v6
         with:
-          ref: ${{ github.event.pull_request.head.sha }}
-          persist-credentials: false # what runs from here on is the pull request's code
-      - run: cmake -S Rules -B build/rules -DCMAKE_BUILD_TYPE=Release && cmake --build build/rules
-      - run: ctest --test-dir build/rules --output-on-failure --no-tests=error
-
-  workstation:
-    needs: plan
-    if: needs.plan.outputs.engine == 'true'
-    runs-on: [self-hosted, windows, unreal]
-    timeout-minutes: 720 # most of it may be waiting for the computer
-    defaults:
-      run:
-        shell: pwsh
-    steps:
-      # a newer commit does not cancel a repeated run, which may also use a plan from before that commit,
-      # and a merge cancels nothing
-      - env:
-          GH_TOKEN: ${{ github.token }}
-          PULL: ${{ github.event.pull_request.url }}
-          HEAD: ${{ github.event.pull_request.head.sha }}
-        run: |
-          $pull = Invoke-RestMethod $env:PULL -Headers @{ Authorization = "Bearer $env:GH_TOKEN" }
-          if ($pull.state -ne 'open') { "::error::the pull request is $($pull.state), so this run stops"; exit 1 }
-          if ($pull.head.sha -ne $env:HEAD) { "::error::the pull request is now at $($pull.head.sha), so this run for $env:HEAD stops"; exit 1 }
-      - uses: actions/checkout@v6
-        with:
-          ref: ${{ github.event.pull_request.head.sha }}
-          persist-credentials: false # what runs from here on is the pull request's code
-          lfs: true
-          path: game
-          clean: false # keeps the compiler's and the engine's caches; `clean` below removes the rest
-      - uses: actions/checkout@v6
-        with:
-          ref: ${{ github.workflow_sha }} # one version of the checks for the whole run
           persist-credentials: false
-          path: judge
-      - run: python judge/Tools/checks/unreal.py clean --project game
-      # RUNNER_TEMP is empty when a job starts, so nothing here comes from another pull request
-      - run: python judge/Tools/checks/unreal.py build --project game --out $env:RUNNER_TEMP/results ${{ needs.plan.outputs.game_target == 'true' && '--game-target' || '' }}
-      - run: python judge/Tools/checks/unreal.py test --project game --out $env:RUNNER_TEMP/results
-      # so that a later run of the same game, such as after a new description, can skip all this
-      - uses: actions/upload-artifact@v6
-        with:
-          name: ${{ needs.plan.outputs.passed }}
-          path: ${{ runner.temp }}/results/tests/*/index.json
-          if-no-files-found: error
-          retention-days: 30
-          overwrite: true
-      # every scenario in one job, since another runner's folder would compile everything again
-      - if: needs.plan.outputs.scenarios != '[]'
-        env:
-          SCENARIOS: ${{ needs.plan.outputs.scenarios }}
+      # the rules that need no engine, in a game that has them
+      - if: hashFiles('Rules/CMakeLists.txt') != ''
         run: |
-          $failed = @()
-          foreach ($name in ($env:SCENARIOS | ConvertFrom-Json)) {
-            python judge/Tools/checks/unreal.py capture $name --project game --out $env:RUNNER_TEMP/results/evidence
-            if ($LASTEXITCODE) { $failed += $name }
-          }
-          if ($failed) { "::error::no evidence for $($failed -join ', ')"; exit 1 }
-      - uses: actions/upload-artifact@v6
-        if: always()
-        with:
-          name: logs-${{ github.run_id }}-${{ github.run_attempt }}
-          path: |
-            ${{ runner.temp }}/results/*.log
-            ${{ runner.temp }}/results/tests/*/index.json
-            ${{ runner.temp }}/results/evidence/*/game.log
-          if-no-files-found: ignore
-          retention-days: 14
-      - uses: actions/upload-artifact@v6
-        if: needs.plan.outputs.scenarios != '[]'
-        with:
-          name: ${{ needs.plan.outputs.evidence }}
-          path: ${{ runner.temp }}/results/evidence
-          if-no-files-found: error
-          retention-days: 30
-          overwrite: true
-
-  game:
-    name: Game
-    needs: [plan, rules, workstation]
-    if: always()
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      - env:
-          PLAN: ${{ needs.plan.result }}
-          RULES: ${{ needs.plan.outputs.rules }} ${{ needs.rules.result }}
-          WORKSTATION: ${{ needs.plan.outputs.engine }} ${{ needs.workstation.result }}
-        run: |
-          [ "$PLAN" = success ] || { echo "::error::plan: $PLAN"; exit 1; }
-          for each in RULES WORKSTATION; do
-            case "${!each}" in
-              "true success" | "false skipped") echo "$each: ${!each}" ;;
-              *) echo "::error::$each (needed, result): ${!each}"; exit 1 ;;
-            esac
-          done
+          cmake -S Rules -B build/rules -DCMAKE_BUILD_TYPE=Release && cmake --build build/rules
+          ctest --test-dir build/rules --output-on-failure --no-tests=error

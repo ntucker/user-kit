@@ -24,7 +24,6 @@ import time
 from pathlib import Path
 
 import placeholders
-import plan
 import unreal
 
 ROUNDS = 6  # both builds play each scenario this often, after one warm-up each
@@ -84,9 +83,13 @@ def measure(old: Path, new: Path, scenario: dict, name: str, out: Path) -> dict:
     return verdict(times)
 
 
+def git(project: Path, *args: str) -> str:
+    return subprocess.run(["git", *args], cwd=project, check=True, capture_output=True, encoding="utf-8", errors="replace").stdout
+
+
 def newest_first(project: Path, since: str | None) -> list[str]:
     span = f"{since}..HEAD" if since else "-20"
-    return plan.git(project, "log", "--first-parent", "--format=%h %s", span).splitlines()
+    return git(project, "log", "--first-parent", "--format=%h %s", span).splitlines()
 
 
 def read_commit(file: Path, project: Path, builds: Path) -> str | None:
@@ -186,8 +189,8 @@ def play_and_compare(project: Path, builds: Path, out: Path, path: Path, before:
         return {"played": True, "speed": {"unfinished": "good.txt names no package that is still here: write the commit to compare with into it"}}
     if before in (None, commit):
         return {"played": True}
-    earlier = plan.git(project, "ls-tree", "--name-only", before, f"Scenarios/{path.name}")
-    if not earlier or not json.loads(plan.git(project, "show", f"{before}:Scenarios/{path.name}").lstrip("\ufeff")).get("measure"):
+    earlier = git(project, "ls-tree", "--name-only", before, f"Scenarios/{path.name}")
+    if not earlier or not json.loads(git(project, "show", f"{before}:Scenarios/{path.name}").lstrip("\ufeff")).get("measure"):
         return {"played": True, "new": True}  # the last good game can't play it, or doesn't time it
     return {"played": True, "speed": compare(project, builds, out, name, scenario["minutes"], before, commit)}
 

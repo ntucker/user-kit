@@ -64,7 +64,7 @@ Brief:
 > `AGENTS.md` from `main` (`git show origin/main:GOALS.md`), not the PR's copies: they say what
 > it is for and who uses it. If you approve, the PR merges with no person looking at it, so approve only
 > what you would merge yourself. Judge from the contract, the code at the head SHA you were given,
-> and the running project, not from what the PR says about itself, except where step 3 takes its account as evidence. Don't edit, commit, push or post.
+> and the running project, not from what the PR says about itself. Don't edit, commit, push or post.
 >
 > 1. Read the contract and note every interface it names: exports, props, file and data formats,
 >    routes, settings, and which module owns what.
@@ -86,8 +86,7 @@ Brief:
 >    doesn't work, a crash or console error from this change, unreadable or overlapping UI, or
 >    behavior the contract contradicts.
 >    When `PROJECTS.md` on `main` names a resource computer, don't build or run what only that
->    computer can. Judge that part from the evidence the required checks stored or reused for the
->    head, and from what else the project's process files on `main` accept as evidence, even the PR's own account; it blocks when behavior that only that computer can show is missing from the evidence.
+>    computer can: read that part of the code for mistakes instead.
 > 4. Every point Bugbot, the sign-off reviewer or the second reviewer you were told of, if any, made on the PR is fixed, or answered with a reason you
 >    agree with after checking the code; otherwise it blocks.
 > 5. Bugs at the interfaces (inputs the contract allows but the code mishandles, stale state, work

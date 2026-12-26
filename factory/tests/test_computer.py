@@ -447,6 +447,16 @@ class ComputerTest(unittest.TestCase):
         self.assertEqual(measure.wait(timeout=10), 75)
         self.assertEqual(self.job("other", "pass").wait(timeout=10), 0)
 
+    def test_idle_means_no_person_and_no_session_at_work(self):
+        self.env["COMPUTER_FAKE_IDLE"] = "60"
+        self.call("idle")
+        self.gate("game/1", "gpu", self.session()).communicate(timeout=10)
+        self.call("idle", code=75)
+        self.call("release", "game/1")
+        self.call("idle")
+        self.env["COMPUTER_FAKE_IDLE"] = "1"
+        self.call("idle", code=75)
+
     def test_a_job_that_waited_too_long_does_not_start(self):
         self.env["COMPUTER_POLL_SECONDS"] = "0.5"
         reclaim = json.dumps([PY, "-c", "import time; time.sleep(3)"])  # it agrees after the wait's end

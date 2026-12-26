@@ -14,10 +14,7 @@ CHECKS = Path(__file__).parents[1] / "skills/create-factory/kinds/game/Tools/che
 sys.path.insert(0, str(CHECKS))
 sys.dont_write_bytecode = True
 import night  # noqa: E402
-import plan  # noqa: E402
 import unreal  # noqa: E402
-
-REACH = json.loads((CHECKS / "reach.json").read_text())
 
 
 def git(cwd, *args):
@@ -31,164 +28,6 @@ def write(path, text="x"):
 
 def option(command, name):
     return next(part for part in command if part.startswith(f"{name}=")).partition("=")[2]
-
-
-class PlanTest(unittest.TestCase):
-    def setUp(self):
-        folder = tempfile.TemporaryDirectory()
-        self.addCleanup(folder.cleanup)
-        self.repo = Path(folder.name)
-        git(self.repo, "init", "-q", "-b", "main")
-        self.write("Scenarios/flight.json", "{}")
-        self.write("Scenarios/start.json", "{}")
-        self.write(unreal.GAME, '{"tests": [{}]}')
-        self.commit()
-        git(self.repo, "update-ref", "refs/remotes/origin/main", "HEAD")
-        self.body, self.captures, self.head = "Scenarios: flight", {}, None  # no head: the one checked out
-        patch = mock.patch.object(plan, "api", self.api)
-        patch.start()
-        self.addCleanup(patch.stop)
-
-    def api(self, path):
-        """What GitHub would answer, for the calls the script makes."""
-        path = path.partition("?")[0].removeprefix("repos/o/g/") + ("?" + path.partition("?")[2])
-        if path.startswith("pulls/9"):
-            return {"base": {"ref": "main"}, "head": {"sha": self.head or git(self.repo, "rev-parse", "HEAD")}, "body": self.body}
-        if path.startswith("actions/workflows/game.yml/runs?"):
-            self.assertIn("event=pull_request_target", path)  # a run whose workflow the pull request could write proves nothing
-            commit = path.partition("head_sha=")[2].partition("&")[0]
-            return {"workflow_runs": [{"id": commit}] if commit in self.captures else []}
-        run = path.split("/")[2]
-        return {"artifacts": [{"name": name, "expired": False} for name in self.captures[run].split()]}
-
-    def left(self, names):
-        return " ".join(f"{name}.{plan.checks_version()}" for name in names.split())
-
-    def write(self, name, text="x"):
-        write(self.repo / name, text)
-
-    def commit(self, *names):
-        for name in names:
-            self.write(name, os.urandom(4).hex())
-        git(self.repo, "add", "-A")
-        git(self.repo, "commit", "-qm", "x")
-        return git(self.repo, "rev-parse", "HEAD")
-
-    def plan(self):
-        return plan.plan("o/g", 9, self.repo)
-
-    def refused(self, words):
-        with self.assertRaises(plan.Refused) as caught:
-            self.plan()
-        self.assertIn(words, str(caught.exception))
-
-    def test_documentation_needs_no_workstation_and_no_scenarios(self):
-        self.body = ""
-        self.commit("README.md", "docs/plans/x.md", ".github/workflows/x.yml")
-        found = self.plan()
-        self.assertEqual((found["engine"], found["scenarios"]), (False, []))
-
-    def test_an_unknown_path_affects_the_game(self):
-        self.commit("Whatever/new.thing")
-        found = self.plan()
-        self.assertEqual((found["engine"], found["game_target"], found["scenarios"]), (True, True, ["flight"]), "it may be compiled into it")
-
-    def test_only_content_and_scenarios_leave_the_game_target_out(self):
-        self.commit("Content/a.uasset", "Scenarios/b.json")
-        self.assertFalse(self.plan()["game_target"])
-        for path in ("Plugins/Cargo/Source/Cargo/Private/Content/a.cpp", "Shared/water.h", "Config/DefaultEngine.ini"):
-            with self.subTest(path):
-                before = self.commit("Content/a.uasset")
-                self.commit(path)
-                self.assertTrue(self.plan()["game_target"])
-                git(self.repo, "reset", "-q", "--hard", before)
-
-    def test_source_compiles_the_game_too_and_rules_are_tested(self):
-        self.commit("Source/Game/Ship.cpp", "Rules/score.cpp")
-        found = self.plan()
-        self.assertTrue(found["game_target"] and found["rules"])
-
-    def test_the_description_must_name_scenarios_that_exist(self):
-        self.commit("Content/a.uasset")
-        for body, words in (("", "needs a line"), ("Scenarios: nope", "no Scenarios/nope.json"), ("Scenarios: none", "reason"), ("Scenarios: none, flight", "stands alone"), ("Scenarios: none-flight", "no Scenarios/none-flight.json"), ("Scenarios: flight\nScenarios: start", "more than one"), ("<!--\nScenarios: none (never closed)", "needs a line"), ("````\n```\nScenarios: none (docs only)\n````", "needs a line"), ("Scenarios: ../../x", "not a scenario name"), *((example, "needs a line") for example in ("```\nScenarios: none (docs only)\n```", "~~~\nScenarios: none (docs only)", "> Scenarios: none (quoted)", "    Scenarios: none (indented)", "- Scenarios: none (a bullet)"))):
-            self.body = body
-            self.refused(words)
-        self.body = "<!-- Scenarios: none (an example) -->\n**Scenarios:** `flight`, start\r\nmore"
-        self.assertEqual(self.plan()["scenarios"], ["flight", "start"])
-        self.body = "Scenarios: none (only a log line changed)"
-        self.assertEqual(self.plan()["scenarios"], [])
-
-    def test_a_capture_outlives_only_changes_that_cannot_affect_it(self):
-        self.body = "Scenarios: flight, start"
-        first = self.commit("Content/a.uasset")
-        names = self.plan()
-        self.assertEqual(f"{names['passed']} {names['evidence']}", self.left("passed-editor evidence-flight+start"))
-        self.captures = {first: f"{names['passed']} {names['evidence']}"}
-        self.commit("README.md")
-        found = self.plan()
-        self.assertEqual((found["scenarios"], found["reused"], found["engine"]), ([], {"flight": first, "start": first}, False))
-        with mock.patch.object(plan, "REACH", self.repo / ".git" / "reach.json"):
-            (self.repo / ".git" / "reach.json").write_text(json.dumps({**REACH, "scenarios": {"start": ["Source/Audio/*"]}}))
-            self.commit("Source/Audio/x.cpp")
-            self.body = "Scenarios: start"
-            self.assertTrue(self.plan()["engine"], "its picture still holds, but nothing has compiled this")
-            self.body = "Scenarios: flight, start"
-            found = self.plan()
-        self.assertEqual((found["scenarios"], found["reused"]), (["flight"], {"start": first}))
-        self.assertTrue(found["engine"] and found["game_target"])
-
-    def test_a_run_stops_once_the_pull_request_has_a_newer_commit(self):
-        checked_out = self.commit("Content/a.uasset")
-        self.assertEqual(self.plan()["scenarios"], ["flight"])
-        self.body = "Scenarios: start"
-        self.assertEqual(self.plan()["scenarios"], ["start"], "a new description for the same commit counts")
-        self.head = self.commit("Content/b.uasset")
-        git(self.repo, "checkout", "-q", checked_out)
-        self.refused(f"now at {self.head[:9]}")
-        git(self.repo, "reset", "-q", "--hard", "origin/main")
-        self.commit("README.md")
-        self.refused(f"now at {self.head[:9]}")  # also when nothing in it needs the workstation
-
-    def test_the_diff_leaves_out_what_the_base_branch_gained(self):
-        mine = self.commit("README.md")
-        git(self.repo, "checkout", "-q", "origin/main")
-        git(self.repo, "update-ref", "refs/remotes/origin/main", self.commit("Source/Game/Ship.cpp"))
-        git(self.repo, "checkout", "-q", mine)
-        self.assertFalse(self.plan()["engine"])
-
-    def test_a_change_to_the_restore_compiles_the_game_too(self):
-        self.body = "Scenarios: none (only the installer changed)"
-        self.captures = {self.commit("Tools/install_vendor.ps1"): self.left("passed-editor")}
-        self.assertTrue(self.plan()["game_target"], "it can bring other source for a plugin")
-        self.commit("Tools/checks/plan.py", "Content/a.uasset")
-        git(self.repo, "rm", "-q", "Tools/install_vendor.ps1")
-        self.commit()
-        self.assertFalse(self.plan()["game_target"], "nothing left that is compiled into it")
-
-    def test_a_change_to_how_the_tests_start_is_tried(self):
-        self.body = "Scenarios: none (only how the tests start)"
-        self.write(unreal.GAME, '{"tests": [{"draws": true}]}')
-        first = self.commit()
-        found = self.plan()
-        self.assertEqual((found["engine"], found["game_target"]), (True, False))
-        self.captures = {first: found["passed"]}
-        self.assertFalse(self.plan()["engine"], "it has run")
-        self.write(unreal.GAME, '{"tests": [{"names": "Game"}]}')
-        self.commit()
-        with self.assertRaisesRegex(unreal.Failed, "`names`"):
-            self.plan()
-
-    def test_the_same_game_is_not_built_twice(self):
-        self.body = "Scenarios: none (only a log line changed)"
-        first = self.commit("Source/Game/Ship.cpp")
-        self.captures = {first: self.left("passed-editor")}
-        self.assertTrue(self.plan()["game_target"], "only the editor has compiled")
-        self.captures = {first: self.plan()["passed"]}
-        self.assertFalse(self.plan()["engine"])
-        with mock.patch.object(plan, "checks_version", lambda: "newer"):
-            self.assertTrue(self.plan()["engine"], "other checks may find something else")
-        self.commit("Content/a.uasset")
-        self.assertTrue(self.plan()["engine"])
 
 
 class UnrealTest(unittest.TestCase):
@@ -599,6 +438,16 @@ class UnrealTest(unittest.TestCase):
             write(unreal.OWN_GUARD, "")
             self.assertEqual(unreal.guarded("measure", 5, ["build", "it"], "--alone"),
                              [sys.executable, str(unreal.OWN_GUARD), "run", "--kind", "measure", "--minutes", "5", "--alone", "--", "build", "it"])
+
+    def test_the_guard_says_whether_the_computer_is_in_use(self):
+        write(self.folder / "guard.py", "import sys; print('noise'); sys.exit(int(open(__file__ + '.code').read()))")
+        with mock.patch.object(unreal, "OWN_GUARD", self.folder / "guard.py"):
+            for code, idle in ((0, True), (75, False)):
+                write(self.folder / "guard.py.code", str(code))
+                self.assertIs(unreal.idle(), idle)
+            write(self.folder / "guard.py.code", "2")
+            with self.assertRaisesRegex(unreal.Failed, "ended with 2"):
+                unreal.idle()
 
     def test_builds_take_turns_going_first(self):
         self.assertEqual(night.order(3), ["new", "old", "old", "new", "new", "old", "old", "new"])
