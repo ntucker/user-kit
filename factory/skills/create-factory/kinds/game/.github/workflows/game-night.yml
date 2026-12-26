@@ -1,32 +1,77 @@
 name: Game night run
 
+# The only workflow that uses the resource computer. It compiles the default branch, runs every test, packages
+# it, plays every scenario and compares its speed. It starts only when nobody uses that computer.
 on:
   schedule:
-    - cron: "0 8 * * *" # UTC: set it to an hour the person is asleep
+    # UTC: set these to hours the person is asleep. Each later hour tries again when the computer was in use.
+    - cron: "0 7,9,11 * * *"
   workflow_dispatch:
 
 permissions:
   contents: read
+  actions: read
 
 concurrency: game-night
 
 jobs:
-  # a runner on a person's computer is for private repositories only
-  private:
+  due:
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     outputs:
-      private: ${{ steps.look.outputs.private }}
-      branch: ${{ steps.look.outputs.branch }}
+      run: ${{ steps.look.outputs.run }}
+      whenever: ${{ steps.look.outputs.whenever }}
     steps:
       - id: look
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh api "repos/$GITHUB_REPOSITORY" --jq '"private=\(.private)\nbranch=\(.default_branch)"' >> "$GITHUB_OUTPUT"
+          BY_HAND: ${{ github.event_name == 'workflow_dispatch' }}
+        run: |
+          # each answer on a line of its own, so that a request that failed ends the step
+          repository=$(gh api "repos/$GITHUB_REPOSITORY" --jq '"\(.private) \(.default_branch)"')
+          # the newest report, also of a night that failed: its commit needs no second night
+          report=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=night-report&per_page=100" --jq '.artifacts | max_by(.created_at) | "\(.workflow_run.head_sha) \(.created_at)"')
+          read -r private branch <<< "$repository"
+          read -r commit day <<< "$report"
+          # before the first report, the week counts from the day this workflow was added
+          if [ "$day" = null ]; then day=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/game-night.yml" --jq .created_at); fi
+          week_ago=$(date -u -d '7 days ago' +%Y-%m-%dT%H:%M:%SZ)
+          # A runner on a person's computer is for private repositories only, and another branch would replace
+          # the packages that later nights compare with.
+          run=false; whenever=$BY_HAND
+          if [ "$private" = true ] && [ "$GITHUB_REF_NAME" = "$branch" ]; then
+            if [ "$BY_HAND" = true ] || [ "$commit" != "$GITHUB_SHA" ]; then run=true; fi
+            # after a week without a report, it no longer waits for a free computer
+            if [[ "$day" < "$week_ago" ]]; then whenever=true; fi
+          fi
+          echo "run=$run" | tee -a "$GITHUB_OUTPUT"
+          echo "whenever=$whenever" | tee -a "$GITHUB_OUTPUT"
+
+  # The question whether anybody uses the computer, which only that computer can answer: one folder and one
+  # short command.
+  free:
+    needs: due
+    if: needs.due.outputs.run == 'true' && needs.due.outputs.whenever != 'true'
+    runs-on: [self-hosted, windows, unreal]
+    timeout-minutes: 10
+    outputs:
+      idle: ${{ steps.ask.outputs.idle }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          sparse-checkout: Tools/checks
+          path: checks
+      - id: ask
+        shell: pwsh
+        run: |
+          $said = python checks/Tools/checks/unreal.py idle
+          if ($LASTEXITCODE) { $said; exit 1 }
+          $said >> $env:GITHUB_OUTPUT
 
   night:
-    needs: private
-    # another branch would replace the packages that later nights compare with
-    if: needs.private.outputs.private == 'true' && github.ref_name == needs.private.outputs.branch
+    needs: [due, free]
+    # not the default condition, which would skip this job with `free`, when the run does not wait for a free computer
+    if: ${{ !cancelled() && needs.due.outputs.run == 'true' && (needs.due.outputs.whenever == 'true' || needs.free.outputs.idle == 'true') }}
     runs-on: [self-hosted, windows, unreal]
     timeout-minutes: 720
     defaults:
@@ -39,18 +84,27 @@ jobs:
           fetch-depth: 0
           path: game
           clean: false
-      - run: python game/Tools/checks/unreal.py clean --project game
+      - id: clean
+        run: python game/Tools/checks/unreal.py clean --project game
       # RUNNER_TEMP is empty when a job starts, so a report is always this night's
-      - run: python game/Tools/checks/night.py --project game --out $env:RUNNER_TEMP/night
-      - if: always()
-        run: Get-Content $env:RUNNER_TEMP/night/report.md | Add-Content $env:GITHUB_STEP_SUMMARY
-      - uses: actions/upload-artifact@v6
+      - run: python game/Tools/checks/unreal.py build --project game --out $env:RUNNER_TEMP/night
+      - run: python game/Tools/checks/unreal.py test --project game --out $env:RUNNER_TEMP/night
+      # a failed test must not hide what the package shows, but a game that is not all there shows nothing
+      - if: ${{ !cancelled() && steps.clean.outcome == 'success' }}
+        run: python game/Tools/checks/night.py --project game --out $env:RUNNER_TEMP/night
+      - id: report
         if: always()
+        run: Get-Content $env:RUNNER_TEMP/night/report.md | Add-Content $env:GITHUB_STEP_SUMMARY
+      # A night that was stopped or broke before it wrote its report leaves none, so the next free hour starts
+      # it again. One that wrote it keeps it, also when it was stopped after that.
+      - uses: actions/upload-artifact@v6
+        if: ${{ always() && steps.report.outcome == 'success' }}
         with:
           name: night-report
           path: |
             ${{ runner.temp }}/night/report.*
             ${{ runner.temp }}/night/*.log
+            ${{ runner.temp }}/night/tests/*/index.json
             ${{ runner.temp }}/night/scenarios
             ${{ runner.temp }}/night/speed/*/game.log
           retention-days: 14

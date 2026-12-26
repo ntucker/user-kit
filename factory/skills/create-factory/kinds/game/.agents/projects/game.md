@@ -12,35 +12,17 @@ What a game changes in how work is done and proven. For anything on the resource
   beside it that says what it stands for. Queue the finished one, waiting on your PR, and name that
   item in the file. `python Tools/checks/placeholders.py --release` fails while any is left.
 
-## What a PR shows
+## What is checked, and when
 
-The required check `Game` compiles the PR on the resource computer, tests it, and captures the scenarios
-that its description names:
-
-    Scenarios: <name>, <name>
-
-Name each scenario that shows the change, and add one (`Scenarios/<name>.json`) when none does. When
-nothing could be seen or heard, write `Scenarios: none (<reason>)`.
-The check reads the line again whenever the description changes.
-
-- The pictures are in the run's `evidence-…` artifact, or in the earlier run that the `plan` job lists
-  under `reused`. The last reviewer judges them, and `result.json` beside them, against the contract. A
-  picture can't show motion, sound or feel, and the check plays without sound. The evidence for those is
-  the PR's account of the worker's own play: the commit, the scenario or steps, and what they saw, heard or
-  measured. It holds as long as a capture would; without it, such a change is blocked.
-- An earlier capture stays valid while nothing that could affect its scenario changed.
-  `Tools/checks/reach.json` lists what can't affect one. Add a path only when you can say why.
-- A skipped test fails the check, and so does a test that no launch in `Tools/checks/game.json` runs. One
-  that needs a picture or the running game runs only when that file names it in a launch that has one.
+- For every commit, the required check `Game` runs on GitHub's own computers. It tests `Rules/`, in a game
+  that has that folder. A check of the game's own that needs no engine is a workflow of its own beside it.
+- Nothing that a push or a pull request starts runs on the resource computer, so the engine first compiles
+  and tests a change in the night run ("Every night").
+- A skipped test fails the night run, and so does a test that no launch in `Tools/checks/game.json` runs.
+  One that needs a picture or the running game runs only when that file names it in a launch that has one.
   Change that file together with the test.
 - When an unmergeable file conflicts with `main`, merge `main`, make the file again from its script, and
   push.
-
-`Tools/checks/` and `.github/workflows/game.yml` decide what counts as passing, so a PR that changes them
-waits for the person. Except for `game.json`, the check uses the copies on `main`, so such a change is
-proven only after it lands.
-The PR's own code still runs on that computer and makes the evidence, so reviewers refuse code that acts
-differently when it is checked.
 
 ## What lands without the person
 
@@ -51,13 +33,15 @@ differently when it is checked.
 
 ## Every night
 
-The workflow `Game night run` packages `main`, plays every scenario, and compares its speed with the last
-good package. The scheduled project task reads its report and the pictures beside it, and queues an item,
-unless an open one covers it, for:
+The workflow `Game night run` compiles `main`, runs every test, packages it, plays every scenario, and
+compares its speed with the last good package. It starts only while nobody uses the resource computer,
+neither the person nor a session, unless a week has passed without a report or the person starts it by
+hand. The scheduled project task reads how the run ended, its report and the pictures beside it, and queues
+an item, unless an open one covers it, for:
 
 - each scenario that broke, became slower, or shows a defect. The item names the merges since the last good
   package, and the worker who takes it finds which one did it;
-- a run that failed, or no report for the newest commit on `main`.
+- a run that failed, or a `main` that changed and has had no report for more than a week.
 
 These items repair approved work, so they are follow-ups ([Autoland](autoland.md)). The PR links the night
 run or, when there was none, the task's report that names the commit, and the contract is that of the merged work that broke it; for the night
@@ -80,6 +64,6 @@ The coordinator does these once, where [Project setup](setup.md) says:
    the `computer` command and have the person confirm its places. Set up the runners last, once the person is
    signed in to GitHub.
 4. Have the worker queue the first level as an item, then start it like any other: make the level from its
-   script, and open a PR whose `Scenarios:` line names the first scenario. Then show the person the picture, and offer them the
+   script, and open a PR with it and the first scenario. Then show the person what is on screen, and offer them the
    desktop shortcut (`Tools/play_latest.ps1 -Shortcut`, run from the checkout that stays, not a worktree).
 5. Create a daily scheduled task, after the night run, that reads its report as above.

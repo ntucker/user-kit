@@ -3,6 +3,7 @@
 
     computer setup [--yes] [--type gpu=1/2 ...]   measure this computer and install the command
     computer status [--json]                      places, waiting items and running jobs
+    computer idle                                 exit with 0 when nobody uses the computer, with 75 otherwise
     computer gate <project>/<item> --needs gpu    wait until every needed place is free, take them all
     computer release <project>/<item>             give the places back and end the item's editor
     computer run --kind <kind> -- <command...>    run one job once memory, GPU and compiler allow it
@@ -30,7 +31,7 @@ import threading
 import time
 from pathlib import Path
 
-VERSION = 1
+VERSION = 2
 HOME = Path(os.environ.get("COMPUTER_HOME") or Path.home() / ".factory-computer")
 CONFIG, STATE, LOCK, LOG = HOME / "computer.json", HOME / "state.json", HOME / "lock", HOME / "jobs.jsonl"
 POLL = float(os.environ.get("COMPUTER_POLL_SECONDS", "3"))
@@ -989,6 +990,14 @@ def status(as_json: bool) -> None:
         print(f"queued: {j['kind']} {j['item'] or ''}: {j['command']}")
 
 
+def nobody_here() -> bool:
+    """No person uses the computer, and no session holds a place, waits for one, or runs or queues a job."""
+    conf = config()
+    with state() as now:
+        sweep(now, conf)
+    return not (person_is_here(conf) or any(now[each] for each in ("places", "waiting", "jobs", "queue")))
+
+
 def settings(types: list[str], gpu: tuple[int, int, int | None] | None) -> dict:
     """What setup writes: the settings there are, with what was measured and asked for added."""
     before = json.loads(CONFIG.read_text(encoding="utf-8")) if CONFIG.exists() else {}
@@ -1055,6 +1064,7 @@ def main(argv: list[str]) -> int:
     each.add_argument("--yes", action="store_true", help="write the settings and install the command")
     each.add_argument("--type", action="append", default=[], metavar="NAME=IN_USE/AWAY")
     commands.add_parser("status").add_argument("--json", action="store_true")
+    commands.add_parser("idle")
     for name in ("gate", "release"):
         each = commands.add_parser(name)
         each.add_argument("item", help="<project>/<item number>")
@@ -1082,6 +1092,8 @@ def main(argv: list[str]) -> int:
             setup(args.yes, args.type)
         elif args.do == "status":
             status(args.json)
+        elif args.do == "idle":
+            return 0 if nobody_here() else GAVE_UP
         elif args.do == "gate":
             gate(args.item, [n.strip() for n in args.needs.split(",") if n.strip()], session_of(args))
         elif args.do == "release":

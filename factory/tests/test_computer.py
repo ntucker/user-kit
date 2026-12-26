@@ -1,5 +1,6 @@
 """Runs the installed command as real processes, as sessions on one computer do."""
 
+import importlib.util
 import json
 import os
 import signal
@@ -9,6 +10,7 @@ import tempfile
 import time
 import unittest
 from pathlib import Path
+from unittest import mock
 
 SOURCE = Path(__file__).parents[1] / "scripts" / "computer.py"
 PY = sys.executable
@@ -446,6 +448,21 @@ class ComputerTest(unittest.TestCase):
         measure = self.job("measure", "pass", "--wait-minutes", 0.02)
         self.assertEqual(measure.wait(timeout=10), 75)
         self.assertEqual(self.job("other", "pass").wait(timeout=10), 0)
+
+    def test_idle_means_no_person_and_no_session_at_work(self):
+        with mock.patch.dict(os.environ, self.env):  # the installed copy, in this process, so that the person can be pretended
+            spec = importlib.util.spec_from_file_location("installed_computer", self.home / "computer.py")
+            computer = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(computer)
+        with mock.patch.object(computer, "idle_minutes", return_value=60):
+            self.assertTrue(computer.nobody_here())
+            self.gate("game/1", "gpu", self.session()).communicate(timeout=10)
+            self.assertFalse(computer.nobody_here())
+            self.call("idle", code=75)
+            self.call("release", "game/1")
+            self.assertTrue(computer.nobody_here())
+        with mock.patch.object(computer, "idle_minutes", return_value=1):
+            self.assertFalse(computer.nobody_here())
 
     def test_a_job_that_waited_too_long_does_not_start(self):
         self.env["COMPUTER_POLL_SECONDS"] = "0.5"

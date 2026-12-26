@@ -24,7 +24,6 @@ import time
 from pathlib import Path
 
 import placeholders
-import plan
 import unreal
 
 ROUNDS = 6  # both builds play each scenario this often, after one warm-up each
@@ -84,9 +83,13 @@ def measure(old: Path, new: Path, scenario: dict, name: str, out: Path) -> dict:
     return verdict(times)
 
 
+def git(project: Path, *args: str) -> str:
+    return subprocess.run(["git", *args], cwd=project, check=True, capture_output=True, encoding="utf-8", errors="replace").stdout
+
+
 def newest_first(project: Path, since: str | None) -> list[str]:
     span = f"{since}..HEAD" if since else "-20"
-    return plan.git(project, "log", "--first-parent", "--format=%h %s", span).splitlines()
+    return git(project, "log", "--first-parent", "--format=%h %s", span).splitlines()
 
 
 def read_commit(file: Path, project: Path, builds: Path) -> str | None:
@@ -186,8 +189,8 @@ def play_and_compare(project: Path, builds: Path, out: Path, path: Path, before:
         return {"played": True, "speed": {"unfinished": "good.txt names no package that is still here: write the commit to compare with into it"}}
     if before in (None, commit):
         return {"played": True}
-    earlier = plan.git(project, "ls-tree", "--name-only", before, f"Scenarios/{path.name}")
-    if not earlier or not json.loads(plan.git(project, "show", f"{before}:Scenarios/{path.name}").lstrip("\ufeff")).get("measure"):
+    earlier = git(project, "ls-tree", "--name-only", before, f"Scenarios/{path.name}")
+    if not earlier or not json.loads(git(project, "show", f"{before}:Scenarios/{path.name}").lstrip("\ufeff")).get("measure"):
         return {"played": True, "new": True}  # the last good game can't play it, or doesn't time it
     return {"played": True, "speed": compare(project, builds, out, name, scenario["minutes"], before, commit)}
 
@@ -205,14 +208,15 @@ def look(project: Path, builds: Path, out: Path, report: dict) -> None:
     make_package(project, builds, commit, out / "package.log")
     before = read_commit(good, project, builds)
     seen = checked(package)
-    # Not when it was compared with another package. Without a last good package the verdict stays:
-    # playing this one alone would make a slower one the good one.
-    if seen and before in (None, commit, seen["since"]):
+    # It was slower, which stays true until it is fixed or accepted. Not when it was compared with another
+    # package. Without a last good package the verdict stays: playing this one alone would make a slower one
+    # the good one. The good package itself plays again: its night was started again, so its report and
+    # pictures may never have been kept.
+    if seen and before != commit and before in (None, seen["since"]):
         report["note"] = "nothing has merged since the last run, which played and compared everything"
-        if before != commit:  # it was slower, which stays true until it is fixed or accepted
-            report.update(seen)
-            if before:  # a pass against a package since replaced says nothing about the one that is lost
-                accept_unless_slower(good, commit, report)  # the branch may have gone back to it
+        report.update(seen)
+        if before:  # a pass against a package since replaced says nothing about the one that is lost
+            accept_unless_slower(good, commit, report)  # the branch may have gone back to it
         return
     # nothing to compare with is right only for the first package ever checked
     earlier = [] if before else [p.parent for p in builds.glob("*/built.json") if checked(p.parent)]
