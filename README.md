@@ -91,7 +91,7 @@ Updating `user-kit` doesn't install a pack, so a skill that moves into a new pac
 
 ### Skill packs: choose skills per project
 
-Skills that only some projects need ship as packs, each its own plugin named `user-kit-<pack>`. For example, `user-kit-web` holds the React, design-system and Reactive Data Client skills, which a game or CLI project doesn't need, and `user-kit-gamedev` holds the game development skills, most of them for Unreal. `packs.json` lists the packs and their skills.
+Skills that only some projects need ship as packs, each its own plugin named `user-kit-<pack>`. For example, `user-kit-web` holds the React, design-system and Reactive Data Client skills, which a game or CLI project doesn't need, and `user-kit-gamedev` holds the game development skills, most of them for Unreal, and a tool that calls a running Unreal editor. `packs.json` lists the packs and their skills.
 
 Install every pack once per machine, beside `user-kit`:
 
@@ -257,7 +257,8 @@ To bring a factory up to the latest process later, send `/factory:create-factory
   - `claude/hooks/` — a mirror of `hooks/`
   - `claude/rules/` — a mirror of `rules/`
 - `packs.json` — the optional skill packs and the skills in each
-- `packs/<pack>/` — the generated Claude Code plugin `user-kit-<pack>`: its skills (moved out of `claude/skills/`), manifest and README
+- `packs/<pack>/` — the generated Claude Code plugin `user-kit-<pack>`: its skills (moved out of `claude/skills/`), manifest and README, and its mod if it has one
+- `pack-mods/<pack>/` — the Claude Code mod a pack carries, such as the game pack's tool `unreal`, which calls a running Unreal editor's MCP tools: `hooks/`, `tests/` and `types/`, mirrored into the pack. Test it with `claude plugin test packs/<pack>` after the build script
 - `hooks/` — plugin hooks in Claude Code's format, which Cursor's `agent` CLI also runs:
   - at session start, tell the model to load every skill a task needs, not only the first (Cursor's `agent` CLI drops the output; Cursor desktop should get the line from `rules/`, untested)
   - when an agent that changed a skill tries to finish without having loaded skill "agent-instructions", have it load that skill and audit the change

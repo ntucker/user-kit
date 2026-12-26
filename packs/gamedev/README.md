@@ -1,7 +1,7 @@
 <!-- Generated from packs.json by scripts/build_claude_plugin.py. Do not edit. -->
 # user-kit-gamedev
 
-Game development skills for user-kit: Unreal projects and live editors, look, physical materials and path tracing, HDR, performance, assets, audio, and testing.
+Game development skills for user-kit: Unreal projects and live editors, look, physical materials and path tracing, HDR, performance, assets, audio, and testing. Adds the tool unreal, which calls a running Unreal editor's MCP tools.
 
 Part of [user-kit](https://github.com/ntucker/user-kit). Install it once per machine:
 

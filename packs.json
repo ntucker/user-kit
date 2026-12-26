@@ -10,7 +10,7 @@
     ]
   },
   "gamedev": {
-    "description": "Game development skills for user-kit: Unreal projects and live editors, look, physical materials and path tracing, HDR, performance, assets, audio, and testing.",
+    "description": "Game development skills for user-kit: Unreal projects and live editors, look, physical materials and path tracing, HDR, performance, assets, audio, and testing. Adds the tool unreal, which calls a running Unreal editor's MCP tools.",
     "keywords": ["game-development", "unreal-engine", "rendering", "materials", "performance"],
     "skills": [
       "game-assets",

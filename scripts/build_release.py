@@ -62,7 +62,7 @@ def shipped() -> dict[str, str]:
 
 def excluded(path: str) -> bool:
     parts = path.split("/")
-    root = 2 if parts[0] == "mods" else 1  # depth of a plugin's own folders
+    root = 2 if parts[0] in ("mods", "packs") else 1  # depth of a plugin's own folders
     in_tests = len(parts) > root + 1 and parts[root] == "tests"
     in_skill = "skills" in parts and "evals" in parts[parts.index("skills") + 2 : -1]
     return in_skill or in_tests or path.removeprefix("claude/") in MAINTAINER_NOTES
@@ -150,7 +150,7 @@ def write_manifests(out: Path, plugins: dict[str, str], folders: list[str], vers
         path: manifest(path, version)
         for folder in folders
         for kind in (".claude-plugin", ".cursor-plugin")
-        if (ROOT / (path := str(Path(folder, kind, "plugin.json")))).exists()
+        if (ROOT / (path := Path(folder, kind, "plugin.json").as_posix())).exists()
     }
     # The Codex description is skills-only; the public Cursor/Claude copy mentions subagents.
     manifests[CODEX_MANIFEST] = {**read_json(ROOT / CODEX_MANIFEST), "version": version}
