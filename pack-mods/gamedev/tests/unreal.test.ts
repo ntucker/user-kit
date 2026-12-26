@@ -174,7 +174,7 @@ describe('whose editor it is', () => {
     expect(ran()).toEqual(['CreateLevel']);
   });
 
-  for (const mine of ['D:/Games/Mine/Mine.uproject', ' D:\\Games\\Mine\\ ', 'D:/Games//Mine/.', 'D:/Games/Theirs/../Mine', '/d/Games/Mine', '\\\\?\\D:\\Games\\Mine'])
+  for (const mine of ['D:/Games/Mine/Mine.uproject', ' D:\\Games\\Mine\\ ', 'D:/Games//Mine/.', 'D:/Games/Theirs/../Mine'])
     test(`takes the caller's own folder given as "${mine}"`, async ($, on) => {
       const { ran } = fakeEditor(on, `${PROJECT}/`);
       expect((await callTool($, 'CreateLevel', { project: mine })).isError).toBeUndefined();
@@ -194,7 +194,8 @@ describe('whose editor it is', () => {
       expect(ran()).toEqual(isMine ? ['CreateLevel'] : []);
     });
 
-  for (const driveless of ['\\Games\\Mine', '/Games/Mine', '\\\\server\\Games\\Mine'])
+  // Among them the spellings of other shells, which this tool does not read: a single letter can also be a folder.
+  for (const driveless of ['\\Games\\Mine', '/Games/Mine', '\\\\server\\Games\\Mine', '/d/Games/Mine', '\\d\\Games\\Mine', '\\\\d\\Games\\Mine', '\\\\?\\D:\\Games\\Mine'])
     test(`asks for the drive of "${driveless}", and does not call it someone else's editor`, async ($, on) => {
       const { ran } = fakeEditor(on, `${PROJECT}/`);
       const answer = await callTool($, 'CreateLevel', { project: driveless });

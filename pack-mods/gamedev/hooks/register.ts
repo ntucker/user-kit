@@ -112,9 +112,6 @@ function plainPath(path: string): string {
     if (part === '..') parts.pop();
     else if (part && part !== '.') parts.push(part);
   }
-  // A drive as other shells on Windows spell it: \\?\C:\… and /c/…
-  if (parts[0] === '?') parts.shift();
-  if (/^[a-z]$/.test(parts[0] ?? '')) parts[0] += ':';
   return parts.join('/');
 }
 
