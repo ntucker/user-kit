@@ -4,7 +4,6 @@
     python unreal.py clean --project <checkout>
     python unreal.py build --project <checkout> [--game-target]
     python unreal.py test --project <checkout> --out <folder>
-    python unreal.py idle
 
 `clean` deletes everything in the checkout that git does not track, except caches, and then runs the game's own
 `Tools/restore.py`, if there is one: it makes what the game needs that is not in git, such as a licensed plugin.
@@ -20,7 +19,7 @@ room came up, and with 124 when it ended the command at the limit, which counts 
 Kind `measure`, the night run's speed comparison, has the computer to itself, except for the jobs its own command starts.
 With `--alone`, it exits with 76 when a person used the computer meanwhile.
 `python guard.py idle` exits with 0 when nobody uses the computer, neither a person nor a session, and with 75
-otherwise. `idle` here prints that as `idle=true` or `idle=false`.
+otherwise.
 
 A scenario is `Scenarios/<name>.json`: {"size": [width, height], "minutes": <longest it may run>}.
 The game plays it when started with `-Scenario=<name> -CaptureDir=<folder>`: it runs at a fixed step
@@ -350,19 +349,14 @@ def package(uproject: Path, engine: Path, out: Path, log: Path) -> None:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("do", choices=("clean", "build", "test", "idle"))
-    parser.add_argument("--project", type=Path, help="for all but `idle`")
+    parser.add_argument("do", choices=("clean", "build", "test"))
+    parser.add_argument("--project", required=True, type=Path)
     parser.add_argument("--out", type=Path, default=Path("results"))
     parser.add_argument("--game-target", action="store_true")
     args = parser.parse_args()
-    if args.do != "idle" and not args.project:
-        parser.error("--project is needed")
     out = args.out.resolve()
     sys.stdout.reconfigure(errors="backslashreplace")  # Windows can't print every character of a log or a test's path
     try:
-        if args.do == "idle":
-            print(f"idle={json.dumps(idle())}")
-            return 0
         if args.do == "clean":  # first, since a project file that an earlier run left would be a second one
             clean(args.project.resolve())
             return 0

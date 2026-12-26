@@ -433,6 +433,26 @@ class UnrealTest(unittest.TestCase):
         self.assertEqual(report["commit"], git(project, "rev-parse", "HEAD"))
         self.assertTrue(report["failed"])
 
+    def test_a_night_starts_for_the_person_or_for_a_commit_without_a_report(self):
+        """GitHub deletes a report after some days, so the computer notes which commit had one."""
+        project, builds = self.project(), self.folder / "b"
+
+        def night_py(*options):
+            return subprocess.run([sys.executable, CHECKS / "night.py", "--project", project, "--builds", builds, *options], check=True, capture_output=True, text=True).stdout
+
+        with mock.patch.object(unreal, "idle", return_value=False) as asked:
+            self.assertTrue(night.may_start("overdue", project, builds), "no night has reported, or one broke before GitHub had its report")
+            asked.assert_not_called()
+            self.assertFalse(night.may_start("free", project, builds), "someone uses the computer")
+            asked.return_value = True
+            self.assertTrue(night.may_start("free", project, builds))
+            night_py("--reported")
+            self.assertFalse(night.may_start("free", project, builds))
+        self.assertEqual(night_py("--may-start", "overdue"), "start=false\n", "a week has passed, but the branch did not change")
+        git(project, "commit", "-qm", "next", "--allow-empty")
+        self.assertEqual(night_py("--may-start", "overdue"), "start=true\n", "a new commit needs its own night")
+        self.assertTrue(night.may_start("now", self.folder / "no checkout", builds), "the person started it, so nothing is looked up")
+
     def test_a_games_own_guard_takes_the_place_of_the_computer_command(self):
         with mock.patch.object(unreal, "OWN_GUARD", self.folder / "guard.py"):
             self.assertEqual(unreal.guarded("compile", 5, [])[1], str(unreal.COMPUTER))
