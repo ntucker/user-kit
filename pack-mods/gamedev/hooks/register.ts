@@ -138,6 +138,8 @@ async function connect($: EngineInterface, url: string): Promise<Editor> {
           .map(line => line.slice('data:'.length).trim())
           .filter(Boolean)
           .pop() ?? '';
+    // A 4xx turns the request down. A 5xx is the server failing, which says nothing of how far it got.
+    if (reply.status >= 500) throw new NoAnswer(`it answered ${message.method} with HTTP ${reply.status}: ${text.slice(0, 200)}`);
     if (!reply.ok)
       throw new Refused(`The editor at ${url} refused ${message.method} with HTTP ${reply.status}. ${text}`.trim());
     return text;
@@ -226,7 +228,7 @@ async function savePictures($: EngineInterface, pictures: Picture[], folder: str
 async function present($: EngineInterface, result: Result, saveIn: string | undefined) {
   const blocks = result.content ?? [];
   const isPicture = (block: Block): block is Picture =>
-    block.type === 'image' && !!block.data && (block.mimeType ?? '') in PICTURE_FILES;
+    block.type === 'image' && !!block.data && Object.hasOwn(PICTURE_FILES, block.mimeType ?? '');
   const pictures = blocks.filter(isPicture);
   const lines = [
     textOf(result),
@@ -237,7 +239,7 @@ async function present($: EngineInterface, result: Result, saveIn: string | unde
   ].filter(Boolean);
   // An answer with nothing to read is shown as it came, so that it is never taken for an empty success.
   const text = lines.join('\n') || (pictures.length ? '' : JSON.stringify(result));
-  if (result.isError) return { result: `Error: ${text}`, isError: true as const };
+  if (result.isError) return { result: `Error: ${text || 'the editor gave no words with it'}`, isError: true as const };
   if (!pictures.length) return { result: text };
   return {
     result: text,

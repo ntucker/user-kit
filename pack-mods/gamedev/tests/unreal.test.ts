@@ -15,8 +15,8 @@ type Options = {
   asEvents?: boolean;
   /** The editor answers this method with a JSON-RPC error. */
   refuses?: string;
-  /** The editor answers this method with HTTP 500. */
-  failsOn?: string;
+  /** The editor answers this method, or this tool, with this HTTP status. */
+  fails?: { on: string; status: number };
   /** The editor's reply to this tool has this body in place of JSON: '' for none. */
   garbles?: { tool: string; body: string };
   /** The editor's result for the tool `Odd`. */
@@ -49,7 +49,9 @@ function fakeEditor(on: On, folder: unknown, options: Options = {}) {
       answer(result === undefined && error === undefined ? '' : JSON.stringify({ jsonrpc: '2.0', id: 1, result, error }));
     const words = (text: string) => reply({ content: [{ type: 'text', text }] });
     if (!request) return answer('');
-    if (options.failsOn && request.method === options.failsOn) return answer('the server broke', 500);
+    const fails = options.fails;
+    if (fails && [request.method, request.params?.arguments?.tool_name].includes(fails.on))
+      return answer('the server broke', fails.status);
     if (options.refuses && request.method === options.refuses)
       return reply(undefined, { code: -32603, message: 'the registry is rebuilding' });
     if (request.method === 'initialize') return reply({ protocolVersion: '2025-03-26' });
@@ -233,11 +235,34 @@ describe('what the caller is told when it goes wrong', () => {
   });
 
   test('an HTTP error before the call', async ($, on) => {
-    const { ran } = fakeEditor(on, `${PROJECT}/`, { failsOn: 'initialize' });
+    const { ran } = fakeEditor(on, `${PROJECT}/`, { fails: { on: 'initialize', status: 500 } });
     const answer = await callTool($, 'CreateLevel');
     expect(answer.isError).toBe(true);
-    expect(answer.result).toContain('refused initialize with HTTP 500. the server broke Nothing was called.');
+    expect(answer.result).toContain('it answered initialize with HTTP 500: the server broke');
+    expect(answer.result).toContain('Nothing was called.');
     expect(ran()).toEqual([]);
+  });
+
+  test('the server failing on the call: the editor may have done it', async ($, on) => {
+    fakeEditor(on, `${PROJECT}/`, { fails: { on: 'CreateLevel', status: 500 } });
+    const answer = await callTool($, 'CreateLevel');
+    expect(answer.isError).toBe(true);
+    expect(answer.result).toContain('it answered tools/call with HTTP 500: the server broke');
+    expect(answer.result).toContain('The call was sent, so the editor may have done it: look before you repeat it.');
+  });
+
+  test('the call turned down with a 4xx: its own words, and no doubt about it', async ($, on) => {
+    fakeEditor(on, `${PROJECT}/`, { fails: { on: 'CreateLevel', status: 400 } });
+    const answer = await callTool($, 'CreateLevel');
+    expect(answer).toEqual({
+      result: `Error: The editor at ${EDITOR} refused tools/call with HTTP 400. the server broke`,
+      isError: true,
+    });
+  });
+
+  test('an error that holds only a picture still says that it is one', async ($, on) => {
+    fakeEditor(on, `${PROJECT}/`, { odd: { isError: true, content: [{ type: 'image', mimeType: 'image/png', data: PNG }] } });
+    expect(await callTool($, 'Odd')).toEqual({ result: 'Error: the editor gave no words with it', isError: true });
   });
 
   for (const [what, body, said] of [
@@ -296,7 +321,7 @@ describe('pictures', () => {
     expect(Object.keys(written)[0]?.endsWith('/Shots/20260102T030405000-1.jpg')).toBe(true);
   });
 
-  for (const mimeType of ['image/bmp', 'image/svg+xml', 'image/..\\..\\..\\Windows\\Temp\\x.bat'])
+  for (const mimeType of ['image/bmp', 'image/svg+xml', 'toString', 'image/..\\..\\..\\Windows\\Temp\\x.bat'])
     test(`neither saves nor shows a picture of the type ${mimeType}, and says so`, async ($, on) => {
       const { written } = fakeEditor(on, `${PROJECT}/`, { odd: { content: [{ type: 'image', mimeType, data: PNG }] } });
       const answer = await callTool($, 'Odd', { save_images_in: '/Shots' });
