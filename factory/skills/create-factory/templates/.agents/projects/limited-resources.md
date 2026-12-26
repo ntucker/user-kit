@@ -42,14 +42,15 @@ computer, or else a session that the thread starts from the cloud.
   queue (its `queue` tool would open a private file) and project memory don't reach it there, so
   they go through the coordinator. Once its PR is open it tells the coordinator, who has the PR
   watched from the cloud and passes on its reviews and checks. It asks the coordinator for each
-  change to the queue, which a thread in the cloud makes in its name.
+  change to the queue, which a thread in the cloud makes with the asking thread as the item's
+  thread.
 - **A thread in the cloud** keeps the queue, the PR, the reviews, decisions and landing. It starts
-  the session with `start_remote_control` in the folder `PROJECTS.md` gives, and calling that again
-  sends the session its next instructions. The session has no queue, project memory or PR events,
-  so give it the item's name there, its types, the brief, the branch, and to follow this file and
-  `AGENTS.md`. It reports the branch's commit before (at first, the one it branched from) and after
-  each push, and the thread fetches the branch and reviews that range in a checkout of the second
-  commit.
+  a session for the hands-on work with `start_remote_control` in the folder `PROJECTS.md` gives, and
+  calling that again sends the session its next instructions. The session has no queue, project
+  memory or PR events, so give it the item's name there, its types, the brief, the branch, and to
+  follow this file and `AGENTS.md`. It reports that its gate passed, and the branch's commit before
+  (at first, the one it branched from) and after each push; the thread fetches the branch and
+  reviews that range in a checkout of the second commit.
 
 1. Mark the item `running`, with `gate: waiting` if it needs a type. A thread in the cloud then
    starts its session.
