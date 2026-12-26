@@ -121,21 +121,23 @@ if ($Runner -gt 0) {
     if (!$Repository) { throw 'Name the repository: -Repository owner/name' }
     if (!$signedIn) { throw 'Sign in first: gh auth login' }
     if ((& $gh api "repos/$Repository" --jq .private) -ne 'true') { throw "$Repository is not private. A runner here would run any stranger's pull request." }
+    # not the repository's own `actions/runners/downloads`, which can be empty even for an admin
     # read as objects: PowerShell 5.1 drops the quotes that a filter for gh would need
-    $download = (& $gh api "repos/$Repository/actions/runners/downloads" | Out-String | ConvertFrom-Json) | ForEach-Object { $_ } | Where-Object { $_.os -eq 'win' -and $_.architecture -eq 'x64' }
-    if (!$download) { throw 'GitHub named no runner for Windows. Your account needs admin rights on the repository.' }
+    $download = (& $gh api repos/actions/runner/releases/latest | Out-String | ConvertFrom-Json).assets | Where-Object { $_.name -like 'actions-runner-win-x64-*.zip' }
+    if (!$download) { throw 'Got no runner for Windows from the latest release of https://github.com/actions/runner. If gh failed, it says why above.' }
     if (!$RunnerFolder) { $RunnerFolder = Join-Path (Split-Path $project -Qualifier) '\actions-runners' }
     $base = Join-Path $RunnerFolder ($Repository -replace '/', '-')
     New-Item -ItemType Directory $base -Force | Out-Null
-    $zip = Join-Path $base $download.filename
-    if (!(Test-Path $zip)) { $ProgressPreference = 'SilentlyContinue'; Invoke-WebRequest $download.download_url -OutFile $zip -UseBasicParsing }
-    if ((Get-FileHash $zip -Algorithm SHA256).Hash -ne $download.sha256_checksum) { Remove-Item $zip; throw 'The runner download does not match its checksum. Run this again.' }
+    $zip = Join-Path $base $download.name
+    if (!(Test-Path $zip)) { $ProgressPreference = 'SilentlyContinue'; Invoke-WebRequest $download.browser_download_url -OutFile $zip -UseBasicParsing }
+    if ("sha256:$((Get-FileHash $zip -Algorithm SHA256).Hash)" -ne $download.digest) { Remove-Item $zip; throw 'The runner download does not match its checksum. Run this again.' }
     foreach ($i in 1..$Runner) {
         $folder = Join-Path $base "$i"
         if (!(Test-Path "$folder\.runner")) {
             New-Item -ItemType Directory $folder -Force | Out-Null
             Expand-Archive $zip $folder -Force
             $token = & $gh api -X POST "repos/$Repository/actions/runners/registration-token" --jq .token
+            if ($LASTEXITCODE) { throw "GitHub gave no token to register a runner; gh says why above. It needs admin rights on $Repository." }
             & "$folder\config.cmd" --unattended --replace --url "https://github.com/$Repository" --token $token --name "$env:COMPUTERNAME-$i" --labels unreal | Out-Host
             if ($LASTEXITCODE) { throw "Runner $i could not be registered." }
         }
