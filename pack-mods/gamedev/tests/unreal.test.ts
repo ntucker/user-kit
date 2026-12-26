@@ -13,8 +13,10 @@ type Request = { method: string; params?: { name?: string; arguments?: Record<st
 type Sent = { http: string; headers: Record<string, string>; timeoutMs?: number; redirect?: string; request?: Request };
 type Options = {
   asEvents?: boolean;
-  /** The editor answers this method with a JSON-RPC error. */
-  refuses?: string;
+  /** The editor answers this method, or this tool, with a JSON-RPC error of this code, under this HTTP status. */
+  refuses?: { on: string; code: number; status?: number };
+  /** The editor's session can't be closed: that request gets no answer. */
+  keepsSession?: boolean;
   /** The editor answers this method, or this tool, with this HTTP status. */
   fails?: { on: string; status: number };
   /** The editor's reply to this tool has this body in place of JSON: '' for none. */
@@ -42,18 +44,26 @@ function fakeEditor(on: On, folder: unknown, options: Options = {}) {
           'mcp-session-id': 'session-1',
           'content-type': options.asEvents ? 'text/event-stream' : 'application/json',
         },
-        text: options.asEvents && text ? `event: message\ndata: ${text}\n\n` : text,
+        // The answer is the last event of a stream.
+        text: options.asEvents && text ? `event: message\ndata: {"jsonrpc":"2.0","method":"notifications/progress"}\n\nevent: message\ndata: ${text}\n\n` : text,
       },
     });
     const reply = (result?: unknown, error?: unknown) =>
       answer(result === undefined && error === undefined ? '' : JSON.stringify({ jsonrpc: '2.0', id: 1, result, error }));
     const words = (text: string) => reply({ content: [{ type: 'text', text }] });
-    if (!request) return answer('');
-    const fails = options.fails;
-    if (fails && [request.method, request.params?.arguments?.tool_name].includes(fails.on))
-      return answer('the server broke', fails.status);
-    if (options.refuses && request.method === options.refuses)
-      return reply(undefined, { code: -32603, message: 'the registry is rebuilding' });
+    if (!request) {
+      // The harness skips a hook that throws, so the request then has nothing beneath it and rejects.
+      if (options.keepsSession) throw new Error('ECONNRESET');
+      return answer('');
+    }
+    const asked = [request.method, request.params?.arguments?.tool_name];
+    const { fails, refuses } = options;
+    if (fails && asked.includes(fails.on)) return answer('the server broke', fails.status);
+    if (refuses && asked.includes(refuses.on))
+      return answer(
+        JSON.stringify({ jsonrpc: '2.0', id: 1, error: { code: refuses.code, message: 'the registry is rebuilding' } }),
+        refuses.status,
+      );
     if (request.method === 'initialize') return reply({ protocolVersion: '2025-03-26' });
     if (request.method === 'notifications/initialized') return reply();
     if (request.method === 'tools/list') return reply({ tools: [{ name: 'call_tool' }, { name: 'list_toolsets' }] });
@@ -77,7 +87,7 @@ function fakeEditor(on: On, folder: unknown, options: Options = {}) {
     written[e.path.replace(/\\/g, '/')] = (e as { base64?: string }).base64;
     return { value: undefined };
   });
-  on('clock.now', () => ({ value: Date.parse('2026-01-02T03:04:05Z') }));
+  on('clock.now', () => ({ value: Date.parse('2026-01-02T03:04:05.678Z') }));
   /** The tools the stand-in was asked to run, without the folder question. */
   const ran = () =>
     sent.map(one => one.request?.params?.arguments?.tool_name).filter(tool => tool && tool !== 'execute_python');
@@ -138,7 +148,15 @@ describe('a call that works', () => {
     const { sent } = fakeEditor(on, `${PROJECT}/`);
     await callTool($, 'CreateLevel');
     expect(new Set(sent.map(one => one.redirect))).toEqual(new Set(['manual']));
-    expect(sent.filter(one => one.http === 'POST').map(one => one.timeoutMs)).toEqual([60_000, 60_000, 60_000, 600_000]);
+    expect(sent.map(one => one.timeoutMs)).toEqual([60_000, 60_000, 60_000, 600_000, 5_000]);
+    sent.length = 0;
+    await unreal($, {});
+    expect(sent.map(one => one.timeoutMs)).toEqual([60_000, 60_000, 60_000, 60_000, 5_000]);
+  });
+
+  test('gives the answer also when the session can not be closed', async ($, on) => {
+    fakeEditor(on, `${PROJECT}/`, { keepsSession: true });
+    expect(await callTool($, 'CreateLevel')).toEqual({ result: '{"returnValue":true}' });
   });
 });
 
@@ -155,6 +173,22 @@ describe('whose editor it is', () => {
     expect((await callTool($, 'CreateLevel')).isError).toBeUndefined();
     expect(ran()).toEqual(['CreateLevel']);
   });
+
+  for (const mine of ['D:/Games/Mine/Mine.uproject', ' D:\\Games\\Mine\\ ', 'D:/Games//Mine/.', 'D:/Games/Theirs/../Mine'])
+    test(`takes the caller's own folder given as "${mine}"`, async ($, on) => {
+      const { ran } = fakeEditor(on, `${PROJECT}/`);
+      expect((await callTool($, 'CreateLevel', { project: mine })).isError).toBeUndefined();
+      expect(ran()).toEqual(['CreateLevel']);
+    });
+
+  for (const elsewhere of ['Mine', 'Games/Mine', './', 'D:Mine'])
+    test(`refuses the folder "${elsewhere}", which is no full path, without a request`, async ($, on) => {
+      const { sent } = fakeEditor(on, `${PROJECT}/`);
+      const answer = await unreal($, { project: elsewhere });
+      expect(answer.isError).toBe(true);
+      expect(answer.result).toContain('as a full path');
+      expect(sent).toEqual([]);
+    });
 
   for (const theirs of ['D:/Games/Theirs/', 'D:/Games/Mine-2/', 'D:/Games/', 'D:/Games/Mine/Sub/'])
     test(`refuses an editor that has ${theirs} open, and calls nothing`, async ($, on) => {
@@ -182,6 +216,7 @@ describe('whose editor it is', () => {
     'http://127.0.0.1:8000',
     'https://127.0.0.1:8000/mcp',
     'http://user@127.0.0.1:8000/mcp',
+    'ftp://example.com/http://127.0.0.1:8000/mcp',
   ])
     test(`refuses the address ${address} without a request`, async ($, on) => {
       const { sent } = fakeEditor(on, `${PROJECT}/`);
@@ -214,7 +249,7 @@ describe('what the caller is told when it goes wrong', () => {
       `No editor is listening at ${EDITOR}. Is it open? Its launcher prints the address. Nothing was called.`,
     );
     expect(unanswered(EDITOR, 'timed out', false)).toContain('It may be busy, hung or closed. Nothing was called.');
-    expect(unanswered(EDITOR, 'timed out', true)).toContain('the editor may have done it: look before you repeat it.');
+    expect(unanswered(EDITOR, 'timed out', true)).toContain('the editor may have done it, or part of it: look before you repeat it.');
   });
 
   test('no answer at all, before anything was called', async $ => {
@@ -226,7 +261,7 @@ describe('what the caller is told when it goes wrong', () => {
   });
 
   test("the editor's refusal of a request, also of the tool list", async ($, on) => {
-    fakeEditor(on, `${PROJECT}/`, { refuses: 'tools/list' });
+    fakeEditor(on, `${PROJECT}/`, { refuses: { on: 'tools/list', code: -32602 } });
     const answer = await unreal($, {});
     expect(answer).toEqual({
       result: 'Error: The editor refused tools/list: the registry is rebuilding Nothing was called.',
@@ -243,12 +278,55 @@ describe('what the caller is told when it goes wrong', () => {
     expect(ran()).toEqual([]);
   });
 
+  for (const on of ['notifications/initialized', 'execute_python', 'CreateLevel'])
+    test(`closes its session after ${on} failed`, async ($, hook) => {
+      const { sent } = fakeEditor(hook, `${PROJECT}/`, { fails: { on, status: 500 } });
+      expect((await callTool($, 'CreateLevel')).isError).toBe(true);
+      expect(sent.at(-1)?.http).toBe('DELETE');
+      expect(sent.at(-1)?.headers['mcp-session-id']).toBe('session-1');
+    });
+
+  // Unreal answers -32603 for a call that it cancelled partway, and under HTTP 400 for one that it would not start.
+  for (const [code, status] of [[-32603, 200], [-32603, 400], [-32000, 200]] as const)
+    test(`the editor's error ${code} on the call, under HTTP ${status}: its own words, and the editor may have done it`, async ($, on) => {
+      fakeEditor(on, `${PROJECT}/`, { refuses: { on: 'CreateLevel', code, status } });
+      expect(await callTool($, 'CreateLevel')).toEqual({
+        result:
+          'Error: The editor failed tools/call: the registry is rebuilding The call was sent, so the editor may have done it, or part of it: look before you repeat it.',
+        isError: true,
+      });
+    });
+
+  test('the same error before the call: its own words, and nothing was called', async ($, on) => {
+    fakeEditor(on, `${PROJECT}/`, { refuses: { on: 'initialize', code: -32603, status: 400 } });
+    expect(await callTool($, 'CreateLevel')).toEqual({
+      result: 'Error: The editor failed initialize: the registry is rebuilding Nothing was called.',
+      isError: true,
+    });
+  });
+
+  test('the call turned down with a JSON-RPC error: its own words, and no doubt about it', async ($, on) => {
+    fakeEditor(on, `${PROJECT}/`, { refuses: { on: 'CreateLevel', code: -32602, status: 400 } });
+    expect(await callTool($, 'CreateLevel')).toEqual({
+      result: 'Error: The editor refused tools/call: the registry is rebuilding',
+      isError: true,
+    });
+  });
+
+  for (const odd of [{ content: 'done' }, { content: [null] }])
+    test(`an answer in a shape that can't be read, ${JSON.stringify(odd)}: the editor may have done it`, async ($, on) => {
+      fakeEditor(on, `${PROJECT}/`, { odd });
+      const answer = await callTool($, 'Odd');
+      expect(answer.isError).toBe(true);
+      expect(answer.result).toContain('The call was sent, so the editor may have done it, or part of it: look before you repeat it.');
+    });
+
   test('the server failing on the call: the editor may have done it', async ($, on) => {
     fakeEditor(on, `${PROJECT}/`, { fails: { on: 'CreateLevel', status: 500 } });
     const answer = await callTool($, 'CreateLevel');
     expect(answer.isError).toBe(true);
     expect(answer.result).toContain('it answered tools/call with HTTP 500: the server broke');
-    expect(answer.result).toContain('The call was sent, so the editor may have done it: look before you repeat it.');
+    expect(answer.result).toContain('The call was sent, so the editor may have done it, or part of it: look before you repeat it.');
   });
 
   test('the call turned down with a 4xx: its own words, and no doubt about it', async ($, on) => {
@@ -262,7 +340,7 @@ describe('what the caller is told when it goes wrong', () => {
 
   test('an error that holds only a picture still says that it is one', async ($, on) => {
     fakeEditor(on, `${PROJECT}/`, { odd: { isError: true, content: [{ type: 'image', mimeType: 'image/png', data: PNG }] } });
-    expect(await callTool($, 'Odd')).toEqual({ result: 'Error: the editor gave no words with it', isError: true });
+    expect(await callTool($, 'Odd')).toEqual({ result: 'Error: The answer is a picture, with no words.', isError: true });
   });
 
   for (const [what, body, said] of [
@@ -275,7 +353,7 @@ describe('what the caller is told when it goes wrong', () => {
       const answer = await callTool($, 'CreateLevel');
       expect(answer.isError).toBe(true);
       expect(answer.result).toContain(said);
-      expect(answer.result).toContain('The call was sent, so the editor may have done it: look before you repeat it.');
+      expect(answer.result).toContain('The call was sent, so the editor may have done it, or part of it: look before you repeat it.');
     });
 
   test("the editor's own error", async ($, on) => {
@@ -294,7 +372,7 @@ describe('what the caller is told when it goes wrong', () => {
 
 describe('pictures', () => {
   // The host makes the folder a full path in its own way, so only the end of each name is compared.
-  const SHOT = '/Shots/20260102T030405000-1.png';
+  const SHOT = '/Shots/20260102T030405678-1.png';
 
   test('saves a picture where asked and names the file, to the millisecond', async ($, on) => {
     const { written } = fakeEditor(on, `${PROJECT}/`);
@@ -315,11 +393,18 @@ describe('pictures', () => {
     expect((answer.content as { type: string }[]).map(block => block.type)).toEqual(['text', 'image']);
   });
 
-  test('ends a JPEG file in .jpg', async ($, on) => {
-    const { written } = fakeEditor(on, `${PROJECT}/`, { odd: { content: [{ type: 'image', mimeType: 'image/jpeg', data: PNG }] } });
-    await callTool($, 'Odd', { save_images_in: '/Shots' });
-    expect(Object.keys(written)[0]?.endsWith('/Shots/20260102T030405000-1.jpg')).toBe(true);
-  });
+  for (const [kind, ending] of [['jpeg', 'jpg'], ['gif', 'gif'], ['webp', 'webp']] as const)
+    test(`shows a ${kind} picture and saves it as .${ending}, and gives a picture alone a word`, async ($, on) => {
+      const { written } = fakeEditor(on, `${PROJECT}/`, { odd: { content: [{ type: 'image', mimeType: `image/${kind}`, data: PNG }] } });
+      const shown = await callTool($, 'Odd');
+      expect(shown.result).toBe('The answer is a picture, with no words.');
+      expect(shown.content).toEqual([
+        { type: 'text', text: shown.result },
+        { type: 'image', source: { type: 'base64', media_type: `image/${kind}`, data: PNG } },
+      ]);
+      await callTool($, 'Odd', { save_images_in: '/Shots' });
+      expect(Object.keys(written)[0]?.endsWith(`/Shots/20260102T030405678-1.${ending}`)).toBe(true);
+    });
 
   for (const mimeType of ['image/bmp', 'image/svg+xml', 'toString', 'image/..\\..\\..\\Windows\\Temp\\x.bat'])
     test(`neither saves nor shows a picture of the type ${mimeType}, and says so`, async ($, on) => {
