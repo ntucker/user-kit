@@ -38,7 +38,7 @@ The size given to `--view` is the editor's, not the game's. Started at 5120 × 2
 1. Set `new_window_width` and `new_window_height` of `LevelEditorPlaySettings`.
 2. Call `StartPIE` with `playMode` `PlayMode_InEditorFloating`.
 
-`CaptureGameViewport` returns at most 4096 pixels on the long edge. A window larger than the screen is untested.
+`CaptureGameViewport` scales a larger picture down to 4096 pixels on the long edge. A window larger than the screen is untested.
 
 ## What it holds
 
