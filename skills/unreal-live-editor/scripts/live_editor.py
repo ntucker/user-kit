@@ -18,6 +18,9 @@ command set up (~/.factory-computer), the editor starts through it once its memo
 close for another job that needs the memory, but only when nobody uses it. Its state and logs are in
 Saved/LiveEditor. `watch`, `opening` and `reclaim` are for that process and for `computer`, not for you.
 
+A project with a job guard of its own (Tools/checks/guard.py) opens its editors with its own launcher.
+There this script opens none, and it sees no editor that it did not open.
+
 Exits with 0, with 1 and the reason on stderr, or with 2 for wrong arguments. For Unreal 5.9 on Windows. Python 3.9 or later, standard library only.
 """
 
@@ -59,6 +62,11 @@ NO_VIEW_MIB = 4096  # reserved when it draws nothing, where a small project peak
 # a server that every editor on the computer shares, though one of them started it
 FOR_ALL = ("zenserver.exe",)
 BUSY = "another `start` is at work in this checkout, or its editor is just closing"
+OWN_GUARD = "Tools/checks/guard.py"  # beside the project file: where a game's checks find the guard its computer already had
+ELSEWHERE = (
+    f"this project has a job guard of its own ({OWN_GUARD}), and this script can't open an editor through it. "
+    "Use the project's own launcher for live editors, from opening to closing: this script sees no editor that it did not open"
+)
 SHARED = Path(os.environ.get("COMPUTER_HOME") or Path.home() / ".factory-computer")
 THIS = [sys.executable, str(Path(__file__).resolve())]
 
@@ -266,8 +274,13 @@ class Place:
         state = self.state()
         if state.get("ready") and alive(state.get("pid"), state.get("started")):
             return state
+        if self.has_own_guard():
+            raise Failed(ELSEWHERE)
         ended = self.told.read_text() if self.told.exists() else ""
         raise Failed(f"no live editor is ready for this checkout; use `start`. {ended}".strip())
+
+    def has_own_guard(self) -> bool:
+        return (self.project.parent / OWN_GUARD).is_file()
 
     def port(self) -> int:
         """The same for one checkout every time, so a saved address stays right."""
@@ -548,6 +561,8 @@ def leave_running(command: list[str], folder: Path, log: Path) -> subprocess.Pop
 
 
 def start(place: Place, args: argparse.Namespace) -> str:
+    if place.has_own_guard():  # that guard would not know of the editor's memory, nor hold the compiler while it starts
+        raise Failed(ELSEWHERE)
     # The lock ends with this command. Should it be cut off, `starting` names what it left behind, and the
     # watcher holds a lock of its own for as long as it lives.
     with lock(place.folder / "start.lock", BUSY):

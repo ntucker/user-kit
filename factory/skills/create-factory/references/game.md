@@ -38,7 +38,7 @@ They need `computer run`, from the `factory` plugin on that computer, or the gam
 
 Beyond what every factory's `AGENTS.md` has, it carries the choices above that later work must keep, and these:
 
-- For making and judging the game, use the skills of user-kit's game pack, `user-kit-gamedev:<name>`.
+- For making and judging the game, use the skills of user-kit's game pack, `user-kit-gamedev:<name>`. Where the game has its own tool for a job, use it, and read the skill for how the job behaves.
 - Read the installed engine's own source and headers before using an engine API: it changes with every release.
 - What a placeholder may be here, and the budget for paid generation, with who to ask beyond it.
 - Never run a normal build of a checkout while its own editor is open.
@@ -53,7 +53,7 @@ In the repository's own copies, since the shared text fits an app:
 - `.agents/projects/setup.md`: before "Limited resources", which needs what it installs, add the step "Do Project setup in [Game process](game.md)", and number the steps again.
 - `Tools/checks/game.json`: how Unreal must be started for the game's tests.
 - `Tools/restore.py`, only when the game needs something that is not in git, such as a licensed plugin: makes it again. Every check runs it in the checkout, after deleting what git does not track. It must not write into the `Binaries`, `Intermediate` or `DerivedDataCache` beside a `.uproject` or `.uplugin` that git tracks: a clean keeps those.
-- `Tools/checks/guard.py`, only when that computer already has another guard, a script that makes heavy jobs wait for room: starts the checks' jobs through that guard, as the top of `Tools/checks/unreal.py` describes. Then, in `.agents/projects/`, make `limited-resources.md` and the "Limited resources" step of `setup.md` name that guard instead of the `computer` command.
+- `Tools/checks/guard.py`, only when that computer already has another guard, a script that makes heavy jobs wait for room: starts the checks' jobs through that guard, as the top of `Tools/checks/unreal.py` describes. Then `AGENTS.md` says how a heavy command and an editor start through that guard, which `.agents/projects/limited-resources.md` relies on, and the "Limited resources" step of `setup.md` loses its check of `computer status`.
 - `docs/contributing-with-claude.md`: the same pack in the setup script.
 
 ## In the pull request

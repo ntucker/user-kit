@@ -5,6 +5,8 @@ description: "Make a game fast and prove it. Use when a game or scene runs slowl
 
 # Game performance
 
+Where the project has its own tool for profiling or for comparing two builds, use it. This skill then says what its numbers are worth.
+
 ## Budget in milliseconds
 
 Give the target as milliseconds per frame, on named hardware, at a named resolution.

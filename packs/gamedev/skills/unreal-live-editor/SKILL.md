@@ -5,7 +5,7 @@ description: "Open, connect to, live-compile into, and close your own running Un
 
 # Your own live Unreal editor
 
-Assumes Unreal 5.9 on Windows with the `ModelContextProtocol` and toolset plugins enabled in the project. If the project or the computer has its own launcher for live editors, use that: it also knows what else is running there.
+Assumes Unreal 5.9 on Windows with the `ModelContextProtocol` and toolset plugins enabled in the project. If the project or the computer has its own launcher for live editors, use that from opening to closing, and reach its editor the way the project says: it knows what else is running there, and `live_editor.py` sees only an editor that it opened. What this page says the script does may not hold for that launcher. Unless it says that it saves, save before you compile into its editor or close it.
 
 Work inside an open editor costs seconds; a package for every look costs minutes. Measured in one game (RTX 5090 class):
 
