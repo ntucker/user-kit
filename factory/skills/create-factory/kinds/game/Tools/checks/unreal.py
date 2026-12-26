@@ -46,6 +46,7 @@ OWN_GUARD = Path(__file__).with_name("guard.py")
 COMPUTER = Path(os.environ.get("COMPUTER_HOME") or Path.home() / ".factory-computer") / "computer.py"
 START_UP = 60  # minutes a game may need before its scenario begins: the first run compiles all shaders
 TEST_MINUTES = 60
+CLOSING = 120  # seconds the programs of a cancelled run may take to close, and until then they keep their files
 TOO_LONG = 124  # what the guard exits with when it ended a command
 # a test's whole path, as the macros of Unreal's automation tests and specs take it
 TEST = re.compile(r'\b(?:IMPLEMENT_\w*AUTOMATION_TEST\w*|(?:BEGIN_)?DEFINE_SPEC)\s*\([^;")]*"([^".\n][^"\n]*[^".\n])"')
@@ -119,8 +120,11 @@ def clean(project: Path) -> None:
     owners = {PurePosixPath("/", path).parent for path in git_files(project, "--", "*.uproject", "*.uplugin")}
     literal = [re.sub(r"([][*?])", r"\\\1", str(owner)).rstrip("/") for owner in sorted(owners)]  # git reads a pattern
     caches = [f"--exclude={owner}/{cache}" for owner in literal for cache in ("Intermediate", "Binaries", "DerivedDataCache")]
-    if subprocess.run(["git", "clean", "-ffdx", "--quiet", *caches], cwd=project).returncode:
-        raise Failed("git clean could not delete everything: a program may still use a file")
+    end = time.monotonic() + CLOSING
+    while subprocess.run(["git", "clean", "-ffdx", "--quiet", *caches], cwd=project).returncode:
+        if time.monotonic() > end:
+            raise Failed("git clean could not delete everything: a program may still use a file")
+        time.sleep(5)
     restore = project / "Tools/restore.py"
     if not restore.is_file():
         return
@@ -144,7 +148,9 @@ def build(uproject: Path, engine: Path, out: Path, game_target: bool) -> None:
         log = out / f"build-{target}.log"
         command = [engine / "Engine/Build/BatchFiles/Build.bat", target, "Win64", "Development", f"-Project={uproject}", "-WaitMutex", "-NoHotReloadFromIDE"]
         if run("compile", command, uproject.parent, log, 120):
-            raise Failed(f"{target} does not compile:\n{tail(log)}")
+            # the compiler goes on with other files after an error, so the error can be far from the log's end
+            errors = [line for line in log.read_text(encoding="utf-8", errors="replace").splitlines() if re.search(r"\berror\b", line, re.I)]
+            raise Failed("\n".join([f"{target} does not compile:", *errors[:40], "The log's end:", tail(log)]))
 
 
 def read_object(path: Path, writer: str) -> dict:
