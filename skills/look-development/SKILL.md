@@ -27,7 +27,7 @@ Vary place, season, time of day, weather, and the mix of states, and keep what h
 
 ## 4. Judge it in motion, beside the references
 
-Compare the moving game with the references at the player's size, with different inputs, views, and characters or vehicles.
+Compare the moving game with the references, with different inputs, views, and characters or vehicles.
 
 | What you see | Usual cause |
 |---|---|
@@ -42,7 +42,7 @@ Fix the cause, with a reference for that exact case, before tuning more.
 ## What a picture can prove
 
 - A still can't show shimmer, popping, lag, or whether an effect distracts at speed.
-- A small capture shows where things are, at fewer tokens. It adds noise and loses detail, so it can't settle a look. Fine detail needs a crop at full resolution.
+- A small capture shows where things are, at fewer tokens. It adds noise and loses detail, so it can't settle fidelity. Fine detail needs a crop at full resolution.
 - A before-and-after pair needs the same camera, moment, exposure, and settings.
 - An agent can say how a capture differs from its reference. Whether a look is exciting is the person's call: show the evidence and say what you are unsure of.
 

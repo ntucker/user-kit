@@ -383,6 +383,8 @@ class LiveEditor(unittest.TestCase):
         self.assertFalse((self.checkout / "Saved/LiveEditor/ended.txt").exists(), "the warning outlived the save that worked")
 
     def test_a_hung_editor_is_ended_and_its_log_kept(self):
+        # in half a second, two ticks of Windows' processor clock already look like work
+        self.environment["LIVE_EDITOR_MINUTE"] = "2"
         self.start()
         said = self.run_it("call", "Any", "Hang", fails=True)
         self.assertIn("The last editor hung", said)
