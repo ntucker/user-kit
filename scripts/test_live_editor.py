@@ -168,12 +168,10 @@ class LiveEditor(unittest.TestCase):
     def test_a_project_with_its_own_guard_is_left_to_its_own_launcher(self):
         guard = self.checkout / "Tools/checks/guard.py"
         guard.parent.mkdir(parents=True)
-        self.start()  # one that this script opened before the guard came stays its own
         guard.write_text("")
-        self.assertIn("Already open", self.start())
-        self.assertIn("Saved and closed", self.run_it("stop"))
         for command in (("start", "--editor", str(self.editor)), ("call",), ("compile",), ("stop",), ("stop", "--lose-unsaved")):
             self.assertIn("the project's own launcher", self.run_it(*command, fails=True))
+        self.assertFalse((self.checkout / "Saved/LiveEditor/state.json").exists())
 
     def test_an_editor_that_fails_to_start_is_reported(self):
         said = self.run_it("start", "--editor", str(self.editor), "--", "-FailToStart", fails=True)

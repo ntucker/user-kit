@@ -563,6 +563,8 @@ def leave_running(command: list[str], folder: Path, log: Path) -> subprocess.Pop
 
 
 def start(place: Place, args: argparse.Namespace) -> str:
+    if place.has_own_guard():  # that guard would not know of the editor's memory, nor hold the compiler while it starts
+        raise Failed(ELSEWHERE)
     # The lock ends with this command. Should it be cut off, `starting` names what it left behind, and the
     # watcher holds a lock of its own for as long as it lives.
     with lock(place.folder / "start.lock", BUSY):
@@ -596,8 +598,6 @@ def start_alone(place: Place, args: argparse.Namespace) -> str:
             raise Failed("the last editor is still open and doesn't answer. `stop --lose-unsaved` ends it") from None
     elif state.get("ready"):  # a watcher that ends by itself takes this back
         print("The last editor and its watcher were ended from outside. Unsaved work since its last save is lost.", file=sys.stderr, flush=True)
-    if place.has_own_guard():  # that guard would not know of a new editor's memory, nor hold the compiler while it starts
-        raise Failed(ELSEWHERE)
     args.view = args.view or VIEW
     port = args.port or place.port()
     with socket.socket() as probe:
