@@ -46,12 +46,13 @@ function fakeEditor(on: On, folder: string, options: Options = {}) {
       };
     };
     const words = (text: string) => reply({ content: [{ type: 'text', text }] });
-    if (request.method === options.refuses) return reply(undefined, { code: -32603, message: 'the registry is rebuilding' });
+    if (options.refuses && request.method === options.refuses)
+      return reply(undefined, { code: -32603, message: 'the registry is rebuilding' });
     if (request.method === 'initialize') return reply({ protocolVersion: '2025-03-26' });
     if (request.method === 'notifications/initialized') return reply();
     if (request.method === 'tools/list') return reply({ tools: [{ name: 'call_tool' }, { name: 'list_toolsets' }] });
     const called = request.params?.arguments?.tool_name;
-    if (called === options.isSilentOn) return reply();
+    if (options.isSilentOn && called === options.isSilentOn) return reply();
     if (called === 'execute_python') return words(JSON.stringify({ returnValue: folder }));
     if (called === 'Capture')
       return reply({
@@ -97,8 +98,8 @@ describe('tool unreal', () => {
 
   test('asks which folder is open on every call, and follows no redirect', async ($, on) => {
     const { requests, redirects } = fakeEditor(on, `${PROJECT}/`);
-    await unreal($, { name: 'list_toolsets' });
-    await unreal($, { name: 'list_toolsets' });
+    for (const ran of [await unreal($, { name: 'list_toolsets' }), await unreal($, { name: 'list_toolsets' })])
+      expect(ran).toEqual({ result: '{"returnValue":true}' });
     expect(requests.filter(request => request.params?.arguments?.tool_name === 'execute_python').length).toBe(2);
     expect(new Set(redirects)).toEqual(new Set(['manual']));
   });
