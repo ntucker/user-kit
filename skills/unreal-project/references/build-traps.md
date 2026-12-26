@@ -2,7 +2,7 @@
 
 Contents: [Compiler](#compiler) · [Cook and package](#cook-and-package) · [Automation tests](#automation-tests) · [Headless runs](#headless-runs) · [Pipelines and first-use hitches](#pipelines-and-first-use-hitches)
 
-Seen in UE 5.9 on Windows unless noted.
+Seen in UE 5.9 on Windows unless noted. Where the project has its own command for a build, a package, or a test run, use it: the command lines here are Unreal's own, and the traps hold under either.
 
 ## Compiler
 

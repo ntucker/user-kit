@@ -5,8 +5,8 @@ What a game changes in how work is done and proven. For anything on the resource
 
 ## Daily work
 
-- Work in one open editor of your own: edit, compile into it, look, repeat. A PR never needs a
-  package.
+- Work in one open editor of your own: edit, compile into it, look, repeat. Package only where
+  this repository's guides call for one.
 - Show the person what you already have on screen. Start nothing only to make a picture for them.
 - A stand-in for an asset or effect is an asset of its own, with a text file `<asset>.placeholder.txt`
   beside it that says what it stands for. Queue the finished one, waiting on your PR, and name that
@@ -17,7 +17,7 @@ What a game changes in how work is done and proven. For anything on the resource
 The required check `Game` compiles the PR on the resource computer, tests it, and captures the scenarios
 that its description names:
 
-    Scenarios: start-line, night-flight
+    Scenarios: <name>, <name>
 
 Name each scenario that shows the change, and add one (`Scenarios/<name>.json`) when none does. When
 nothing could be seen or heard, write `Scenarios: none (<reason>)`.
@@ -74,8 +74,7 @@ The coordinator does these once, where [Project setup](setup.md) says:
 
 1. Ask the person to allow the resource computer's folder for sessions without a prompt, and to allow
    `*.blob.core.windows.net` in the cloud environment, where GitHub keeps run artifacts.
-2. In a worker, confirm that the `user-kit-gamedev:` skills load, as setup.md does for the web pack, which a
-   game can turn off.
+2. In a worker, confirm that the `user-kit-gamedev:` skills load.
 3. In a session on the resource computer, run `Tools/setup_game_computer.ps1` and go through what is
    missing with the person. Then, unless the game has its own guard (`Tools/checks/guard.py`), set up
    the `computer` command and have the person confirm its places. Set up the runners last, once the person is
