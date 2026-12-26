@@ -33,15 +33,16 @@ jobs:
           report=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=night-report&per_page=100" --jq '.artifacts | max_by(.created_at) | "\(.workflow_run.head_sha) \(.created_at)"')
           read -r private branch <<< "$repository"
           read -r commit day <<< "$report"
+          # before the first report, the week counts from the day this workflow was added
+          if [ "$day" = null ]; then day=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/game-night.yml" --jq .created_at); fi
           week_ago=$(date -u -d '7 days ago' +%Y-%m-%dT%H:%M:%SZ)
           # A runner on a person's computer is for private repositories only, and another branch would replace
           # the packages that later nights compare with.
           run=false; whenever=$BY_HAND
           if [ "$private" = true ] && [ "$GITHUB_REF_NAME" = "$branch" ]; then
             if [ "$BY_HAND" = true ] || [ "$commit" != "$GITHUB_SHA" ]; then run=true; fi
-            # After a week without a report it no longer waits for a free computer. Nor does the first night,
-            # which has no report to count the week from.
-            if [ "$day" = null ] || [[ "$day" < "$week_ago" ]]; then whenever=true; fi
+            # after a week without a report, it no longer waits for a free computer
+            if [[ "$day" < "$week_ago" ]]; then whenever=true; fi
           fi
           echo "run=$run" | tee -a "$GITHUB_OUTPUT"
           echo "whenever=$whenever" | tee -a "$GITHUB_OUTPUT"
