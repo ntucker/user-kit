@@ -30,7 +30,7 @@ jobs:
           # each answer on a line of its own, so that a request that failed ends the step
           repository=$(gh api "repos/$GITHUB_REPOSITORY" --jq '"\(.private) \(.default_branch)"')
           # the newest report, also of a night that failed: its commit needs no second night
-          report=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=night-report&per_page=1" --jq '.artifacts[0] | "\(.workflow_run.head_sha) \(.created_at)"')
+          report=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=night-report&per_page=100" --jq '.artifacts | max_by(.created_at) | "\(.workflow_run.head_sha) \(.created_at)"')
           read -r private branch <<< "$repository"
           read -r commit day <<< "$report"
           week_ago=$(date -u -d '7 days ago' +%Y-%m-%dT%H:%M:%SZ)
@@ -39,7 +39,8 @@ jobs:
           run=false; whenever=$BY_HAND
           if [ "$private" = true ] && [ "$GITHUB_REF_NAME" = "$branch" ]; then
             if [ "$BY_HAND" = true ] || [ "$commit" != "$GITHUB_SHA" ]; then run=true; fi
-            # after a week without a report, it no longer waits for a free computer
+            # After a week without a report it no longer waits for a free computer. Nor does the first night,
+            # which has no report to count the week from.
             if [ "$day" = null ] || [[ "$day" < "$week_ago" ]]; then whenever=true; fi
           fi
           echo "run=$run" | tee -a "$GITHUB_OUTPUT"

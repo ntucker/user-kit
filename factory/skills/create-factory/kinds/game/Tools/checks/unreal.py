@@ -101,7 +101,7 @@ def guarded(kind: str, minutes: float, command: list, *options: str) -> list[str
 def idle() -> bool:
     code = subprocess.run(guard_command("idle"), stdout=sys.stderr).returncode  # what it says is not this command's answer
     if code not in (0, GAVE_UP):
-        raise Failed(f"the guard ended with {code} when asked whether the computer is in use")
+        raise Failed(f"the guard ended with {code} when asked `idle`, which a guard older than these checks cannot answer")
     return code == 0
 
 
