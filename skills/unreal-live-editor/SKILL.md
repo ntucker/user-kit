@@ -48,9 +48,9 @@ A computer that several agents share may have the factory plugin's `computer` co
 
 ## Compile into it
 
-`live_editor.py compile` saves, because a live compile can crash the editor, then compiles and reports the compiler's output. If something can't be saved, it compiles nothing and names it. Starting a game through `call` does the same.
+`live_editor.py compile` saves, then compiles and reports the compiler's output. If something can't be saved, it compiles nothing and names it. Starting a game through `call` does the same.
 
-- The first one turns Live Coding on. From then until the editor closes, no other checkout on that engine install can build its editor or a package, unless the computer is set up to allow it. Skill "unreal-project" has the setting.
+- The first one turns Live Coding on. From then until the editor closes, a build of another checkout on that engine install needs a flag, or a setting of the computer that also covers packages. Skill "unreal-project" has both.
 - It suits function bodies, and headers in most cases. Constructors, default values of objects that already exist, new modules, and build-rule changes need a restart. New source files are untested here.
 - The change lives only in the running editor. Build normally after closing it, or the next editor opens with the old code and no warning.
 - Unreal warns that a package can fail if an asset was saved with a type changed this way. A normal build and a reload of the asset settle it.

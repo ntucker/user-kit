@@ -8,8 +8,7 @@ What a game changes in how work is done and proven. For anything on the resource
 - Work in one open editor of your own: edit, compile into it, look, repeat. A PR never needs a
   package.
 - Show the person what you already have on screen. Start nothing only to make a picture for them.
-- Judge a look in motion, at the size `GOALS.md` says the game is played. Answer any other question with
-  the cheapest run that can, often one that draws nothing.
+- Judge a look in motion, at the size `GOALS.md` says the game is played.
 - A stand-in for an asset or effect is an asset of its own, with a text file `<asset>.placeholder.txt`
   beside it that says what it stands for. Queue the finished one, waiting on your PR, and name that
   item in the file. `python Tools/checks/placeholders.py --release` fails while any is left.
