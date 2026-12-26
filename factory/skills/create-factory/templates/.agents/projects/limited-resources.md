@@ -17,15 +17,16 @@ The rest of this page is about the computer. Several projects may share it, so e
 through its `computer` command (`~/.factory-computer/computer`; `computer --help` explains it). There an
 item is `<owner>/<repository>/<item number>`, spelled the same every time.
 
-If the repository has a guard of its own (`Tools/checks/guard.py`, in a game whose computer already had
-one), its work does not go through the `computer` command. That guard makes each heavy job wait for room,
-so an item holds no place there, whatever types it needs:
+If the repository has a guard of its own (`Tools/checks/guard.py`), its work on the computer does not go
+through the `computer` command. That guard makes each heavy job wait for room, so an item holds no place
+there, whatever types it needs. On this page, then:
 
 - Set no `gate`, and skip `computer gate`, `computer status`, `computer release` and "A place without
   work".
-- Start each heavy command, and an editor, the way `AGENTS.md` says, which goes through that guard.
-- Where a step waits until `computer status` shows no job of the item, wait until nothing that was
-  started in the item's worktree still runs or waits.
+- In place of `computer run`, start a heavy command or an editor the way `AGENTS.md` says, which takes
+  that guard.
+- In place of waiting until `computer status` shows no job of the item, wait until nothing started from
+  the item's worktree still runs or waits for room.
 
 ## Starting one
 

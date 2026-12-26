@@ -64,8 +64,8 @@ FOR_ALL = ("zenserver.exe",)
 BUSY = "another `start` is at work in this checkout, or its editor is just closing"
 OWN_GUARD = "Tools/checks/guard.py"  # beside the project file: where a game's checks find the guard its computer already had
 ELSEWHERE = (
-    f"this project has a job guard of its own ({OWN_GUARD}), and this script can't open an editor through it. "
-    "Use the project's own launcher for live editors, from opening to closing: this script sees no editor that it did not open"
+    f"this project has a job guard of its own ({OWN_GUARD}). This script can't open an editor through it, and sees "
+    "no editor that the project's own launcher opened. Open, call, compile into and close the editor the way the project's guides say"
 )
 SHARED = Path(os.environ.get("COMPUTER_HOME") or Path.home() / ".factory-computer")
 THIS = [sys.executable, str(Path(__file__).resolve())]

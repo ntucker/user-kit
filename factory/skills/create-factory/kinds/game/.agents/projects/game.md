@@ -5,8 +5,8 @@ What a game changes in how work is done and proven. For anything on the resource
 
 ## Daily work
 
-- Work in one open editor of your own: edit, compile into it, look, repeat. Package only for what
-  this repository's guides say needs a package.
+- Work in one open editor of your own: edit, compile into it, look, repeat. Package only where
+  this repository's guides call for one.
 - Show the person what you already have on screen. Start nothing only to make a picture for them.
 - A stand-in for an asset or effect is an asset of its own, with a text file `<asset>.placeholder.txt`
   beside it that says what it stands for. Queue the finished one, waiting on your PR, and name that

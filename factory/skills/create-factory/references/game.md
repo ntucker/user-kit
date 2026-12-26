@@ -38,7 +38,7 @@ They need `computer run`, from the `factory` plugin on that computer, or the gam
 
 Beyond what every factory's `AGENTS.md` has, it carries the choices above that later work must keep, and these:
 
-- For making and judging the game, use the skills of user-kit's game pack, `user-kit-gamedev:<name>`. Where the game has its own tool for a job, use it, and read the skill for how the job behaves.
+- For making and judging the game, use the skills of user-kit's game pack, `user-kit-gamedev:<name>`. A tool of the game's own for a job, such as a launcher for live editors, is named here and comes before the command a skill gives for that job; the skill still says how the job behaves.
 - Read the installed engine's own source and headers before using an engine API: it changes with every release.
 - What a placeholder may be here, and the budget for paid generation, with who to ask beyond it.
 - Never run a normal build of a checkout while its own editor is open.
