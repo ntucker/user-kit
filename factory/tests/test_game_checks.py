@@ -434,27 +434,24 @@ class UnrealTest(unittest.TestCase):
         self.assertTrue(report["failed"])
 
     def test_a_night_starts_for_the_person_or_for_a_commit_without_a_report(self):
-        with mock.patch.object(unreal, "idle", return_value=False) as asked:
-            self.assertTrue(night.may_start("now", reported=True), "the person started it")
-            self.assertFalse(night.may_start("overdue", reported=True), "GitHub deleted the report, and the branch did not change")
-            self.assertTrue(night.may_start("overdue", reported=False), "a week without a report")
-            asked.assert_not_called()
-            self.assertFalse(night.may_start("free", reported=False), "someone uses the computer")
-            asked.return_value = True
-            self.assertTrue(night.may_start("free", reported=False))
-            self.assertFalse(night.may_start("free", reported=True))
-
-    def test_the_computer_knows_a_reported_commit_after_github_deleted_the_report(self):
-        project = self.project()
+        """GitHub deletes a report after some days, so the computer notes which commit had one."""
+        project, builds = self.project(), self.folder / "b"
 
         def night_py(*options):
-            return subprocess.run([sys.executable, CHECKS / "night.py", "--project", project, "--builds", self.folder / "b", *options], check=True, capture_output=True, text=True).stdout
+            return subprocess.run([sys.executable, CHECKS / "night.py", "--project", project, "--builds", builds, *options], check=True, capture_output=True, text=True).stdout
 
-        self.assertEqual(night_py("--may-start", "overdue"), "start=true\n", "no night has reported, or one broke before GitHub had its report")
-        night_py("--reported")
-        self.assertEqual(night_py("--may-start", "overdue"), "start=false\n")
+        with mock.patch.object(unreal, "idle", return_value=False) as asked:
+            self.assertTrue(night.may_start("overdue", project, builds), "no night has reported, or one broke before GitHub had its report")
+            asked.assert_not_called()
+            self.assertFalse(night.may_start("free", project, builds), "someone uses the computer")
+            asked.return_value = True
+            self.assertTrue(night.may_start("free", project, builds))
+            night_py("--reported")
+            self.assertFalse(night.may_start("free", project, builds))
+        self.assertEqual(night_py("--may-start", "overdue"), "start=false\n", "a week has passed, but the branch did not change")
         git(project, "commit", "-qm", "next", "--allow-empty")
         self.assertEqual(night_py("--may-start", "overdue"), "start=true\n", "a new commit needs its own night")
+        self.assertTrue(night.may_start("now", self.folder / "no checkout", builds), "the person started it, so nothing is looked up")
 
     def test_a_games_own_guard_takes_the_place_of_the_computer_command(self):
         with mock.patch.object(unreal, "OWN_GUARD", self.folder / "guard.py"):

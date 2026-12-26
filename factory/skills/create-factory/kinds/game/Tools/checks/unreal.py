@@ -19,7 +19,7 @@ room came up, and with 124 when it ended the command at the limit, which counts 
 Kind `measure`, the night run's speed comparison, has the computer to itself, except for the jobs its own command starts.
 With `--alone`, it exits with 76 when a person used the computer meanwhile.
 `python guard.py idle` exits with 0 when nobody uses the computer, neither a person nor a session, and with 75
-otherwise. `idle` here prints that as `idle=true` or `idle=false`.
+otherwise.
 
 A scenario is `Scenarios/<name>.json`: {"size": [width, height], "minutes": <longest it may run>}.
 The game plays it when started with `-Scenario=<name> -CaptureDir=<folder>`: it runs at a fixed step

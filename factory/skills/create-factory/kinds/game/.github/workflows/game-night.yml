@@ -19,7 +19,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
-      start: ${{ steps.look.outputs.start }}
+      when: ${{ steps.look.outputs.when }}
     steps:
       - id: look
         env:
@@ -37,19 +37,19 @@ jobs:
           week_ago=$(date -u -d '7 days ago' +%Y-%m-%dT%H:%M:%SZ)
           # A runner on a person's computer is for private repositories only, and another branch would replace
           # the packages that later nights compare with.
-          start=
+          when=
           if [ "$private" = true ] && [ "$GITHUB_REF_NAME" = "$branch" ]; then
-            if [ "$BY_HAND" = true ]; then start=now
-            elif [ "$commit" = "$GITHUB_SHA" ]; then start=
+            if [ "$BY_HAND" = true ]; then when=now
+            elif [ "$commit" = "$GITHUB_SHA" ]; then when=
             # after a week without a report, it no longer waits for a free computer
-            elif [[ "$day" < "$week_ago" ]]; then start=overdue
-            else start=free; fi
+            elif [[ "$day" < "$week_ago" ]]; then when=overdue
+            else when=free; fi
           fi
-          echo "start=$start" | tee -a "$GITHUB_OUTPUT"
+          echo "when=$when" | tee -a "$GITHUB_OUTPUT"
 
   night:
     needs: due
-    if: needs.due.outputs.start != ''
+    if: needs.due.outputs.when != ''
     runs-on: [self-hosted, windows, unreal]
     timeout-minutes: 720
     defaults:
@@ -60,11 +60,13 @@ jobs:
       # its night, which GitHub forgets when it deletes the report, and whether anybody uses the computer.
       # One folder is enough for that. Git adds the files at the top, the project file among them.
       - uses: actions/checkout@v6
+        timeout-minutes: 10
         with:
           sparse-checkout: Tools/checks
           path: checks
       - id: may
-        run: python checks/Tools/checks/night.py --project checks --may-start ${{ needs.due.outputs.start }} | Tee-Object $env:GITHUB_OUTPUT -Append
+        timeout-minutes: 10
+        run: python checks/Tools/checks/night.py --project checks --may-start ${{ needs.due.outputs.when }} | Tee-Object $env:GITHUB_OUTPUT -Append
       - uses: actions/checkout@v6
         if: steps.may.outputs.start == 'true'
         with:

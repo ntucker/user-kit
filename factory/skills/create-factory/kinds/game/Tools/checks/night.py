@@ -270,10 +270,19 @@ def builds_of(project: Path, builds: Path) -> Path:
     return folder
 
 
-def may_start(how: str, reported: bool) -> bool:
+def reported(project: Path, builds: Path) -> Path:
+    """Names the commit of the last night whose report GitHub has."""
+    return builds_of(project, builds) / "reported.txt"
+
+
+def may_start(when: str, project: Path, builds: Path) -> bool:
     """`now`: the person started it. Any other night is for a commit without a report: `overdue` when there
     was none for a week, so it no longer waits, and `free` only while nobody uses the computer."""
-    return how == "now" or not reported and (how == "overdue" or unreal.idle())
+    if when == "now":
+        return True
+    noted = reported(project, builds)
+    has_report = noted.is_file() and noted.read_text() == unreal.commit_of(project)
+    return not has_report and (when == "overdue" or unreal.idle())
 
 
 def main() -> int:
@@ -292,12 +301,11 @@ def main() -> int:
         result = measure(Path(args.old), Path(args.new), unreal.read_scenario(project, args.measure), args.measure, out)
         (out / f"{args.measure}-speed.json").write_text(json.dumps(result))
         return 0
-    if args.may_start or args.reported:
-        reported, commit = builds_of(project, args.builds) / "reported.txt", unreal.commit_of(project)
-        if args.reported:
-            reported.write_text(commit)
-        else:
-            print(f"start={json.dumps(may_start(args.may_start, reported.is_file() and reported.read_text() == commit))}")
+    if args.may_start:
+        print(f"start={json.dumps(may_start(args.may_start, project, args.builds))}")
+        return 0
+    if args.reported:
+        reported(project, args.builds).write_text(unreal.commit_of(project))
         return 0
     report: dict = {"commit": None, "scenarios": {}, "placeholders": []}
     code = 0
