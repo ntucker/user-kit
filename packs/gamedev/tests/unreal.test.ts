@@ -9,9 +9,19 @@ const PROJECT = 'D:/Games/Mine';
 const PNG = 'iVBORw0KGgo=';
 
 type Request = { method: string; params?: { name?: string; arguments?: Record<string, unknown> } };
+type Options = {
+  asEvents?: boolean;
+  isClosed?: boolean;
+  /** The editor answers this method with a JSON-RPC error. */
+  refuses?: string;
+  /** The editor's reply to this tool is empty. */
+  isSilentOn?: string;
+  /** The folder for pictures can't be written. */
+  isReadOnly?: boolean;
+};
 
 /** A stand-in for the editor's MCP server, with `folder` open. Returns the requests it got. */
-function fakeEditor(on: On, folder: string, options: { asEvents?: boolean; isClosed?: boolean } = {}) {
+function fakeEditor(on: On, folder: string, options: Options = {}) {
   const requests: Request[] = [];
   const redirects: unknown[] = [];
   /** File, with forward slashes -> its bytes as base64. */
@@ -21,8 +31,8 @@ function fakeEditor(on: On, folder: string, options: { asEvents?: boolean; isClo
     redirects.push(e.init?.redirect);
     const request = JSON.parse(String(e.init?.body)) as Request;
     requests.push(request);
-    const reply = (result?: unknown) => {
-      const text = result === undefined ? '' : JSON.stringify({ jsonrpc: '2.0', id: 1, result });
+    const reply = (result?: unknown, error?: unknown) => {
+      const text = result === undefined && error === undefined ? '' : JSON.stringify({ jsonrpc: '2.0', id: 1, result, error });
       return {
         value: {
           status: 200,
@@ -36,11 +46,12 @@ function fakeEditor(on: On, folder: string, options: { asEvents?: boolean; isClo
       };
     };
     const words = (text: string) => reply({ content: [{ type: 'text', text }] });
+    if (request.method === options.refuses) return reply(undefined, { code: -32603, message: 'the registry is rebuilding' });
     if (request.method === 'initialize') return reply({ protocolVersion: '2025-03-26' });
     if (request.method === 'notifications/initialized') return reply();
     if (request.method === 'tools/list') return reply({ tools: [{ name: 'call_tool' }, { name: 'list_toolsets' }] });
     const called = request.params?.arguments?.tool_name;
-
+    if (called === options.isSilentOn) return reply();
     if (called === 'execute_python') return words(JSON.stringify({ returnValue: folder }));
     if (called === 'Capture')
       return reply({
@@ -53,6 +64,7 @@ function fakeEditor(on: On, folder: string, options: { asEvents?: boolean; isClo
     return words('{"returnValue":true}');
   });
   on('fs.write', async (_, e) => {
+    if (options.isReadOnly) throw new Error('EACCES');
     written[e.path.replace(/\\/g, '/')] = (e as { base64?: string }).base64;
     return { value: undefined };
   });
@@ -116,7 +128,7 @@ describe('tool unreal', () => {
   test('says how to ask for less when the answer is too large to carry', () => {
     // The host's own words for an 11 MB capture, from a real editor.
     const said = unanswered(EDITOR, `$.http.fetch: ${EDITOR} refused: body of 11166049 bytes is over the 4194304-byte limit`);
-    expect(said).toContain('too large for this tool');
+    expect(said).toContain('over the 4 MiB that this tool can carry');
     expect(said).not.toContain('Is it open?');
     expect(unanswered(EDITOR, 'ECONNREFUSED')).toContain('Is it open?');
   });
@@ -128,14 +140,38 @@ describe('tool unreal', () => {
     expect(ran.result).toBe('Error: no renderer');
   });
 
-  test('saves a picture where asked and names the file', async ($, on) => {
+  test("gives the editor's refusal of a request, also of the tool list", async ($, on) => {
+    fakeEditor(on, `${PROJECT}/`, { refuses: 'tools/list' });
+    const ran = await unreal($, {});
+    expect(ran.isError).toBe(true);
+    expect(ran.result).toBe('Error: The editor refused tools/list: the registry is rebuilding');
+  });
+
+  test('never takes an empty reply for a result', async ($, on) => {
+    fakeEditor(on, `${PROJECT}/`, { isSilentOn: 'CreateLevel' });
+    const ran = await unreal($, { name: 'call_tool', arguments: { tool_name: 'CreateLevel' } });
+    expect(ran.isError).toBe(true);
+    expect(ran.result).toContain('no result for tools/call, so whether it was done is unknown');
+  });
+
+  // The host makes the folder a full path in its own way, so only the end of each name is compared.
+  const SHOT = '/Shots/20260102T030405000-1.png';
+
+  test('saves a picture where asked and names the file, to the millisecond', async ($, on) => {
     const { written } = fakeEditor(on, `${PROJECT}/`);
-    const ran = await unreal($, {
-      name: 'call_tool',
-      arguments: { tool_name: 'Capture' },
-      save_images_in: 'D:/Shots/',
-    });
-    expect(ran.result).toBe('{"width":4}\nSaved D:/Shots/20260102T030405-1.png');
-    expect(written).toEqual({ 'D:/Shots/20260102T030405-1.png': PNG });
+    const ran = await unreal($, { name: 'call_tool', arguments: { tool_name: 'Capture' }, save_images_in: '/Shots/' });
+    expect(ran.result).toBe(`{"width":4}\nSaved ${SHOT}`);
+    const files = Object.keys(written);
+    expect(files.length).toBe(1);
+    expect(files[0]?.endsWith(SHOT)).toBe(true);
+    expect(written[files[0]!]).toBe(PNG);
+  });
+
+  test('still returns a picture that it could not save, and names the file', async ($, on) => {
+    fakeEditor(on, `${PROJECT}/`, { isReadOnly: true });
+    const ran = await unreal($, { name: 'call_tool', arguments: { tool_name: 'Capture' }, save_images_in: '/Shots' });
+    expect(ran.isError).toBeUndefined();
+    expect(ran.result).toContain(`{"width":4}\nCould not save ${SHOT}: `);
+    expect((ran.content as { type: string }[]).map(block => block.type)).toEqual(['text', 'image']);
   });
 });

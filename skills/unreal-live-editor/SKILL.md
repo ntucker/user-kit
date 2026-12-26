@@ -38,7 +38,7 @@ The size given to `--view` is the editor's, not the game's. Started at 5120 × 2
 1. Set `new_window_width` and `new_window_height` of `LevelEditorPlaySettings`.
 2. Call `StartPIE` with `playMode` `PlayMode_InEditorFloating`.
 
-`CaptureGameViewport` scales a larger picture down to 4096 pixels on the long edge. A window larger than the screen is untested.
+`CaptureGameViewport` scales a larger picture down to 4096 pixels on the long edge. One race frame of that size was 8 MB as PNG, over the 4 MiB that an answer of tool `mcp__user-kit-gamedev__unreal` carries. To look at a frame, ask for `maxResolution` 2048, which was 2.5 MB. To keep the large one, capture inside `execute_python` with `await call_tool(...)` and write its `image['data']`, which is base64, to a file. A window larger than the screen is untested.
 
 ## What it holds
 
