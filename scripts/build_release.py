@@ -150,7 +150,7 @@ def write_manifests(out: Path, plugins: dict[str, str], folders: list[str], vers
         path: manifest(path, version)
         for folder in folders
         for kind in (".claude-plugin", ".cursor-plugin")
-        if (ROOT / (path := str(Path(folder, kind, "plugin.json")))).exists()
+        if (ROOT / (path := Path(folder, kind, "plugin.json").as_posix())).exists()
     }
     # The Codex description is skills-only; the public Cursor/Claude copy mentions subagents.
     manifests[CODEX_MANIFEST] = {**read_json(ROOT / CODEX_MANIFEST), "version": version}
