@@ -11,7 +11,7 @@ import type { EngineInterface, Register } from 'claude-code';
 const TOOL = 'mcp__user-kit-gamedev__unreal';
 const PYTHON = 'editor_toolset.toolsets.python_scripting.PythonScriptingTools';
 const PROJECT_FOLDER = 'import unreal\nunreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir())';
-/** Only an editor on this computer: the tool must not become a way to post anywhere. */
+/** Only an editor on this computer, and no redirect away from it: the tool must not become a way to post anywhere. */
 const LOCAL = /^http:\/\/(127\.0\.0\.1|localhost|\[::1\]):\d+\//;
 const CONNECT_MS = 30_000;
 /** The longest the host waits. A compile can take longer: launchers have their own command for it. */
@@ -83,7 +83,7 @@ async function connect($: EngineInterface, url: string): Promise<Send> {
     });
     let reply;
     try {
-      reply = await $.http.fetch(url, { method: 'POST', headers, body, timeoutMs });
+      reply = await $.http.fetch(url, { method: 'POST', headers, body, timeoutMs, redirect: 'manual' });
     } catch (error) {
       throw new Refused(
         `No editor answered at ${url} (${(error as Error).message}). Is it open? Its launcher prints the address.`,
@@ -121,32 +121,29 @@ function textOf(answer: Answer): string {
     .join('\n');
 }
 
-/** Address -> the folder its editor said it has open. Forgotten when a call there fails. */
-const folderAt = new Map<string, string>();
-
-/** Refuses unless the editor at `url` has `project` open. Asks the editor once per address. */
+/**
+ * Refuses unless the editor at `url` has `project` open. It asks on every call, which takes
+ * the editor some hundredths of a second: another checkout's editor can open at an address later.
+ */
 async function checkProject(send: Send, url: string, project: string): Promise<void> {
-  let folder = folderAt.get(url);
-  if (folder === undefined) {
-    const said = textOf(
-      await send('tools/call', {
-        name: 'call_tool',
-        arguments: {
-          toolset_name: PYTHON,
-          tool_name: 'execute_python',
-          arguments: { script: { language: 'Python', content: PROJECT_FOLDER } },
-        },
-      }),
-    );
-    try {
-      folder = (JSON.parse(said) as { returnValue?: string }).returnValue;
-    } catch {
-      // said below
-    }
-    if (!folder)
-      throw new Refused(`The editor at ${url} did not say which project it has open, so nothing was called. It said: ${said}`);
-    folderAt.set(url, folder);
+  const said = textOf(
+    await send('tools/call', {
+      name: 'call_tool',
+      arguments: {
+        toolset_name: PYTHON,
+        tool_name: 'execute_python',
+        arguments: { script: { language: 'Python', content: PROJECT_FOLDER } },
+      },
+    }),
+  );
+  let folder: string | undefined;
+  try {
+    folder = (JSON.parse(said) as { returnValue?: string }).returnValue;
+  } catch {
+    // said below
   }
+  if (!folder)
+    throw new Refused(`The editor at ${url} did not say which project it has open, so nothing was called. It said: ${said}`);
   if (!sameFolder(folder, project))
     throw new Refused(
       `The editor at ${url} has ${folder} open, not ${project}. Nothing was called. Use the address your own editor's launcher printed.`,
@@ -196,17 +193,15 @@ async function call($: EngineInterface, input: Input) {
 
 export const register: Register = on => {
   on('session.start', async ($, e, next) => {
-    await $.tool.register({ name: 'unreal', description: DESCRIPTION, inputSchema: SCHEMA, isDeferred: false });
+    // runsCode: the editor's tools include one that runs Python.
+    await $.tool.register({ name: 'unreal', description: DESCRIPTION, inputSchema: SCHEMA, isDeferred: false, runsCode: true });
     return next(e);
   });
 
   on('tool.run', { tool: TOOL }, async ($, e) => {
-    const input = e as unknown as Input;
     try {
-      return await call($, input);
+      return await call($, e as unknown as Input);
     } catch (error) {
-      // Another editor may open at this address next: ask again then.
-      folderAt.delete(input.editor);
       if (error instanceof Refused) return { result: `Error: ${error.message}`, isError: true };
       throw error;
     }

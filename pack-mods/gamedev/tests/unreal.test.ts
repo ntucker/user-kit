@@ -11,10 +11,12 @@ type Request = { method: string; params?: { name?: string; arguments?: Record<st
 /** A stand-in for the editor's MCP server, with `folder` open. Returns the requests it got. */
 function fakeEditor(on: On, folder: string, options: { asEvents?: boolean; isClosed?: boolean } = {}) {
   const requests: Request[] = [];
+  const redirects: unknown[] = [];
   /** File, with forward slashes -> its bytes as base64. */
   const written: Record<string, unknown> = {};
   on('http.fetch', async (_, e) => {
     if (options.isClosed) throw new Error('ECONNREFUSED');
+    redirects.push(e.init?.redirect);
     const request = JSON.parse(String(e.init?.body)) as Request;
     requests.push(request);
     const reply = (result?: unknown) => {
@@ -52,7 +54,7 @@ function fakeEditor(on: On, folder: string, options: { asEvents?: boolean; isClo
     return { value: undefined };
   });
   on('clock.now', () => ({ value: Date.parse('2026-01-02T03:04:05Z') }));
-  return { requests, written };
+  return { requests, redirects, written };
 }
 
 const unreal = ($: any, input: object) => $.tool.call({ tool: TOOL, editor: EDITOR, project: PROJECT, ...input });
@@ -76,6 +78,14 @@ describe('tool unreal', () => {
     const ran = await unreal($, { name: 'call_tool', arguments: input });
     expect(ran.result).toBe('{"returnValue":true}');
     expect(requests.at(-1)?.params).toEqual({ name: 'call_tool', arguments: input });
+  });
+
+  test('asks which folder is open on every call, and follows no redirect', async ($, on) => {
+    const { requests, redirects } = fakeEditor(on, `${PROJECT}/`);
+    await unreal($, { name: 'list_toolsets' });
+    await unreal($, { name: 'list_toolsets' });
+    expect(requests.filter(request => request.params?.arguments?.tool_name === 'execute_python').length).toBe(2);
+    expect(new Set(redirects)).toEqual(new Set(['manual']));
   });
 
   test("refuses another checkout's editor and calls nothing", async ($, on) => {
