@@ -4,7 +4,6 @@
     python unreal.py clean --project <checkout>
     python unreal.py build --project <checkout> [--game-target]
     python unreal.py test --project <checkout> --out <folder>
-    python unreal.py idle
 
 `clean` deletes everything in the checkout that git does not track, except caches, and then runs the game's own
 `Tools/restore.py`, if there is one: it makes what the game needs that is not in git, such as a licensed plugin.
@@ -350,19 +349,14 @@ def package(uproject: Path, engine: Path, out: Path, log: Path) -> None:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("do", choices=("clean", "build", "test", "idle"))
-    parser.add_argument("--project", type=Path, help="for all but `idle`")
+    parser.add_argument("do", choices=("clean", "build", "test"))
+    parser.add_argument("--project", required=True, type=Path)
     parser.add_argument("--out", type=Path, default=Path("results"))
     parser.add_argument("--game-target", action="store_true")
     args = parser.parse_args()
-    if args.do != "idle" and not args.project:
-        parser.error("--project is needed")
     out = args.out.resolve()
     sys.stdout.reconfigure(errors="backslashreplace")  # Windows can't print every character of a log or a test's path
     try:
-        if args.do == "idle":
-            print(f"idle={json.dumps(idle())}")
-            return 0
         if args.do == "clean":  # first, since a project file that an earlier run left would be a second one
             clean(args.project.resolve())
             return 0

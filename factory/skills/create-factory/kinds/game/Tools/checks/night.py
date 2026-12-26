@@ -3,13 +3,14 @@
 
     python night.py --project <checkout> --builds <folder that keeps the packages of all games>
     python night.py --project <checkout> --builds <the same folder> --package-only
-    python night.py --project <checkout> --builds <the same folder> --note-report
-    python night.py --project <checkout> --builds <the same folder> --has-report
+    python night.py --project <checkout> --builds <the same folder> --may-start now|overdue|free
+    python night.py --project <checkout> --builds <the same folder> --reported
 
 Each package is `<builds>/<game>/<commit>`. Beside them, `latest.txt` names the newest, and `good.txt`
 the last one that played every scenario without getting slower, which the next night compares with.
-`--note-report` writes the checkout's commit into `reported.txt` there, once GitHub has the night's report.
-GitHub deletes a report after some days, and `--has-report` still prints `reported=true` for that commit.
+`--reported` writes the checkout's commit into `reported.txt` there, once GitHub has the night's report:
+GitHub deletes a report after some days and then lists none. `--may-start` prints `start=true` or
+`start=false` for the workflow, which asks right before the night.
 Writes `report.json` and `report.md` to --out, also when it failed. Exits 0 even when the game got
 worse: the report says so, and a worker reads it. Exits 1 when it could not look.
 """
@@ -264,7 +265,15 @@ def as_text(report: dict) -> str:
 
 def builds_of(project: Path, builds: Path) -> Path:
     """A folder per game, since packages are named by commit and old ones are deleted."""
-    return builds.resolve() / unreal.project_file(project).stem
+    folder = builds.resolve() / unreal.project_file(project).stem
+    folder.mkdir(parents=True, exist_ok=True)
+    return folder
+
+
+def may_start(how: str, reported: bool) -> bool:
+    """`now`: the person started it. Any other night is for a commit without a report: `overdue` when there
+    was none for a week, so it no longer waits, and `free` only while nobody uses the computer."""
+    return how == "now" or not reported and (how == "overdue" or unreal.idle())
 
 
 def main() -> int:
@@ -273,8 +282,8 @@ def main() -> int:
     parser.add_argument("--builds", type=Path, default=Path(os.environ.get("GAME_BUILDS") or Path.home() / "GameBuilds"))
     parser.add_argument("--out", type=Path, default=Path("night"))
     parser.add_argument("--package-only", action="store_true", help="package it for Tools/play_latest.ps1, and play nothing")
-    parser.add_argument("--note-report", action="store_true", help="GitHub has the report of this commit's night")
-    parser.add_argument("--has-report", action="store_true", help="print whether it was noted for this commit")
+    parser.add_argument("--may-start", choices=("now", "overdue", "free"), help="print whether the night may start")
+    parser.add_argument("--reported", action="store_true", help="GitHub has the report of this commit's night")
     for hidden in ("--measure", "--old", "--new"):  # for `compare`
         parser.add_argument(hidden, help=argparse.SUPPRESS)
     args = parser.parse_args()
@@ -283,19 +292,18 @@ def main() -> int:
         result = measure(Path(args.old), Path(args.new), unreal.read_scenario(project, args.measure), args.measure, out)
         (out / f"{args.measure}-speed.json").write_text(json.dumps(result))
         return 0
-    if args.note_report or args.has_report:
+    if args.may_start or args.reported:
         reported, commit = builds_of(project, args.builds) / "reported.txt", unreal.commit_of(project)
-        if args.note_report:
+        if args.reported:
             reported.write_text(commit)
         else:
-            print(f"reported={json.dumps(reported.is_file() and reported.read_text() == commit)}")
+            print(f"start={json.dumps(may_start(args.may_start, reported.is_file() and reported.read_text() == commit))}")
         return 0
     report: dict = {"commit": None, "scenarios": {}, "placeholders": []}
     code = 0
     out.mkdir(parents=True, exist_ok=True)
     try:
         builds = builds_of(project, args.builds)
-        builds.mkdir(parents=True, exist_ok=True)
         if args.package_only:
             make_package(project, builds, unreal.commit_of(project), out / "package.log")
         else:

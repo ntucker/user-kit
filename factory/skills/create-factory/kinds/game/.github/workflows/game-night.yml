@@ -19,8 +19,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
-      run: ${{ steps.look.outputs.run }}
-      whenever: ${{ steps.look.outputs.whenever }}
+      start: ${{ steps.look.outputs.start }}
     steps:
       - id: look
         env:
@@ -38,67 +37,54 @@ jobs:
           week_ago=$(date -u -d '7 days ago' +%Y-%m-%dT%H:%M:%SZ)
           # A runner on a person's computer is for private repositories only, and another branch would replace
           # the packages that later nights compare with.
-          run=false; whenever=$BY_HAND
+          start=
           if [ "$private" = true ] && [ "$GITHUB_REF_NAME" = "$branch" ]; then
-            if [ "$BY_HAND" = true ] || [ "$commit" != "$GITHUB_SHA" ]; then run=true; fi
+            if [ "$BY_HAND" = true ]; then start=now
+            elif [ "$commit" = "$GITHUB_SHA" ]; then start=
             # after a week without a report, it no longer waits for a free computer
-            if [[ "$day" < "$week_ago" ]]; then whenever=true; fi
+            elif [[ "$day" < "$week_ago" ]]; then start=overdue
+            else start=free; fi
           fi
-          echo "run=$run" | tee -a "$GITHUB_OUTPUT"
-          echo "whenever=$whenever" | tee -a "$GITHUB_OUTPUT"
-
-  # What only that computer can answer, with one folder and two short commands: whether this commit has had
-  # its night, which GitHub forgets when it deletes the report, and whether anybody uses the computer.
-  free:
-    needs: due
-    if: needs.due.outputs.run == 'true' && github.event_name != 'workflow_dispatch'
-    runs-on: [self-hosted, windows, unreal]
-    timeout-minutes: 10
-    outputs:
-      reported: ${{ steps.had.outputs.reported }}
-      idle: ${{ steps.ask.outputs.idle }}
-    steps:
-      - uses: actions/checkout@v6
-        with:
-          sparse-checkout: Tools/checks
-          path: checks
-      - id: had
-        shell: pwsh
-        run: python checks/Tools/checks/night.py --project checks --has-report >> $env:GITHUB_OUTPUT
-      - id: ask
-        if: steps.had.outputs.reported != 'true' && needs.due.outputs.whenever != 'true'
-        shell: pwsh
-        run: |
-          $said = python checks/Tools/checks/unreal.py idle
-          if ($LASTEXITCODE) { $said; exit 1 }
-          $said >> $env:GITHUB_OUTPUT
+          echo "start=$start" | tee -a "$GITHUB_OUTPUT"
 
   night:
-    needs: [due, free]
-    # not the default condition, which would skip this job with `free`, when the person started the run
-    if: ${{ !cancelled() && needs.due.outputs.run == 'true' && needs.free.outputs.reported != 'true' && (needs.due.outputs.whenever == 'true' || needs.free.outputs.idle == 'true') }}
+    needs: due
+    if: needs.due.outputs.start != ''
     runs-on: [self-hosted, windows, unreal]
     timeout-minutes: 720
     defaults:
       run:
         shell: pwsh
     steps:
+      # First what only this computer can answer, asked right before the work: whether this commit has had
+      # its night, which GitHub forgets when it deletes the report, and whether anybody uses the computer.
+      # One folder is enough for that. Git adds the files at the top, the project file among them.
       - uses: actions/checkout@v6
+        with:
+          sparse-checkout: Tools/checks
+          path: checks
+      - id: may
+        run: python checks/Tools/checks/night.py --project checks --may-start ${{ needs.due.outputs.start }} | Tee-Object $env:GITHUB_OUTPUT -Append
+      - uses: actions/checkout@v6
+        if: steps.may.outputs.start == 'true'
         with:
           lfs: true
           fetch-depth: 0
           path: game
           clean: false
       - id: clean
+        if: steps.may.outputs.start == 'true'
         run: python game/Tools/checks/unreal.py clean --project game
       # RUNNER_TEMP is empty when a job starts, so a report is always this night's
-      - run: python game/Tools/checks/unreal.py build --project game --out $env:RUNNER_TEMP/night
-      - run: python game/Tools/checks/unreal.py test --project game --out $env:RUNNER_TEMP/night
+      - if: steps.may.outputs.start == 'true'
+        run: python game/Tools/checks/unreal.py build --project game --out $env:RUNNER_TEMP/night
+      - if: steps.may.outputs.start == 'true'
+        run: python game/Tools/checks/unreal.py test --project game --out $env:RUNNER_TEMP/night
       # a failed test must not hide what the package shows, but a game that is not all there shows nothing
       - if: ${{ !cancelled() && steps.clean.outcome == 'success' }}
         run: python game/Tools/checks/night.py --project game --out $env:RUNNER_TEMP/night
       - id: report
-        if: always()
+        if: ${{ always() && steps.may.outputs.start == 'true' }}
         run: Get-Content $env:RUNNER_TEMP/night/report.md | Add-Content $env:GITHUB_STEP_SUMMARY
       # A night that was stopped or broke before it wrote its report leaves none, so the next free hour starts
       # it again. One that wrote it keeps it, also when it was stopped after that.
@@ -114,7 +100,7 @@ jobs:
             ${{ runner.temp }}/night/scenarios
             ${{ runner.temp }}/night/speed/*/game.log
           retention-days: 14
-      # GitHub deletes the report after those days. What the computer notes here says after that, too, that
-      # this commit has had its night.
+      # GitHub deletes the report after those days and then lists none. What the computer notes here still
+      # says then that this commit has had its night.
       - if: ${{ always() && steps.upload.outcome == 'success' }}
-        run: python game/Tools/checks/night.py --project game --note-report
+        run: python game/Tools/checks/night.py --project game --reported
