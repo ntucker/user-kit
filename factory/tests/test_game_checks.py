@@ -421,6 +421,32 @@ class UnrealTest(unittest.TestCase):
             unreal.clean(project)
             self.assertEqual((project / "Plugins/Vendor/Binaries/x.dll").read_text(), "new")
 
+    def test_a_clean_waits_for_a_cancelled_run_to_let_go_of_its_files(self):
+        project = self.project()
+        write(project / "Saved/log.txt")
+        in_use = [True, True]
+        run = subprocess.run
+
+        def git_clean(command, **options):
+            if command[:2] == ["git", "clean"] and in_use:
+                return subprocess.CompletedProcess(command, 1)
+            return run(command, **options)
+
+        with mock.patch.object(subprocess, "run", git_clean), mock.patch.object(unreal.time, "sleep", lambda _: in_use.pop()):
+            unreal.clean(project)
+            self.assertFalse((project / "Saved/log.txt").exists())
+            in_use.append(True)
+            with mock.patch.object(unreal, "CLOSING", -1), self.assertRaisesRegex(unreal.Failed, "may still use a file"):
+                unreal.clean(project)
+
+    def test_a_failed_compile_shows_an_error_far_from_the_logs_end(self):
+        def compile(kind, command, cwd, log, minutes):
+            log.write_text("[1/99] Compile A.cpp\nA.cpp(4,2): error C2248: 'Fly': cannot access private member\n" + "[2/99] Compile B.cpp\n" * 90)
+            return 6
+
+        with mock.patch.object(unreal, "run", compile), self.assertRaisesRegex(unreal.Failed, r"^GameEditor does not compile:\nA.cpp\(4,2\): error C2248"):
+            unreal.build(self.folder / "Game.uproject", self.folder, self.folder, False)
+
     def test_what_was_restored_is_newer_than_the_caches(self):
         unpacks_an_old_file = "import os, pathlib; p = pathlib.Path('Plugins/Vendor/Vendor.h'); p.parent.mkdir(parents=True); p.write_text('x'); os.utime(p, (1, 1))"
         project = self.project(restore=unpacks_an_old_file)

@@ -74,13 +74,15 @@ jobs:
       run:
         shell: pwsh
     steps:
-      # a newer commit does not cancel a repeated run, which may also use a plan from before that commit
+      # a newer commit does not cancel a repeated run, which may also use a plan from before that commit,
+      # and a merge cancels nothing
       - env:
           GH_TOKEN: ${{ github.token }}
           PULL: ${{ github.event.pull_request.url }}
           HEAD: ${{ github.event.pull_request.head.sha }}
         run: |
           $pull = Invoke-RestMethod $env:PULL -Headers @{ Authorization = "Bearer $env:GH_TOKEN" }
+          if ($pull.state -ne 'open') { "::error::the pull request is $($pull.state), so this run stops"; exit 1 }
           if ($pull.head.sha -ne $env:HEAD) { "::error::the pull request is now at $($pull.head.sha), so this run for $env:HEAD stops"; exit 1 }
       - uses: actions/checkout@v6
         with:
