@@ -124,7 +124,7 @@ if ($Runner -gt 0) {
     # not the repository's own `actions/runners/downloads`, which can be empty even for an admin
     # read as objects: PowerShell 5.1 drops the quotes that a filter for gh would need
     $download = (& $gh api repos/actions/runner/releases/latest | Out-String | ConvertFrom-Json).assets | Where-Object { $_.name -like 'actions-runner-win-x64-*.zip' }
-    if (!$download) { throw 'Found no runner for Windows in the latest release of https://github.com/actions/runner.' }
+    if (!$download) { throw 'Got no runner for Windows from the latest release of https://github.com/actions/runner. If gh failed, it says why above.' }
     if (!$RunnerFolder) { $RunnerFolder = Join-Path (Split-Path $project -Qualifier) '\actions-runners' }
     $base = Join-Path $RunnerFolder ($Repository -replace '/', '-')
     New-Item -ItemType Directory $base -Force | Out-Null
@@ -137,7 +137,7 @@ if ($Runner -gt 0) {
             New-Item -ItemType Directory $folder -Force | Out-Null
             Expand-Archive $zip $folder -Force
             $token = & $gh api -X POST "repos/$Repository/actions/runners/registration-token" --jq .token
-            if ($LASTEXITCODE) { throw "GitHub gave no token to register a runner. Your account needs admin rights on $Repository." }
+            if ($LASTEXITCODE) { throw "GitHub gave no token to register a runner; gh says why above. It needs admin rights on $Repository." }
             & "$folder\config.cmd" --unattended --replace --url "https://github.com/$Repository" --token $token --name "$env:COMPUTERNAME-$i" --labels unreal | Out-Host
             if ($LASTEXITCODE) { throw "Runner $i could not be registered." }
         }
