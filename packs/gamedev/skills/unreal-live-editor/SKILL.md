@@ -20,7 +20,7 @@ Work inside an open editor costs seconds; a package for every look costs minutes
 
 ## Open
 
-1. Build this checkout's editor target. An unattended editor loads stale modules without a warning.
+1. If this checkout's editor is not open yet, build its editor target. An unattended editor loads stale modules without a warning.
 2. Inside the checkout, run `python3 <skill-dir>/scripts/live_editor.py start`, which returns once the editor answers. Unreal's own Python works too: `Engine/Binaries/ThirdParty/Python3/Win64/python.exe`.
    - `--view none` for code and data, or a size such as `1280x540` (the default), which shows where things are. Whether a hidden editor draws a picture larger than the screen is not confirmed, so check the size of the first capture.
    - `--item <project>/<number>` when the editor serves a work item, so that it closes with the item.
@@ -29,7 +29,7 @@ Work inside an open editor costs seconds; a package for every look costs minutes
 
 An MCP client can instead call the editor at what `address` prints. The script can't see all such calls, so the editor then counts as in use for 60 minutes; `keep` extends that. `--help` lists the rest.
 
-Each checkout's editor has an address of its own; the default port, 8000, may be another project's. Never drive an editor someone else opened, and never build a checkout while its own editor is open.
+Each checkout's editor has an address of its own; the default port, 8000, may be another project's. Never drive an editor someone else opened, and never run a normal build of a checkout while its own editor is open.
 
 ## What it holds
 
