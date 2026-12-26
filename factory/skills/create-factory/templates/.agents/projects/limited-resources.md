@@ -35,22 +35,30 @@ with it. The next one starts when that thread says its gate passed.
 
 ## Working on one
 
-The thread stays in the cloud and keeps the queue, the PR, the reviews, decisions and landing. One
-session on the computer does the hands-on work, started with `start_remote_control` in the folder
-`PROJECTS.md` gives. Calling it again sends that session its next instructions.
+One session on the computer does the item's work there. Where the item's thread runs decides the
+rest:
 
-1. Mark the item `running`, with `gate: waiting` if it needs a type, then start the session. It has no
-   queue, project memory or PR events, so give it the item's name there, its types, the brief, the
-   branch, and to follow this file and `AGENTS.md`.
+- **On the computer:** the thread is that session, and follows `PROJECTS.md` there, its PR included.
+  Three things are out of its reach there and go through the coordinator. PR events
+  (`subscribe_pr_activity`): once its PR is open it tells the coordinator, who has the PR watched
+  from the cloud and passes on its reviews and checks. The shared queue (its `queue` tool would open
+  a private file) and project memory: it asks for each change.
+- **In the cloud:** the thread keeps the queue, the PR, the reviews, decisions and landing. It starts
+  the session with `start_remote_control` in the folder `PROJECTS.md` gives; calling it again sends
+  that session its next instructions.
+
+1. Mark the item `running`, with `gate: waiting` if it needs a type. A thread in the cloud then
+   starts the session, which has no queue or project memory: give it the item's name there, its
+   types, the brief, the branch, and to follow this file and `AGENTS.md`.
 2. If the item needs a type, the session runs `computer gate <item> --needs <types>` as one background
-   command and ends its turn; the command's end wakes it. When it reports that it passed, set
+   command and ends its turn; the command's end wakes it. Once it has passed, set
    `gate: passed` and say so in one line in the thread, which wakes the coordinator.
 3. The session works in a worktree of its own, on the item's branch, or on a new one from a freshly
    fetched `origin/main`. It runs each heavy command (a compile, a package, an engine, an editor, a
    measurement) with `computer run --kind <kind> --item <item> -- <command>`, an editor through its own
-   launcher. It pushes what it makes, with the editor's work saved, and reports the branch's commit
-   before (at first, the one it branched from) and after each push. The thread fetches the branch and
-   reviews that range in a checkout of the second commit.
+   launcher. It pushes what it makes, with the editor's work saved. A session that a thread in the
+   cloud started reports the branch's commit before (at first, the one it branched from) and after
+   each push; that thread fetches the branch and reviews the range in a checkout of the second commit.
 4. Once the PR merges, closes, or waits only for the person, the session clears the computer:
    1. Until `computer status` shows no job of the item, save and close its editor, also one that opens
       meanwhile, and let its other jobs end. If an editor can't save, ask the person. One that waits
@@ -59,8 +67,9 @@ session on the computer does the hands-on work, started with `start_remote_contr
    3. Run `computer release <item>`, and only then remove the worktree, which a running or queued job
       still needs.
 
-   Then end the session with `stop_remote_control`. Later work on the item starts again at step 1, as
-   does a session that was away: `computer gate` returns at once if the place is still its own.
+   Then a thread in the cloud ends its session with `stop_remote_control`. Later work on the item
+   starts again at step 1, as does a session that was away: `computer gate` returns at once if the
+   place is still its own.
 
 If the computer can't be reached, tell the person which one and keep the item waiting. Never move its
 work to a machine that can't show the result.
