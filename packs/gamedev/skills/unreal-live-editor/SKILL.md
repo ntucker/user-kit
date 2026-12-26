@@ -27,7 +27,7 @@ Work inside an open editor costs seconds; a package for every look costs minutes
    - After `--`, flags the project needs.
 3. Work through `call` and `python` of the same script. `call` alone lists the toolsets, and with a toolset's name describes it. From `python`, only a last expression comes back; what the code prints goes to the editor's log.
 
-An MCP client can instead call the editor at what `address` prints. The script can't see all such calls, so the editor then counts as in use for 60 minutes; `keep` extends that. `--help` lists the rest.
+In Claude Code, tool `unreal` of this pack (`mcp__user-kit-gamedev__unreal`) calls the editor's MCP tools from the session. Give it the address that `address` prints, or that the project's launcher printed, and the checkout. Without a tool name it lists the editor's own tools with their input schemas. It returns a capture as an image, and refuses an editor that has another folder open. Any other MCP client can call that address too. The script can't see such calls, so its editor then counts as in use for 60 minutes (`keep` extends that), and nothing saves before a game starts: save first. `--help` lists the rest.
 
 Each checkout's editor has an address of its own; the default port, 8000, may be another project's. Never drive an editor someone else opened, and never run a normal build of a checkout while its own editor is open.
 
@@ -49,7 +49,7 @@ Measured in the same game, once open.
 | None | about 2.4 GB | none |
 | 1280 × 540, game playing | about 15 GB | 4 to 5 GB |
 
-At that size the GPU was about 40% busy without a frame cap, 16% at 30 frames a second, and 6% at 10, so GPU memory limits how many small editors fit side by side. With `--view none`, creating a new material failed.
+At that size the GPU was about 40% busy without a frame cap, 16% at 30 frames a second, and 6% at 10, so GPU memory limits how many small editors fit side by side. With `--view none`, a material can be made but not compiled, and nothing can be captured: the editor answers that it has no renderer.
 
 On a small test project, an editor with no picture peaked at 2.8 GB. The first live compile in a fresh checkout took another 10 GB for a moment.
 

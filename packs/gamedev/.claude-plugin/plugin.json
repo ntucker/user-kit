@@ -1,6 +1,6 @@
 {
   "name": "user-kit-gamedev",
-  "description": "Game development skills for user-kit: Unreal projects and live editors, look, physical materials and path tracing, HDR, performance, assets, audio, and testing.",
+  "description": "Game development skills for user-kit: Unreal projects and live editors, look, physical materials and path tracing, HDR, performance, assets, audio, and testing. Adds the tool unreal, which calls a running Unreal editor's MCP tools.",
   "author": {
     "name": "Nathaniel Tucker",
     "email": "me@ntucker.me"

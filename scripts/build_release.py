@@ -62,7 +62,7 @@ def shipped() -> dict[str, str]:
 
 def excluded(path: str) -> bool:
     parts = path.split("/")
-    root = 2 if parts[0] == "mods" else 1  # depth of a plugin's own folders
+    root = 2 if parts[0] in ("mods", "packs") else 1  # depth of a plugin's own folders
     in_tests = len(parts) > root + 1 and parts[root] == "tests"
     in_skill = "skills" in parts and "evals" in parts[parts.index("skills") + 2 : -1]
     return in_skill or in_tests or path.removeprefix("claude/") in MAINTAINER_NOTES

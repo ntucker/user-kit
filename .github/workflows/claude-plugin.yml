@@ -12,6 +12,7 @@ on:
       - claude/**
       - packs/**
       - packs.json
+      - pack-mods/**
       - factory/**
       - mods/**
       - public/**

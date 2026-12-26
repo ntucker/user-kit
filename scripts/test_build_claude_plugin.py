@@ -25,6 +25,7 @@ class CodexInvocationPolicyTests(unittest.TestCase):
         ))
         self.enterContext(patch.object(build, "check_session_line"))
         self.enterContext(patch.object(build, "mirrored_sources", self.sources))
+        self.enterContext(patch.object(build, "pack_mod_sources", lambda: []))
 
     def sources(self):
         return [path for path in (self.skill, self.metadata) if path.is_file()]
@@ -80,6 +81,7 @@ class ClaudeModelFallbackTests(unittest.TestCase):
         ))
         self.enterContext(patch.object(build, "check_session_line"))
         self.enterContext(patch.object(build, "mirrored_sources", lambda: []))
+        self.enterContext(patch.object(build, "pack_mod_sources", lambda: []))
 
     def write_agent(self, model, description, body=""):
         (self.agents / "advisor.md").write_text(
@@ -190,10 +192,18 @@ class SkillPackTests(unittest.TestCase):
         self.write_packs({"web": {"description": "Web skills.", "skills": ["ui"]}})
         self.enterContext(patch.multiple(
             build, ROOT=self.root, PLUGIN=self.plugin, SOURCE=self.root / "agents", PACKS=self.packs,
-            GENERATED=(self.plugin / "skills", self.packs),
+            PACK_MODS=self.root / "pack-mods", GENERATED=(self.plugin / "skills", self.packs),
         ))
         self.enterContext(patch.object(build, "check_session_line"))
         self.enterContext(patch.object(build, "mirrored_sources", lambda: sorted((self.root / "skills").rglob("*.md"))))
+        self.enterContext(patch.object(
+            build, "pack_mod_sources", lambda: sorted(p for p in (self.root / "pack-mods").rglob("*") if p.is_file()),
+        ))
+
+    def write_mod(self, path, text="{}"):
+        file = self.root / "pack-mods" / path
+        file.parent.mkdir(parents=True, exist_ok=True)
+        file.write_text(text)
 
     def market(self, *plugins):
         (self.root / ".claude-plugin/marketplace.json").write_text(json.dumps({"plugins": [{"name": "user-kit", "source": "./claude"}, *plugins]}))
@@ -234,6 +244,26 @@ class SkillPackTests(unittest.TestCase):
     def test_requires_a_marketplace_entry(self):
         self.market()
         with self.assertRaisesRegex(SystemExit, "must list 'user-kit-web'"):
+            self.run_build()
+
+    def test_a_packs_mod_ships_in_the_pack_and_leaves_with_its_source(self):
+        self.write_mod("web/hooks/hooks.json", '{ "modules": ["./register.ts"] }')
+        self.write_mod("web/tests/tool.test.ts", "// test")
+        self.assertEqual(self.run_build(), 0)
+        self.assertEqual((self.packs / "web/hooks/hooks.json").read_text(), '{ "modules": ["./register.ts"] }')
+        self.assertTrue((self.packs / "web/tests/tool.test.ts").exists())
+        self.assertTrue((self.packs / "web/skills/ui/SKILL.md").exists())
+        (self.root / "pack-mods/web/tests/tool.test.ts").unlink()
+        self.assertEqual(self.run_build(), 0)
+        self.assertFalse((self.packs / "web/tests").exists())
+
+    def test_rejects_a_mod_for_no_pack_or_outside_its_folders(self):
+        self.write_mod("game/hooks/hooks.json")
+        with self.assertRaisesRegex(SystemExit, "defines no pack 'game'"):
+            self.run_build()
+        (self.root / "pack-mods/game/hooks/hooks.json").unlink()
+        self.write_mod("web/skills/ui/SKILL.md")
+        with self.assertRaisesRegex(SystemExit, "holds only hooks, tests, types"):
             self.run_build()
 
     def test_rejects_unknown_and_duplicate_skills(self):
