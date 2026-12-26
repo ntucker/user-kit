@@ -27,9 +27,12 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           BY_HAND: ${{ github.event_name == 'workflow_dispatch' }}
         run: |
-          read -r private branch <<< "$(gh api "repos/$GITHUB_REPOSITORY" --jq '"\(.private) \(.default_branch)"')"
+          # each answer on a line of its own, so that a request that failed ends the step
+          repository=$(gh api "repos/$GITHUB_REPOSITORY" --jq '"\(.private) \(.default_branch)"')
           # the newest report, also of a night that failed: its commit needs no second night
-          read -r commit day <<< "$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=night-report&per_page=1" --jq '.artifacts[0] | "\(.workflow_run.head_sha) \(.created_at)"')"
+          report=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=night-report&per_page=1" --jq '.artifacts[0] | "\(.workflow_run.head_sha) \(.created_at)"')
+          read -r private branch <<< "$repository"
+          read -r commit day <<< "$report"
           week_ago=$(date -u -d '7 days ago' +%Y-%m-%dT%H:%M:%SZ)
           # A runner on a person's computer is for private repositories only, and another branch would replace
           # the packages that later nights compare with.
@@ -79,16 +82,19 @@ jobs:
           fetch-depth: 0
           path: game
           clean: false
-      - run: python game/Tools/checks/unreal.py clean --project game
+      - id: clean
+        run: python game/Tools/checks/unreal.py clean --project game
       # RUNNER_TEMP is empty when a job starts, so a report is always this night's
       - run: python game/Tools/checks/unreal.py build --project game --out $env:RUNNER_TEMP/night
       - run: python game/Tools/checks/unreal.py test --project game --out $env:RUNNER_TEMP/night
-      - if: ${{ !cancelled() }} # a failed test must not hide what the package shows
+      # a failed test must not hide what the package shows, but a game that is not all there shows nothing
+      - if: ${{ !cancelled() && steps.clean.outcome == 'success' }}
         run: python game/Tools/checks/night.py --project game --out $env:RUNNER_TEMP/night
       - if: always()
         run: Get-Content $env:RUNNER_TEMP/night/report.md | Add-Content $env:GITHUB_STEP_SUMMARY
+      # a night that was stopped leaves no report, so the next free hour starts it again
       - uses: actions/upload-artifact@v6
-        if: always()
+        if: ${{ !cancelled() }}
         with:
           name: night-report
           path: |

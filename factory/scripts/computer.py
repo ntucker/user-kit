@@ -31,7 +31,7 @@ import threading
 import time
 from pathlib import Path
 
-VERSION = 1
+VERSION = 2
 HOME = Path(os.environ.get("COMPUTER_HOME") or Path.home() / ".factory-computer")
 CONFIG, STATE, LOCK, LOG = HOME / "computer.json", HOME / "state.json", HOME / "lock", HOME / "jobs.jsonl"
 POLL = float(os.environ.get("COMPUTER_POLL_SECONDS", "3"))
