@@ -19,7 +19,7 @@ close for another job that needs the memory, but only when nobody uses it. Its s
 Saved/LiveEditor. `watch`, `opening` and `reclaim` are for that process and for `computer`, not for you.
 
 A project with a job guard of its own (Tools/checks/guard.py) opens its editors with its own launcher.
-There this script opens none, and it sees no editor that it did not open.
+There `start` opens none, and this script sees no editor that it did not open.
 
 Exits with 0, with 1 and the reason on stderr, or with 2 for wrong arguments. For Unreal 5.9 on Windows. Python 3.9 or later, standard library only.
 """
@@ -274,13 +274,15 @@ class Place:
         state = self.state()
         if state.get("ready") and alive(state.get("pid"), state.get("started")):
             return state
-        if self.has_own_guard():
-            raise Failed(ELSEWHERE)
         ended = self.told.read_text() if self.told.exists() else ""
-        raise Failed(f"no live editor is ready for this checkout; use `start`. {ended}".strip())
+        raise self.none(f"no live editor is ready for this checkout; use `start`. {ended}".strip())
 
     def has_own_guard(self) -> bool:
         return (self.project.parent / OWN_GUARD).is_file()
+
+    def none(self, said: str) -> Failed:
+        """Why this script has no editor here to use: the project's own launcher may have one open."""
+        return Failed(ELSEWHERE if self.has_own_guard() else said)
 
     def port(self) -> int:
         """The same for one checkout every time, so a saved address stays right."""
@@ -561,8 +563,6 @@ def leave_running(command: list[str], folder: Path, log: Path) -> subprocess.Pop
 
 
 def start(place: Place, args: argparse.Namespace) -> str:
-    if place.has_own_guard():  # that guard would not know of the editor's memory, nor hold the compiler while it starts
-        raise Failed(ELSEWHERE)
     # The lock ends with this command. Should it be cut off, `starting` names what it left behind, and the
     # watcher holds a lock of its own for as long as it lives.
     with lock(place.folder / "start.lock", BUSY):
@@ -596,6 +596,8 @@ def start_alone(place: Place, args: argparse.Namespace) -> str:
             raise Failed("the last editor is still open and doesn't answer. `stop --lose-unsaved` ends it") from None
     elif state.get("ready"):  # a watcher that ends by itself takes this back
         print("The last editor and its watcher were ended from outside. Unsaved work since its last save is lost.", file=sys.stderr, flush=True)
+    if place.has_own_guard():  # that guard would not know of a new editor's memory, nor hold the compiler while it starts
+        raise Failed(ELSEWHERE)
     args.view = args.view or VIEW
     port = args.port or place.port()
     with socket.socket() as probe:
@@ -928,7 +930,7 @@ def stop(place: Place, lose_unsaved: bool) -> str:
         return quit_editor(place, whatever_runs=False)
     state = place.state()  # also one that never got ready
     if not alive(state.get("pid"), state.get("started")):
-        raise Failed("no live editor runs for this checkout")
+        raise place.none("no live editor runs for this checkout")
     end_tree(state["pid"])
     return "Ended without saving."
 
