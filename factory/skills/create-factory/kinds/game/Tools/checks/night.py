@@ -208,14 +208,15 @@ def look(project: Path, builds: Path, out: Path, report: dict) -> None:
     make_package(project, builds, commit, out / "package.log")
     before = read_commit(good, project, builds)
     seen = checked(package)
-    # Not when it was compared with another package. Without a last good package the verdict stays:
-    # playing this one alone would make a slower one the good one.
-    if seen and before in (None, commit, seen["since"]):
+    # It was slower, which stays true until it is fixed or accepted. Not when it was compared with another
+    # package. Without a last good package the verdict stays: playing this one alone would make a slower one
+    # the good one. The good package itself plays again: its night was started again, so its report and
+    # pictures may never have been kept.
+    if seen and before != commit and before in (None, seen["since"]):
         report["note"] = "nothing has merged since the last run, which played and compared everything"
-        if before != commit:  # it was slower, which stays true until it is fixed or accepted
-            report.update(seen)
-            if before:  # a pass against a package since replaced says nothing about the one that is lost
-                accept_unless_slower(good, commit, report)  # the branch may have gone back to it
+        report.update(seen)
+        if before:  # a pass against a package since replaced says nothing about the one that is lost
+            accept_unless_slower(good, commit, report)  # the branch may have gone back to it
         return
     # nothing to compare with is right only for the first package ever checked
     earlier = [] if before else [p.parent for p in builds.glob("*/built.json") if checked(p.parent)]

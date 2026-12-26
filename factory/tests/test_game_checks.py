@@ -356,7 +356,8 @@ class UnrealTest(unittest.TestCase):
         with mock.patch.multiple(unreal, COMPUTER=computer, package=package, engine_of=lambda _: None), mock.patch.dict(os.environ, {"COMPUTER_HOME": str(self.folder)}):
             first = a_night(10)
             self.assertTrue(first["scenarios"]["flight"]["played"])
-            self.assertIn("nothing has merged", look()["note"])
+            (out / "scenarios/flight/1.png").unlink()
+            self.assertEqual((look()["scenarios"], (out / "scenarios/flight/1.png").exists()), (first["scenarios"], True), "a night started again plays again, since its report may never have been kept")
             with mock.patch.object(night, "compare", lambda *_: {"unfinished": "busy"}):
                 self.assertIn("not compared: busy", night.as_text({"commit": "x", **a_night(11)}))
             self.assertEqual((builds / "good.txt").read_text(), first["commit"])
@@ -373,7 +374,7 @@ class UnrealTest(unittest.TestCase):
             self.assertFalse((builds / "good.txt").exists())
             git(project, "checkout", "-q", slower["commit"])
             (builds / "good.txt").write_text(slower["commit"][:9] + "\n", encoding="utf-16")
-            self.assertEqual(look()["scenarios"], {})
+            self.assertEqual(look()["scenarios"], {"flight": {"played": True}}, "an accepted package has nothing to be compared with")
             back = slower["commit"]
             git(project, "checkout", "-q", "main")
             self.assertFalse(a_night(12.1)["scenarios"]["flight"]["speed"]["slower"])
