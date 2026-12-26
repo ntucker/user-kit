@@ -174,11 +174,35 @@ describe('whose editor it is', () => {
     expect(ran()).toEqual(['CreateLevel']);
   });
 
-  for (const mine of ['D:/Games/Mine/Mine.uproject', ' D:\\Games\\Mine\\ ', 'D:/Games//Mine/.', 'D:/Games/Theirs/../Mine'])
+  for (const mine of ['D:/Games/Mine/Mine.uproject', ' D:\\Games\\Mine\\ ', 'D:/Games//Mine/.', 'D:/Games/Theirs/../Mine', '/d/Games/Mine', '\\\\?\\D:\\Games\\Mine'])
     test(`takes the caller's own folder given as "${mine}"`, async ($, on) => {
       const { ran } = fakeEditor(on, `${PROJECT}/`);
       expect((await callTool($, 'CreateLevel', { project: mine })).isError).toBeUndefined();
       expect(ran()).toEqual(['CreateLevel']);
+    });
+
+  for (const [open, given, isMine] of [
+    ['D:/Games/Mine.uproject/', 'D:/Games/Mine.uproject/Game.uproject', true],
+    ['D:/Games/Mine.uproject/', 'D:/Games/Mine.uproject', true],
+    // The folder above one whose own name ends in .uproject is not that folder.
+    ['D:/Games/Mine.uproject/', 'D:/Games', false],
+  ] as const)
+    test(`${isMine ? 'takes' : 'refuses'} "${given}" for an editor that has ${open} open`, async ($, on) => {
+      const { ran } = fakeEditor(on, open);
+      const answer = await callTool($, 'CreateLevel', { project: given });
+      expect(answer.isError).toBe(isMine ? undefined : true);
+      expect(ran()).toEqual(isMine ? ['CreateLevel'] : []);
+    });
+
+  for (const driveless of ['\\Games\\Mine', '/Games/Mine', '\\\\server\\Games\\Mine'])
+    test(`asks for the drive of "${driveless}", and does not call it someone else's editor`, async ($, on) => {
+      const { ran } = fakeEditor(on, `${PROJECT}/`);
+      const answer = await callTool($, 'CreateLevel', { project: driveless });
+      expect(answer.isError).toBe(true);
+      expect(answer.result).toContain('with its drive letter');
+      expect(answer.result).toContain('Nothing was called.');
+      expect(answer.result).not.toContain('not yours');
+      expect(ran()).toEqual([]);
     });
 
   for (const elsewhere of ['Mine', 'Games/Mine', './', 'D:Mine'])
@@ -318,8 +342,17 @@ describe('what the caller is told when it goes wrong', () => {
       fakeEditor(on, `${PROJECT}/`, { odd });
       const answer = await callTool($, 'Odd');
       expect(answer.isError).toBe(true);
+      expect(answer.result).toContain('Error: This tool failed: ');
       expect(answer.result).toContain('The call was sent, so the editor may have done it, or part of it: look before you repeat it.');
     });
+
+  test('a request that was not run, said under HTTP 500: still a refusal', async ($, on) => {
+    fakeEditor(on, `${PROJECT}/`, { refuses: { on: 'CreateLevel', code: -32602, status: 500 } });
+    expect(await callTool($, 'CreateLevel')).toEqual({
+      result: 'Error: The editor refused tools/call: the registry is rebuilding',
+      isError: true,
+    });
+  });
 
   test('the server failing on the call: the editor may have done it', async ($, on) => {
     fakeEditor(on, `${PROJECT}/`, { fails: { on: 'CreateLevel', status: 500 } });

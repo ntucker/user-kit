@@ -104,19 +104,18 @@ const reason = (error: unknown): string => (error instanceof Error ? error.messa
 const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
-/** Whether two paths name one project folder, however each is spelt. A project's .uproject file stands for its folder. */
-function sameFolder(a: string, b: string): boolean {
-  const plain = (path: string) => {
-    const parts: string[] = [];
-    // Editors run on Windows, where a folder's name has one spelling in any case.
-    for (const part of path.trim().replace(/\\/g, '/').toLowerCase().split('/')) {
-      if (part === '..') parts.pop();
-      else if (part && part !== '.') parts.push(part);
-    }
-    if (parts.at(-1)?.endsWith('.uproject')) parts.pop();
-    return parts.join('/');
-  };
-  return plain(a) === plain(b);
+/** A path in one spelling, so that two spellings of one folder compare equal. */
+function plainPath(path: string): string {
+  const parts: string[] = [];
+  // Editors run on Windows, where a folder's name has one spelling in any case.
+  for (const part of path.trim().replace(/\\/g, '/').toLowerCase().split('/')) {
+    if (part === '..') parts.pop();
+    else if (part && part !== '.') parts.push(part);
+  }
+  // A drive as other shells on Windows spell it: \\?\C:\… and /c/…
+  if (parts[0] === '?') parts.shift();
+  if (/^[a-z]$/.test(parts[0] ?? '')) parts[0] += ':';
+  return parts.join('/');
 }
 
 /**
@@ -163,8 +162,6 @@ async function connect($: EngineInterface, url: string): Promise<Editor> {
           .map(line => line.slice('data:'.length).trim())
           .filter(Boolean)
           .pop() ?? '';
-    // A 5xx is the server failing, which says nothing of how far it got.
-    if (reply.status >= 500) throw new NoAnswer(`it answered ${message.method} with HTTP ${reply.status}: ${text.slice(0, 200)}`);
     let answer: { result?: Result; error?: { code?: number; message?: string } } | undefined;
     try {
       const read: unknown = JSON.parse(text || '{}');
@@ -172,7 +169,8 @@ async function connect($: EngineInterface, url: string): Promise<Editor> {
     } catch {
       // no answer to read: said below, or by the caller
     }
-    // The editor's own error counts under any status, before a 4xx that only turns the request down.
+    // The editor's own error counts under any status. Without one, a 5xx is the server failing, which says
+    // nothing of how far it got, and a 4xx turns the request down.
     const error = answer?.error;
     if (error) {
       const mayHaveRun = !NOT_RUN.includes(error.code ?? 0);
@@ -181,6 +179,7 @@ async function connect($: EngineInterface, url: string): Promise<Editor> {
         mayHaveRun,
       );
     }
+    if (reply.status >= 500) throw new NoAnswer(`it answered ${message.method} with HTTP ${reply.status}: ${text.slice(0, 200)}`);
     if (!reply.ok)
       throw new Refused(`The editor at ${url} refused ${message.method} with HTTP ${reply.status}. ${text}`.trim());
     return { answer, text };
@@ -233,10 +232,17 @@ async function checkProject(ask: Ask, url: string, project: string): Promise<voi
   }
   if (typeof folder !== 'string' || !folder)
     throw new Refused(`The editor at ${url} did not say which project it has open. It said: ${said}`);
-  if (!sameFolder(folder, project))
-    throw new Refused(
-      `The editor at ${url} is not yours: it has ${folder} open, and you gave ${project}. Use the address that your own editor's launcher printed, and leave this editor alone.`,
-    );
+  const open = plainPath(folder);
+  const given = plainPath(project);
+  // The caller may give the project's .uproject file for its folder. The editor's answer is taken as it is.
+  if (open === given || open === given.replace(/\/[^/]+\.uproject$/, '')) return;
+  const hasDrive = (path: string) => /^[a-z]:/.test(path);
+  // Windows reads such a path on the drive that the caller's shell is on, which this tool can't know.
+  if (hasDrive(open) && !hasDrive(given))
+    throw new Refused(`Give \`project\` with its drive letter. "${project}" has none, so it can't be compared with the editor's folder.`);
+  throw new Refused(
+    `The editor at ${url} is not yours: it has ${folder} open, and you gave ${project}. Use the address that your own editor's launcher printed, and leave this editor alone.`,
+  );
 }
 
 /** Writes each picture into `folder` and returns a line for each: where it is, or why it is not there. */
@@ -317,8 +323,9 @@ async function call($: EngineInterface, input: Input) {
       if (!wasSent) throw new Refused(`${error.message} Nothing was called.`);
       throw error.mayHaveRun ? new Refused(`${error.message} ${MAY_HAVE_RUN}`) : error;
     }
-    // Anything else, such as an answer in a shape this tool can't read, leaves the same doubt as no answer.
-    throw new Refused(unanswered(input.editor, reason(error), wasSent));
+    if (error instanceof NoAnswer) throw new Refused(unanswered(input.editor, error.message, wasSent));
+    // Anything else is this tool's own failure, such as on an answer in a shape that it can't read.
+    throw new Refused(`This tool failed: ${reason(error)}. ${wasSent ? MAY_HAVE_RUN : 'Nothing was called.'}`);
   } finally {
     await editor?.close();
   }
