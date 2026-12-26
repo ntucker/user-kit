@@ -302,10 +302,11 @@ def expected() -> dict[Path, tuple[bytes, bool]]:
     files.update(pack_files(packs, skill_fields))
     for source in pack_mod_sources():
         relative = source.relative_to(PACK_MODS)
+        # Only these folders, so a mod can never stand in for a file this script generates.
+        if len(relative.parts) < 3 or relative.parts[1] not in PACK_MOD_FOLDERS:
+            sys.exit(f"pack-mods/{relative.as_posix()}: a file of a pack's mod goes in pack-mods/<pack>/ under {', '.join(PACK_MOD_FOLDERS)}")
         if relative.parts[0] not in packs:
             sys.exit(f"pack-mods/{relative.parts[0]}: packs.json defines no pack {relative.parts[0]!r}")
-        if len(relative.parts) < 3 or relative.parts[1] not in PACK_MOD_FOLDERS:
-            sys.exit(f"pack-mods/{relative.as_posix()}: a pack's mod holds only {', '.join(PACK_MOD_FOLDERS)}")
         files[PACKS / relative] = (source.read_bytes(), is_executable(source))
     for source in sorted(SOURCE.glob("*.md")):
         text = source.read_text()
@@ -352,6 +353,12 @@ def tracked_sources(*folders: str) -> list[Path]:
     return sorted(path for name in listing.split("\0") if name and (path := ROOT / name).is_file())
 
 
+def laid_by_claude_code(path: Path) -> bool:
+    """Claude Code lays its type files beside a mod it loads from disk, such as a pack tried with --plugin-dir.
+    They are not this script's to remove or to call stale; .gitignore keeps them out of commits."""
+    return path.is_relative_to(PACKS) and path.relative_to(PACKS).parts[1:3] == (".claude-plugin", "types")
+
+
 def is_executable(path: Path) -> bool:
     return bool(path.stat().st_mode & 0o100)
 
@@ -381,7 +388,9 @@ def check_session_line() -> None:
 def main() -> int:
     check_session_line()
     files = expected()
-    existing = existing_codex_metadata() | {path for directory in GENERATED for path in directory.rglob("*") if path.is_file()}
+    existing = existing_codex_metadata() | {
+        path for directory in GENERATED for path in directory.rglob("*") if path.is_file() and not laid_by_claude_code(path)
+    }
     stale = sorted(
         {path for path, (data, executable) in files.items()
          if not path.exists() or path.read_bytes() != data or is_executable(path) != executable}

@@ -258,7 +258,7 @@ To bring a factory up to the latest process later, send `/factory:create-factory
   - `claude/rules/` — a mirror of `rules/`
 - `packs.json` — the optional skill packs and the skills in each
 - `packs/<pack>/` — the generated Claude Code plugin `user-kit-<pack>`: its skills (moved out of `claude/skills/`), manifest and README, and its mod if it has one
-- `pack-mods/<pack>/` — the Claude Code mod a pack carries, such as the game pack's tool `unreal`, which calls a running Unreal editor's MCP tools: `hooks/` and `tests/`, mirrored into the pack. Test it with `claude plugin test packs/<pack>` after the build script
+- `pack-mods/<pack>/` — the Claude Code mod a pack carries, such as the game pack's tool `unreal`, which calls a running Unreal editor's MCP tools: `hooks/`, `tests/` and `types/`, mirrored into the pack. Test it with `claude plugin test packs/<pack>` after the build script
 - `hooks/` — plugin hooks in Claude Code's format, which Cursor's `agent` CLI also runs:
   - at session start, tell the model to load every skill a task needs, not only the first (Cursor's `agent` CLI drops the output; Cursor desktop should get the line from `rules/`, untested)
   - when an agent that changed a skill tries to finish without having loaded skill "agent-instructions", have it load that skill and audit the change

@@ -262,9 +262,24 @@ class SkillPackTests(unittest.TestCase):
         with self.assertRaisesRegex(SystemExit, "defines no pack 'game'"):
             self.run_build()
         (self.root / "pack-mods/game/hooks/hooks.json").unlink()
-        self.write_mod("web/skills/ui/SKILL.md")
-        with self.assertRaisesRegex(SystemExit, "holds only hooks, tests, types"):
-            self.run_build()
+        # Nor may a mod stand in for a skill, the manifest or the README that this script generates.
+        for stray in ("web/skills/ui/SKILL.md", "web/.claude-plugin/plugin.json", "web/README.md", "README.md"):
+            self.write_mod(stray)
+            with self.assertRaisesRegex(SystemExit, "under hooks, tests, types"):
+                self.run_build()
+            (self.root / "pack-mods" / stray).unlink()
+        self.assertEqual(self.run_build(), 0)
+        self.assertEqual(json.loads((self.packs / "web/.claude-plugin/plugin.json").read_text())["name"], "user-kit-web")
+
+    def test_leaves_the_types_claude_code_lays_in_a_pack(self):
+        self.run_build()
+        laid = self.packs / "web/.claude-plugin/types/claude-code/index.d.ts"
+        laid.parent.mkdir(parents=True)
+        laid.write_text("// laid by Claude Code")
+        with patch.object(build.sys, "argv", ["build_claude_plugin.py", "--check"]):
+            self.assertEqual(build.main(), 0)
+        self.assertEqual(self.run_build(), 0)
+        self.assertTrue(laid.exists())
 
     def test_rejects_unknown_and_duplicate_skills(self):
         self.write_packs({"web": {"description": "d", "skills": ["nope"]}})
@@ -273,6 +288,16 @@ class SkillPackTests(unittest.TestCase):
         self.write_packs({"web": {"description": "d", "skills": ["ui"]}, "game": {"description": "d", "skills": ["ui"]}})
         with self.assertRaisesRegex(SystemExit, "in both"):
             self.run_build()
+
+
+class ReleaseContentsTests(unittest.TestCase):
+    def test_a_plugins_tests_stay_out_of_the_release(self):
+        import build_release
+
+        for path in ("packs/gamedev/tests/unreal.test.ts", "mods/pr-steward/tests/pr-steward.test.ts", "factory/tests/test_computer.py"):
+            self.assertTrue(build_release.excluded(path), path)
+        for path in ("packs/gamedev/hooks/register.ts", "packs/gamedev/skills/game-testing/SKILL.md", "mods/pr-steward/hooks/pr.ts"):
+            self.assertFalse(build_release.excluded(path), path)
 
 
 if __name__ == "__main__":

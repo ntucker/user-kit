@@ -5,33 +5,53 @@ import type { EngineInterface, Register } from 'claude-code';
  *
  * A session's MCP servers are fixed when it starts, before any editor is open, and each
  * checkout's editor listens on a port of its own. So the tool takes the address on every
- * call, and passes the editor's own tools through without knowing them.
+ * call and passes one request through. It lists and calls the editor's tools without
+ * knowing them, with one exception: the question below.
  */
 
 const TOOL = 'mcp__user-kit-gamedev__unreal';
-const PYTHON = 'editor_toolset.toolsets.python_scripting.PythonScriptingTools';
-const PROJECT_FOLDER = 'import unreal\nunreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir())';
+/** The one request of its own: which project the editor has open, asked of its Python tool. */
+const WHICH_PROJECT = {
+  name: 'call_tool',
+  arguments: {
+    toolset_name: 'editor_toolset.toolsets.python_scripting.PythonScriptingTools',
+    tool_name: 'execute_python',
+    arguments: {
+      script: {
+        language: 'Python',
+        content: 'import unreal\nunreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir())',
+      },
+    },
+  },
+};
 /** Only an editor on this computer, and no redirect away from it: the tool must not become a way to post anywhere. */
 const LOCAL = /^http:\/\/(127\.0\.0\.1|localhost|\[::1\]):\d+\//;
-/**
- * How long each request may take: the longest the host waits. A busy editor answers late, and a
- * closed port refuses at once. A compile can take longer: launchers have their own command for it.
- */
-const REQUEST_MS = 600_000;
+/** For each request before the caller's own: an editor that is only busy answers these within a minute. */
+const SETUP_MS = 60_000;
+/** For the caller's request: the longest the host waits. A compile can take longer, and launchers have their own command for it. */
+const CALL_MS = 600_000;
+/** The pictures the model can be shown, and the file ending each is saved with. */
+const PICTURE_FILES: Record<string, string> = {
+  'image/png': 'png',
+  'image/jpeg': 'jpg',
+  'image/gif': 'gif',
+  'image/webp': 'webp',
+};
 
 const DESCRIPTION =
-  "Calls the MCP server of a running Unreal editor: how to look at and change what is open in it. Give the address its launcher printed and the checkout it was opened from. The call is refused when the editor at that address has another folder open, so it never changes someone else's editor. Leave `name` out to list the editor's own MCP tools with their input schemas (in Unreal 5.9: list_toolsets, describe_toolsets, describe_tools and call_tool), then call one by `name`. A picture in an answer comes back as an image. An answer over 4 MiB is refused, so limit the size of a capture. To open, compile into or close the editor, use its launcher (skill unreal-live-editor).";
+  "Calls the MCP server of a running Unreal editor: how to look at and change what is open in it. Give the address that your editor's launcher printed, and your own checkout. The call is refused when the editor at that address has another project open: that editor is someone else's, so never repeat the call with its folder. Leave `name` out to list the editor's own MCP tools with their input schemas (in Unreal 5.9: list_toolsets, describe_toolsets, describe_tools and call_tool), then call one by `name`. A picture in an answer comes back as an image. An answer over 4 MiB is lost, so limit the size of a capture. To open, compile into or close the editor, use its launcher (skill unreal-live-editor).";
 
 const SCHEMA = {
   type: 'object',
   properties: {
     editor: {
       type: 'string',
-      description: "The editor's MCP address, as its launcher printed it, such as http://127.0.0.1:25529/mcp",
+      description: "Your editor's MCP address, as its launcher printed it, such as http://127.0.0.1:25529/mcp",
     },
     project: {
       type: 'string',
-      description: 'The folder of the checkout that editor was opened from: the one with the .uproject file',
+      description:
+        'Your own checkout: the folder with the .uproject file that you opened the editor from. Never a folder that an error of this tool names',
     },
     name: {
       type: 'string',
@@ -51,49 +71,61 @@ type Input = {
   editor: string;
   project: string;
   name?: string;
-  arguments?: Record<string, unknown>;
+  arguments: Record<string, unknown>;
   save_images_in?: string;
 };
 type Block = { type: string; text?: string; data?: string; mimeType?: string };
+type Picture = Block & { data: string; mimeType: string };
 type Result = { content?: Block[]; isError?: boolean; protocolVersion?: string };
-type Message = { result?: Result; error?: { message?: string } };
-/** Sends one request to the editor and gives its result. No result is never a success. */
-type Ask = (method: string, params?: unknown) => Promise<Result>;
+/** Sends one request to the editor and gives its result. */
+type Ask = (method: string, params: unknown, timeoutMs: number) => Promise<Result>;
+type Editor = { ask: Ask; close: () => Promise<void> };
 
-/** What the caller reads as the tool's error, as opposed to a fault in this module. */
+/** The editor, or this tool, said no: the caller reads the message as the tool's error. */
 class Refused extends Error {}
+/** No usable answer came back. Whether the editor did what was asked depends on what had been sent. */
+class NoAnswer extends Error {}
+
+const reason = (error: unknown): string => (error instanceof Error ? error.message : String(error));
 
 function sameFolder(a: string, b: string): boolean {
+  // Editors run on Windows, where a folder's name has one spelling in any case.
   const plain = (path: string) => path.replace(/\\/g, '/').replace(/\/+$/, '').toLowerCase();
   return plain(a) === plain(b);
 }
 
-/** What to tell the caller when the host gave no answer from `url`, for the reason `why`. */
-export function unanswered(url: string, why: string): string {
+/**
+ * What to tell the caller when no usable answer came from `url`, for the reason `why`.
+ * `wasSent` says whether the caller's own request had gone out: only then can the editor have acted on it.
+ */
+export function unanswered(url: string, why: string, wasSent: boolean): string {
   // The host reads at most 4 MiB of an answer, and says so in these words.
   if (/over the \d+-byte limit/.test(why))
-    return `The editor's answer is over the 4 MiB that this tool can carry. Ask for less, such as a smaller capture, or have the editor write the result to a file. (${why})`;
-  return `No editor answered at ${url} (${why}). Is it open? Its launcher prints the address.`;
+    return `The editor's answer is over the 4 MiB that this tool carries${wasSent ? ', so the call ran and its answer is lost' : ''}. Ask for less, such as a smaller capture, or have the editor write the result to a file. (${why})`;
+  const what = /ECONNREFUSED/.test(why)
+    ? `No editor is listening at ${url}. Is it open? Its launcher prints the address.`
+    : `The editor at ${url} gave no usable answer (${why}). It may be busy, hung or closed.`;
+  return `${what} ${wasSent ? 'The call was sent, so the editor may have done it: look before you repeat it.' : 'Nothing was called.'}`;
 }
 
 /** A new MCP session with the editor at `url`: initialized, and ready for requests. */
-async function connect($: EngineInterface, url: string): Promise<Ask> {
+async function connect($: EngineInterface, url: string): Promise<Editor> {
   const headers: Record<string, string> = {
     'content-type': 'application/json',
     accept: 'application/json, text/event-stream',
   };
-  const post = async (message: { method: string; id?: number; params?: unknown }): Promise<Message> => {
+  const post = async (message: { method: string; id?: number; params?: unknown }, timeoutMs: number) => {
     let reply;
     try {
       reply = await $.http.fetch(url, {
         method: 'POST',
         headers,
         body: JSON.stringify({ jsonrpc: '2.0', ...message }),
-        timeoutMs: REQUEST_MS,
+        timeoutMs,
         redirect: 'manual',
       });
     } catch (error) {
-      throw new Refused(unanswered(url, (error as Error).message));
+      throw new NoAnswer(reason(error));
     }
     if (reply.headers['mcp-session-id']) headers['mcp-session-id'] = reply.headers['mcp-session-id'];
     let text = reply.text;
@@ -108,25 +140,42 @@ async function connect($: EngineInterface, url: string): Promise<Ask> {
           .pop() ?? '';
     if (!reply.ok)
       throw new Refused(`The editor at ${url} refused ${message.method} with HTTP ${reply.status}. ${text}`.trim());
-    return text ? (JSON.parse(text) as Message) : {};
+    return text;
   };
   let id = 0;
-  const ask: Ask = async (method, params) => {
-    const answer = await post({ method, id: ++id, ...(params === undefined ? {} : { params }) });
+  const ask: Ask = async (method, params, timeoutMs) => {
+    const text = await post({ method, id: ++id, params }, timeoutMs);
+    let answer: { result?: Result; error?: { message?: string } } | null;
+    try {
+      answer = JSON.parse(text || '{}');
+    } catch {
+      answer = null;
+    }
+    if (typeof answer !== 'object' || answer === null)
+      throw new NoAnswer(`its reply to ${method} was not a JSON object: ${text.slice(0, 200)}`);
     if (answer.error)
       throw new Refused(`The editor refused ${method}: ${answer.error.message ?? JSON.stringify(answer.error)}`);
-    if (!answer.result)
-      throw new Refused(`The editor gave no result for ${method}, so whether it was done is unknown. Look before you repeat it.`);
+    if (!answer.result) throw new NoAnswer(`it gave no result for ${method}`);
     return answer.result;
   };
-  const hello = await ask('initialize', {
-    protocolVersion: '2025-03-26',
-    capabilities: {},
-    clientInfo: { name: 'user-kit-gamedev', version: '1' },
-  });
-  if (hello.protocolVersion) headers['mcp-protocol-version'] = hello.protocolVersion;
-  await post({ method: 'notifications/initialized' });
-  return ask;
+  // The editor keeps a session until it is told. Its answer to this changes nothing for the caller.
+  const close = async () => {
+    if (headers['mcp-session-id'])
+      await $.http.fetch(url, { method: 'DELETE', headers, timeoutMs: 5_000, redirect: 'manual' }).catch(() => undefined);
+  };
+  try {
+    const hello = await ask(
+      'initialize',
+      { protocolVersion: '2025-03-26', capabilities: {}, clientInfo: { name: 'user-kit-gamedev', version: '1' } },
+      SETUP_MS,
+    );
+    if (hello.protocolVersion) headers['mcp-protocol-version'] = hello.protocolVersion;
+    await post({ method: 'notifications/initialized' }, SETUP_MS);
+  } catch (error) {
+    await close();
+    throw error;
+  }
+  return { ask, close };
 }
 
 function textOf(result: Result): string {
@@ -141,72 +190,102 @@ function textOf(result: Result): string {
  * the editor some hundredths of a second: another checkout's editor can open at an address later.
  */
 async function checkProject(ask: Ask, url: string, project: string): Promise<void> {
-  const said = textOf(
-    await ask('tools/call', {
-      name: 'call_tool',
-      arguments: {
-        toolset_name: PYTHON,
-        tool_name: 'execute_python',
-        arguments: { script: { language: 'Python', content: PROJECT_FOLDER } },
-      },
-    }),
-  );
-  let folder: string | undefined;
+  const said = textOf(await ask('tools/call', WHICH_PROJECT, SETUP_MS));
+  let folder: unknown;
   try {
-    folder = (JSON.parse(said) as { returnValue?: string }).returnValue;
+    folder = (JSON.parse(said) as { returnValue?: unknown }).returnValue;
   } catch {
     // said below
   }
-  if (!folder)
-    throw new Refused(`The editor at ${url} did not say which project it has open, so nothing was called. It said: ${said}`);
+  if (typeof folder !== 'string' || !folder)
+    throw new Refused(`The editor at ${url} did not say which project it has open. It said: ${said}`);
   if (!sameFolder(folder, project))
     throw new Refused(
-      `The editor at ${url} has ${folder} open, not ${project}. Nothing was called. Use the address your own editor's launcher printed.`,
+      `The editor at ${url} is not yours: it has ${folder} open, and you gave ${project}. Use the address that your own editor's launcher printed, and leave this editor alone.`,
     );
 }
 
 /** Writes each picture into `folder` and returns a line for each: where it is, or why it is not there. */
-async function savePictures($: EngineInterface, pictures: Block[], folder: string): Promise<string[]> {
+async function savePictures($: EngineInterface, pictures: Picture[], folder: string): Promise<string[]> {
   // To the millisecond, so that two captures in one second keep both files.
   const stamp = new Date(await $.clock.now()).toISOString().replace(/[-:.Z]/g, '');
   const lines: string[] = [];
   for (const [index, picture] of pictures.entries()) {
-    const file = `${folder.replace(/[\\/]+$/, '')}/${stamp}-${index + 1}.${(picture.mimeType ?? 'image/png').split('/').pop()}`;
+    const file = `${folder.replace(/[\\/]+$/, '')}/${stamp}-${index + 1}.${PICTURE_FILES[picture.mimeType]}`;
     try {
-      await $.fs.write(file, { base64: picture.data! });
+      await $.fs.write(file, { base64: picture.data });
       lines.push(`Saved ${file}`);
     } catch (error) {
-      lines.push(`Could not save ${file}: ${(error as Error).message}`);
+      lines.push(`Could not save ${file}: ${reason(error)}`);
     }
   }
   return lines;
 }
 
-async function call($: EngineInterface, input: Input) {
-  if (!LOCAL.test(input.editor))
-    throw new Refused(
-      `"${input.editor}" is not the address of an editor on this computer, such as http://127.0.0.1:25529/mcp`,
-    );
-  const ask = await connect($, input.editor);
-  await checkProject(ask, input.editor, input.project);
-  if (!input.name) return { result: JSON.stringify(await ask('tools/list', {}), null, 1) };
-  const result = await ask('tools/call', { name: input.name, arguments: input.arguments ?? {} });
-  if (result.isError) return { result: `Error: ${textOf(result)}`, isError: true as const };
-  const pictures = (result.content ?? []).filter(block => block.type === 'image' && block.data);
-  if (!pictures.length) return { result: textOf(result) };
-  const saved = input.save_images_in ? await savePictures($, pictures, input.save_images_in) : [];
-  const text = [textOf(result), ...saved].join('\n');
+/** What the caller reads of a result: its text and its pictures, and a word on anything this tool can't show. */
+async function present($: EngineInterface, result: Result, saveIn: string | undefined) {
+  const blocks = result.content ?? [];
+  const isPicture = (block: Block): block is Picture =>
+    block.type === 'image' && !!block.data && (block.mimeType ?? '') in PICTURE_FILES;
+  const pictures = blocks.filter(isPicture);
+  const lines = [
+    textOf(result),
+    ...blocks
+      .filter(block => block.type !== 'text' && !isPicture(block))
+      .map(block => `The answer also holds a ${block.mimeType ?? block.type} block, which this tool can't show.`),
+    ...(saveIn ? await savePictures($, pictures, saveIn) : []),
+  ].filter(Boolean);
+  // An answer with nothing to read is shown as it came, so that it is never taken for an empty success.
+  const text = lines.join('\n') || (pictures.length ? '' : JSON.stringify(result));
+  if (result.isError) return { result: `Error: ${text}`, isError: true as const };
+  if (!pictures.length) return { result: text };
   return {
     result: text,
     content: [
       { type: 'text', text },
       ...pictures.map(picture => ({
         type: 'image',
-        source: { type: 'base64', media_type: picture.mimeType ?? 'image/png', data: picture.data },
+        source: { type: 'base64', media_type: picture.mimeType, data: picture.data },
       })),
     ],
   };
 }
+
+/** The tool's arguments as the model gave them, checked: nothing before this has held them to the schema's types. */
+function readInput(given: Record<string, unknown>): Input {
+  const { editor, project, name, arguments: toolArguments, save_images_in: saveIn } = given;
+  if (typeof editor !== 'string' || typeof project !== 'string' || !project)
+    throw new Refused("Give `editor`, your editor's MCP address, and `project`, your own checkout.");
+  if (!LOCAL.test(editor))
+    throw new Refused(`"${editor}" is not the address of an editor on this computer, such as http://127.0.0.1:25529/mcp`);
+  if (name !== undefined && typeof name !== 'string') throw new Refused('`name` is the name of one tool.');
+  if (saveIn !== undefined && typeof saveIn !== 'string') throw new Refused('`save_images_in` is a folder.');
+  const isObject = (value: unknown): value is Record<string, unknown> =>
+    typeof value === 'object' && value !== null && !Array.isArray(value);
+  if (toolArguments !== undefined && !isObject(toolArguments)) throw new Refused('`arguments` is an object.');
+  return { editor, project, name: name || undefined, arguments: toolArguments ?? {}, save_images_in: saveIn || undefined };
+}
+
+async function call($: EngineInterface, input: Input) {
+  let editor: Editor | undefined;
+  // Only once the caller's own request has gone out can the editor have acted on it.
+  let wasSent = false;
+  try {
+    editor = await connect($, input.editor);
+    await checkProject(editor.ask, input.editor, input.project);
+    if (!input.name) return { result: JSON.stringify(await editor.ask('tools/list', {}, SETUP_MS), null, 1) };
+    wasSent = true;
+    const result = await editor.ask('tools/call', { name: input.name, arguments: input.arguments }, CALL_MS);
+    return await present($, result, input.save_images_in);
+  } catch (error) {
+    if (error instanceof NoAnswer) throw new Refused(unanswered(input.editor, error.message, wasSent));
+    if (error instanceof Refused && !wasSent) throw new Refused(`${error.message} Nothing was called.`);
+    throw error;
+  } finally {
+    await editor?.close();
+  }
+}
+
 export const register: Register = on => {
   on('session.start', async ($, e, next) => {
     // runsCode: the editor's tools include one that runs Python.
@@ -216,7 +295,7 @@ export const register: Register = on => {
 
   on('tool.run', { tool: TOOL }, async ($, e) => {
     try {
-      return await call($, e as unknown as Input);
+      return await call($, readInput(e));
     } catch (error) {
       if (error instanceof Refused) return { result: `Error: ${error.message}`, isError: true };
       throw error;
