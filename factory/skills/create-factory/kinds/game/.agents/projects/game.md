@@ -16,16 +16,13 @@ What a game changes in how work is done and proven. For anything on the resource
 
 - For every commit, the required check `Game` runs on GitHub's own computers. It tests `Rules/`, in a game
   that has that folder. A check of the game's own that needs no engine is a workflow of its own beside it.
-- Nothing that a push or a pull request starts runs on the resource computer. The night run compiles `main`
-  there and runs every test and scenario ("Every night").
+- Nothing that a push or a pull request starts runs on the resource computer, so the engine first compiles
+  and tests a change in the night run ("Every night").
 - A skipped test fails the night run, and so does a test that no launch in `Tools/checks/game.json` runs.
   One that needs a picture or the running game runs only when that file names it in a launch that has one.
   Change that file together with the test.
 - When an unmergeable file conflicts with `main`, merge `main`, make the file again from its script, and
   push.
-
-`Tools/checks/` and the two workflows decide what counts as passing, so a PR that changes them waits for
-the person.
 
 ## What lands without the person
 
@@ -37,10 +34,9 @@ the person.
 ## Every night
 
 The workflow `Game night run` compiles `main`, runs every test, packages it, plays every scenario, and
-compares its speed with the last good package. It starts at night, for a `main` that has no report yet, and
-only while nobody uses the resource computer, neither the person nor a session. After a week without a
-report it starts anyway, and the person can start it by hand at any time. The scheduled project task reads
-its report and the pictures beside it, and queues an item, unless an open one covers it, for:
+compares its speed with the last good package. It starts only while nobody uses the resource computer,
+neither the person nor a session, so a `main` can go up to a week without a report. The scheduled project
+task reads its report and the pictures beside it, and queues an item, unless an open one covers it, for:
 
 - each scenario that broke, became slower, or shows a defect. The item names the merges since the last good
   package, and the worker who takes it finds which one did it;

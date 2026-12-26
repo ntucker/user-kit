@@ -42,13 +42,15 @@ jobs:
           echo "run=$run" | tee -a "$GITHUB_OUTPUT"
           echo "whenever=$whenever" | tee -a "$GITHUB_OUTPUT"
 
+  # The question whether anybody uses the computer, which only that computer can answer: one folder and one
+  # short command.
   free:
     needs: due
-    if: needs.due.outputs.run == 'true'
+    if: needs.due.outputs.run == 'true' && needs.due.outputs.whenever != 'true'
     runs-on: [self-hosted, windows, unreal]
     timeout-minutes: 10
     outputs:
-      go: ${{ needs.due.outputs.whenever == 'true' || steps.ask.outputs.idle == 'true' }}
+      idle: ${{ steps.ask.outputs.idle }}
     steps:
       - uses: actions/checkout@v6
         with:
@@ -56,11 +58,15 @@ jobs:
           path: checks
       - id: ask
         shell: pwsh
-        run: python checks/Tools/checks/unreal.py idle >> $env:GITHUB_OUTPUT
+        run: |
+          $said = python checks/Tools/checks/unreal.py idle
+          if ($LASTEXITCODE) { $said; exit 1 }
+          $said >> $env:GITHUB_OUTPUT
 
   night:
-    needs: free
-    if: needs.free.outputs.go == 'true'
+    needs: [due, free]
+    # not the default condition, which would skip this job with `free`, when the run does not wait for a free computer
+    if: ${{ !cancelled() && needs.due.outputs.run == 'true' && (needs.due.outputs.whenever == 'true' || needs.free.outputs.idle == 'true') }}
     runs-on: [self-hosted, windows, unreal]
     timeout-minutes: 720
     defaults:

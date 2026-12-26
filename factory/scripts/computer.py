@@ -445,8 +445,7 @@ def session_of(args: argparse.Namespace) -> dict | None:
 
 def person_is_here(conf: dict) -> bool:
     """Input in the last minutes. Unknown counts as here, which opens fewer places."""
-    fake = os.environ.get("COMPUTER_FAKE_IDLE")  # minutes: for tests
-    idle = float(fake) if fake else idle_minutes()
+    idle = idle_minutes()
     return idle is None or idle < conf["inUseMinutes"]
 
 
@@ -991,8 +990,8 @@ def status(as_json: bool) -> None:
         print(f"queued: {j['kind']} {j['item'] or ''}: {j['command']}")
 
 
-def idle() -> bool:
-    """Nobody uses the computer: no person, and no session holds a place, waits for one or runs a job."""
+def nobody_here() -> bool:
+    """No person uses the computer, and no session holds a place, waits for one, or runs or queues a job."""
     conf = config()
     with state() as now:
         sweep(now, conf)
@@ -1094,7 +1093,7 @@ def main(argv: list[str]) -> int:
         elif args.do == "status":
             status(args.json)
         elif args.do == "idle":
-            return 0 if idle() else GAVE_UP
+            return 0 if nobody_here() else GAVE_UP
         elif args.do == "gate":
             gate(args.item, [n.strip() for n in args.needs.split(",") if n.strip()], session_of(args))
         elif args.do == "release":

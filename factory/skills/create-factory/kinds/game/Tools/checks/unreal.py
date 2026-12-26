@@ -89,17 +89,17 @@ def engine_of(uproject: Path) -> Path:
     raise Failed(f"Unreal {version}, which {uproject.name} names, is not installed on this computer")
 
 
-def guard(*args) -> list[str]:
+def guard_command(*args) -> list[str]:
     return [str(part) for part in (sys.executable, OWN_GUARD if OWN_GUARD.is_file() else COMPUTER, *args)]
 
 
 def guarded(kind: str, minutes: float, command: list, *options: str) -> list[str]:
     """The command line that runs the command as a job of the guard."""
-    return guard("run", "--kind", kind, "--minutes", minutes, *options, "--", *command)
+    return guard_command("run", "--kind", kind, "--minutes", minutes, *options, "--", *command)
 
 
 def idle() -> bool:
-    code = subprocess.run(guard("idle"), stdout=sys.stderr).returncode  # what it says is not this command's answer
+    code = subprocess.run(guard_command("idle"), stdout=sys.stderr).returncode  # what it says is not this command's answer
     if code not in (0, GAVE_UP):
         raise Failed(f"the guard ended with {code} when asked whether the computer is in use")
     return code == 0
@@ -371,7 +371,7 @@ def main() -> int:
         if args.do == "build":
             build(uproject, engine, out, args.game_target)
             print("it compiles")
-        else:
+        elif args.do == "test":
             print(test(uproject, engine, out))
     except Failed as error:
         print(f"::error::{str(error).splitlines()[0]}")

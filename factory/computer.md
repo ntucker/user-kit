@@ -25,7 +25,7 @@ A **place** belongs to a work item for as long as its work lasts, often hours. `
 | `computer gate acme/game/41 --needs gpu` | Waits until every place the item needs is free, then takes them all at once |
 | `computer release acme/game/41` | Gives the places back and closes the editor the item left open |
 | `computer status` | Shows places and holders, waiting items, running and waiting jobs, and free memory |
-| `computer idle` | Exits with 0 when nobody uses the computer: no person, and no session holds a place, waits for one or runs a job. Otherwise with 75 |
+| `computer idle` | Exits with 0 when nobody uses the computer: no person, and no session holds a place, waits for one, or runs or queues a job. Otherwise with 75 |
 
 - An item is named `<project>/<number>`, so items of two projects never mix.
 - The order is fair. An item passes an earlier one only if they need none of the same types.
