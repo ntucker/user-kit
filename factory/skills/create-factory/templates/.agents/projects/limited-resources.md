@@ -42,7 +42,8 @@ rest:
   Three things are out of its reach there and go through the coordinator. PR events
   (`subscribe_pr_activity`): once its PR is open it tells the coordinator, who has the PR watched
   from the cloud and passes on its reviews and checks. The shared queue (its `queue` tool would open
-  a private file) and project memory: it asks for each change.
+  a private file) and project memory: it asks for each change, and the coordinator has a thread in
+  the cloud make those to the queue.
 - **In the cloud:** the thread keeps the queue, the PR, the reviews, decisions and landing. It starts
   the session with `start_remote_control` in the folder `PROJECTS.md` gives; calling it again sends
   that session its next instructions.
