@@ -12,8 +12,8 @@ Say which kind of check a claim rests on.
 | Rules without the engine | Scoring, movement maths, AI decisions, saves; thousands of cases a second | That the engine calls them, with the right values |
 | Engine test without a picture | Loading, spawning, collisions, one system with another | Anything seen or heard |
 | Scenario without a picture | A whole match or race ends as it should | A missing mesh, a wrong material, an unreadable screen |
-| Scenario with a small picture | Things are there, in place, and visible | Fine detail, the final look |
-| Scenario at the player's size | How it looks | Feel, delay, fun |
+| Scenario with a small picture | Things are there, in place, visible, and the right shape | Fidelity, such as fine detail |
+| Scenario at the player's size | Fidelity | Feel, delay, fun |
 | A person playing | Feel, fun, fairness, fatigue | That it still works tomorrow |
 
 ## Keep the rules out of the engine
