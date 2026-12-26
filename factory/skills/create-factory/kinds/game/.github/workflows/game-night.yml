@@ -47,21 +47,26 @@ jobs:
           echo "run=$run" | tee -a "$GITHUB_OUTPUT"
           echo "whenever=$whenever" | tee -a "$GITHUB_OUTPUT"
 
-  # The question whether anybody uses the computer, which only that computer can answer: one folder and one
-  # short command.
+  # What only that computer can answer, with one folder and two short commands: whether this commit has had
+  # its night, which GitHub forgets when it deletes the report, and whether anybody uses the computer.
   free:
     needs: due
-    if: needs.due.outputs.run == 'true' && needs.due.outputs.whenever != 'true'
+    if: needs.due.outputs.run == 'true' && github.event_name != 'workflow_dispatch'
     runs-on: [self-hosted, windows, unreal]
     timeout-minutes: 10
     outputs:
+      reported: ${{ steps.had.outputs.reported }}
       idle: ${{ steps.ask.outputs.idle }}
     steps:
       - uses: actions/checkout@v6
         with:
           sparse-checkout: Tools/checks
           path: checks
+      - id: had
+        shell: pwsh
+        run: python checks/Tools/checks/night.py --project checks --has-report >> $env:GITHUB_OUTPUT
       - id: ask
+        if: steps.had.outputs.reported != 'true' && needs.due.outputs.whenever != 'true'
         shell: pwsh
         run: |
           $said = python checks/Tools/checks/unreal.py idle
@@ -70,8 +75,8 @@ jobs:
 
   night:
     needs: [due, free]
-    # not the default condition, which would skip this job with `free`, when the run does not wait for a free computer
-    if: ${{ !cancelled() && needs.due.outputs.run == 'true' && (needs.due.outputs.whenever == 'true' || needs.free.outputs.idle == 'true') }}
+    # not the default condition, which would skip this job with `free`, when the person started the run
+    if: ${{ !cancelled() && needs.due.outputs.run == 'true' && needs.free.outputs.reported != 'true' && (needs.due.outputs.whenever == 'true' || needs.free.outputs.idle == 'true') }}
     runs-on: [self-hosted, windows, unreal]
     timeout-minutes: 720
     defaults:
@@ -97,7 +102,8 @@ jobs:
         run: Get-Content $env:RUNNER_TEMP/night/report.md | Add-Content $env:GITHUB_STEP_SUMMARY
       # A night that was stopped or broke before it wrote its report leaves none, so the next free hour starts
       # it again. One that wrote it keeps it, also when it was stopped after that.
-      - uses: actions/upload-artifact@v6
+      - id: upload
+        uses: actions/upload-artifact@v6
         if: ${{ always() && steps.report.outcome == 'success' }}
         with:
           name: night-report
@@ -108,3 +114,7 @@ jobs:
             ${{ runner.temp }}/night/scenarios
             ${{ runner.temp }}/night/speed/*/game.log
           retention-days: 14
+      # GitHub deletes the report after those days. What the computer notes here says after that, too, that
+      # this commit has had its night.
+      - if: ${{ always() && steps.upload.outcome == 'success' }}
+        run: python game/Tools/checks/night.py --project game --note-report

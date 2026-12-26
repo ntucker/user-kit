@@ -433,6 +433,19 @@ class UnrealTest(unittest.TestCase):
         self.assertEqual(report["commit"], git(project, "rev-parse", "HEAD"))
         self.assertTrue(report["failed"])
 
+    def test_a_reported_commit_is_known_after_github_deleted_its_report(self):
+        project = self.project()
+
+        def night_py(option):
+            return subprocess.run([sys.executable, CHECKS / "night.py", "--project", project, "--builds", self.folder / "b", option], check=True, capture_output=True, text=True).stdout
+
+        self.assertEqual(night_py("--has-report"), "reported=false\n", "before the first night")
+        (self.folder / "b/Game").mkdir(parents=True)  # the night that reports has made the game's folder
+        night_py("--note-report")
+        self.assertEqual(night_py("--has-report"), "reported=true\n")
+        git(project, "commit", "-qm", "next", "--allow-empty")
+        self.assertEqual(night_py("--has-report"), "reported=false\n", "a new commit needs its own night")
+
     def test_a_games_own_guard_takes_the_place_of_the_computer_command(self):
         with mock.patch.object(unreal, "OWN_GUARD", self.folder / "guard.py"):
             self.assertEqual(unreal.guarded("compile", 5, [])[1], str(unreal.COMPUTER))
