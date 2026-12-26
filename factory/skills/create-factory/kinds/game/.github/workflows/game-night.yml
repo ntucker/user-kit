@@ -91,11 +91,13 @@ jobs:
       # a failed test must not hide what the package shows, but a game that is not all there shows nothing
       - if: ${{ !cancelled() && steps.clean.outcome == 'success' }}
         run: python game/Tools/checks/night.py --project game --out $env:RUNNER_TEMP/night
-      - if: always()
+      - id: report
+        if: always()
         run: Get-Content $env:RUNNER_TEMP/night/report.md | Add-Content $env:GITHUB_STEP_SUMMARY
-      # a night that was stopped leaves no report, so the next free hour starts it again
+      # A night that was stopped or broke before it wrote its report leaves none, so the next free hour starts
+      # it again. One that wrote it keeps it, also when it was stopped after that.
       - uses: actions/upload-artifact@v6
-        if: ${{ !cancelled() }}
+        if: ${{ always() && steps.report.outcome == 'success' }}
         with:
           name: night-report
           path: |

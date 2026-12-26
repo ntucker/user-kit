@@ -35,9 +35,9 @@ What a game changes in how work is done and proven. For anything on the resource
 
 The workflow `Game night run` compiles `main`, runs every test, packages it, plays every scenario, and
 compares its speed with the last good package. It starts only while nobody uses the resource computer,
-neither the person nor a session, so a `main` can go up to a week without a report. The scheduled project
-task reads how the run ended, its report and the pictures beside it, and queues an item, unless an open one
-covers it, for:
+neither the person nor a session, unless a week has passed without a report or the person starts it by
+hand. The scheduled project task reads how the run ended, its report and the pictures beside it, and queues
+an item, unless an open one covers it, for:
 
 - each scenario that broke, became slower, or shows a defect. The item names the merges since the last good
   package, and the worker who takes it finds which one did it;
