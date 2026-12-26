@@ -1,6 +1,6 @@
 ---
 name: unreal-live-editor
-description: "Open, connect to, live-compile into, and close your own running Unreal editor from the command line, on Windows. Use when an agent needs a running Unreal editor to work in, when starting one without a window, when Unreal's MCP server is unreachable or answers for the wrong project, when several editors or checkouts share a computer, when choosing between a live compile and a normal build, or when an editor hangs or won't close. Not for the work inside a connected editor (actors, Blueprints, materials), which Epic's Unreal skills or the editor's own tool descriptions cover."
+description: "Open, connect to, live-compile into, and close your own running Unreal editor from the command line, on Windows. Use when changing an Unreal project or looking at the result, when starting an editor without a window, when Unreal's MCP server is unreachable or answers for the wrong project, when several editors or checkouts share a computer, when choosing between a live compile and a normal build, or when an editor hangs or won't close."
 ---
 
 # Your own live Unreal editor

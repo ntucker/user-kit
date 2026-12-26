@@ -41,7 +41,7 @@ Beyond what every factory's `AGENTS.md` has, it carries the choices above that l
 - For making and judging the game, use the skills of user-kit's game pack, `user-kit-gamedev:<name>`.
 - Read the installed engine's own source and headers before using an engine API: it changes with every release.
 - What a placeholder may be here, and the budget for paid generation, with who to ask beyond it.
-- Never build a checkout while its own editor is open.
+- Never run a normal build of a checkout while its own editor is open.
 
 ## What its process files add
 
