@@ -935,7 +935,7 @@ def main() -> int:
     commands = parser.add_subparsers(dest="do", required=True, metavar="command")
     for name in ("start", "watch"):
         each = commands.add_parser(name)
-        each.add_argument("--view", type=view, metavar="none|WIDTHxHEIGHT", help=f"the size of its picture, {VIEW} when not given; none for code and data")
+        each.add_argument("--view", type=view, metavar="none|WIDTHxHEIGHT", help=f"the size it opens at, {VIEW} when not given; none for code and data")
         each.add_argument("--port", type=int)
         each.add_argument("--max-fps", type=int, default=30)
         each.add_argument("--editor", help="the editor program, when it isn't the installed one the project names")

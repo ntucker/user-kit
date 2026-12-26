@@ -22,7 +22,7 @@ Work inside an open editor costs seconds; a package for every look costs minutes
 
 1. If this checkout's editor is not open yet, build its editor target. An unattended editor loads stale modules without a warning.
 2. Inside the checkout, run `python3 <skill-dir>/scripts/live_editor.py start`, which returns once the editor answers. Unreal's own Python works too: `Engine/Binaries/ThirdParty/Python3/Win64/python.exe`.
-   - `--view none` for code and data, or a size such as `1280x540` (the default), which shows where things are. Whether a hidden editor draws a picture larger than the screen is not confirmed, so check the size of the first capture.
+   - `--view none` for code and data, or a size such as `1280x540` (the default), which shows shapes and where things are. To judge fidelity, see "Play at the player's size".
    - `--item <project>/<number>` when the editor serves a work item, so that it closes with the item.
    - After `--`, flags the project needs.
 3. Work through `call` and `python` of the same script. `call` alone lists the toolsets, and with a toolset's name describes it. From `python`, only a last expression comes back; what the code prints goes to the editor's log.
@@ -30,6 +30,15 @@ Work inside an open editor costs seconds; a package for every look costs minutes
 An MCP client can instead call the editor at what `address` prints. The script can't see all such calls, so the editor then counts as in use for 60 minutes; `keep` extends that. `--help` lists the rest.
 
 Each checkout's editor has an address of its own; the default port, 8000, may be another project's. Never drive an editor someone else opened, and never run a normal build of a checkout while its own editor is open.
+
+## Play at the player's size
+
+The size given to `--view` is the editor's, not the game's. Started at 5120 × 2160, one game drew 1271 × 732 in the editor's viewport, where `StartPIE` plays by default. In a window of its own it drew the full size, less the title bar:
+
+1. Set `new_window_width` and `new_window_height` of `LevelEditorPlaySettings`.
+2. Call `StartPIE` with `playMode` `PlayMode_InEditorFloating`.
+
+`CaptureGameViewport` returns at most 4096 pixels on the long edge. A window larger than the screen is untested.
 
 ## What it holds
 
