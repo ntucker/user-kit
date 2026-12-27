@@ -11,13 +11,16 @@ The picture passes through the scene, the tone mapper, the output encoding, the 
 
 **Paper white** is the brightness of a white page, for UI and a lit matte wall, often 100 to 300 nits by taste and room. **Peak** is the most the screen can do, for glints and sparks. HDR adds room above white: most pixels should sit where they would in SDR. A scene whose average got brighter lost the effect.
 
-It needs all of these: a screen in HDR mode, Windows HDR on for that screen, the game window on it, a swap chain in an HDR format and colour space, and a frame that holds values above paper white. A setting that reads "on" proves only the setting. Check three things, since each can be right while the next is wrong: what the swap chain was created as, what the viewport says it uses, and the pixel values of a captured frame.
+On a screen it needs all of these: a screen in HDR mode, Windows HDR on for that screen, the game window on it, a swap chain in an HDR format and colour space, and a frame that holds values above paper white. A setting that reads "on" proves only the setting. Check three things, since each can be right while the next is wrong: what the swap chain was created as, what the viewport says it uses, and the pixel values of a captured frame.
 
 In Unreal 5.9:
 
 - `r.AllowHDR` allows it for the project; `r.HDR.EnableHDROutput 1` or `GameUserSettings` turns it on.
 - Output devices 3 and 4 are ST 2084 (PQ) for 1000 and 2000 nits; 5 and 6 are scRGB, where 1.0 is 80 nits and negative values are valid colours outside sRGB.
-- An offscreen run or one without a window has no HDR output, so it can't test HDR.
+- A run without a window (`-RenderOffscreen`) draws HDR too, while Windows has HDR on for a display, and an EXR it saves holds the values. Only the swap chain needs a window.
+- An editor, also one started with `-game`, sends scRGB limited to Rec. 709. Only a packaged game sends PQ in Rec. 2020, so judge wide colour in a package.
+- The peak is what Windows reports for the display, which can differ between two starts. For captures that must compare, `SetHDRCalibrationUsed(true)` on `GameUserSettings` makes the nits given to `EnableHDRDisplayOutput` the peak.
+- In a running editor, `unreal.GameUserSettings.get_game_user_settings().enable_hdr_display_output(True, 1000)` turns it on for the level view and the game, and `False` in its place turns it off. The console command `shot filename=<path without ending> -nosuffix`, run in the play world, then saves `.exr` for an HDR frame and `.png` for an SDR one. The capture tools of Unreal's MCP server return 8 bits, cut off at 80 nits.
 
 | Seen | Likely stage |
 |---|---|
