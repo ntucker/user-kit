@@ -34,7 +34,7 @@ Run by name: `UnrealEditor-Cmd <project> -ExecCmds="Automation RunTests <Filter>
 ## Headless runs
 
 - `-NullRHI` draws nothing and needs no GPU. A **packaged** game then loads no render data for its meshes. Code that asks a mesh for triangles or Nanite data to decide what is solid can lose collision, and the run still passes. Have the runner fail on any error the game logs.
-- `-RenderOffscreen` renders without a window. It still needs the GPU, and gives no HDR output.
+- `-RenderOffscreen` renders without a window. It still needs the GPU, and can draw HDR (skill "hdr-and-display").
 - Parallel runs collide on shared things: user directory, log, saved games, screenshot folder, and ports. Give each its own `-UserDir=` and `-abslog=`.
 - `-benchmark` and `-FPS=` give a fixed time step for repeatable frames. They measure nothing by themselves.
 
