@@ -40,7 +40,7 @@ The size given to `--view` is the editor's, not the game's. Started at 5120 × 2
 
 `CaptureGameViewport` returns at most 1024 pixels on the long edge unless `maxResolution` asks for more, up to 4096. An answer of tool `mcp__user-kit-gamedev__unreal` carries 4 MiB, which is about 3 MB of picture. One race frame was 8 MB as PNG at 4096, and 2.5 MB at 2048. To keep a picture that is too large, capture inside `execute_python` with `await call_tool(...)` and write its `image['data']`, which is base64, to a file. A window larger than the screen is untested.
 
-The editor can draw HDR too, without a window. Skill "hdr-and-display" says what that needs, and how to turn it on and keep its values.
+The editor can draw HDR without a window. Skill "hdr-and-display" says how to turn it on and keep its values.
 
 ## What it holds
 
