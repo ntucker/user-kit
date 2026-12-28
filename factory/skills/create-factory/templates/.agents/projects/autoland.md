@@ -66,7 +66,7 @@ Brief:
 > what you would merge yourself. Judge from the contract, the code at the head SHA you were given,
 > and the running project, not from what the PR says about itself. Don't edit, commit, push or post.
 > To check out the head, add your own git worktree at that SHA, outside this checkout, which is the
-> worker's.
+> worker's, and remove it when you finish.
 >
 > 1. Read the contract and note every interface it names: exports, props, file and data formats,
 >    routes, settings, and which module owns what.
