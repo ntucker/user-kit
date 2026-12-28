@@ -296,7 +296,7 @@ async function startItem($: EngineInterface, n: number): Promise<string> {
   $.clock.after(0, () =>
     void $.prompt
       .submit({
-        text: `Start work-queue item #${n}. When the work begins, mark it running with the queue tool (set thread to where it runs); when it ends, mark it done with an outcome, adding any follow-ups as new items.\n\n${text}`,
+        text: `Start work-queue item #${n}. When the work begins, mark it running with the queue tool (set thread to where it runs); when it ends, mark it done with an outcome.\n\n${text}`,
       })
       .catch(error => $.ui.toast(`Could not start #${n}: ${(error as Error).message}`)),
   );
@@ -336,7 +336,7 @@ export const register: Register = (on, rawOptions) => {
       }),
       $.tool.register({
         name: 'queue',
-        description: `The shared work queue (${options.file}): numbered items with a self-contained brief, a state (queued, running, done, dropped) and what each waits on (a PR, the person's decision, another item, an event). list shows open items grouped by what they wait on; get shows one; add and update change the file; history searches items archived after they ended. Use it instead of editing the queue file by hand. Mark an item running when work on it starts and done (with an outcome) when it ends; record new follow-ups with add.`,
+        description: `The shared work queue (${options.file}): numbered items with a self-contained brief, a state (queued, running, done, dropped) and what each waits on (a PR, the person's decision, another item, an event). list shows open items grouped by what they wait on; get shows one; add and update change the file; history searches items archived after they ended. Use it instead of editing the queue file by hand. Mark an item running when work on it starts and done (with an outcome) when it ends.`,
         inputSchema: TOOL_SCHEMA as unknown as Record<string, unknown>,
         isDeferred: false,
       }),
