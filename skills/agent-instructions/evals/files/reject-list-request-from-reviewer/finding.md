@@ -1,0 +1,1 @@
+adversarial: The Android rule is not decidable. An agent cannot tell whether a gesture change counts. Restore the list of triggers (native twins, gestures, worklets, WebView).

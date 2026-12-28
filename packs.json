@@ -1,0 +1,28 @@
+{
+  "web": {
+    "description": "Web app skills for user-kit: React 19.2 and 19.3 APIs, agent-friendly design systems, and REST API design for Reactive Data Client.",
+    "keywords": ["react", "frontend", "design-systems", "api-design", "data-client"],
+    "skills": [
+      "agent-friendly-design-systems",
+      "react-19-2",
+      "react-19-3",
+      "rest-api-design-dataclient"
+    ]
+  },
+  "gamedev": {
+    "description": "Game development skills for user-kit: Unreal projects and live editors, look, physical materials and path tracing, HDR, performance, assets, audio, and testing. Adds the tool unreal, which calls a running Unreal editor's MCP tools.",
+    "keywords": ["game-development", "unreal-engine", "rendering", "materials", "performance"],
+    "skills": [
+      "game-assets",
+      "game-audio",
+      "game-performance",
+      "game-testing",
+      "hdr-and-display",
+      "look-development",
+      "path-tracing",
+      "physical-materials",
+      "unreal-live-editor",
+      "unreal-project"
+    ]
+  }
+}

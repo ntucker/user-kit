@@ -5,7 +5,7 @@
     "email": "me@ntucker.me"
   },
   "metadata": {
-    "description": "Personal Claude Code skills and subagents (user-kit), plus Claude Code mods."
+    "description": "Claude Code skills and subagents (user-kit), the factory process plugin, and Claude Code mods."
   },
   "plugins": [
     {
@@ -13,12 +13,20 @@
       "source": "./claude"
     },
     {
-      "name": "pr-steward",
-      "source": "./mods/pr-steward"
+      "name": "user-kit-web",
+      "source": "./packs/web"
     },
     {
-      "name": "work-queue",
-      "source": "./mods/work-queue"
+      "name": "user-kit-gamedev",
+      "source": "./packs/gamedev"
+    },
+    {
+      "name": "factory",
+      "source": "./factory"
+    },
+    {
+      "name": "pr-steward",
+      "source": "./mods/pr-steward"
     }
   ]
 }

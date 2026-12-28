@@ -1,7 +1,6 @@
 ---
 name: plan-human-first
-description: Plan a library or app change by first writing down what a person must always/never see, naming the runtime variables the real world will vary (timing, load, data shape, device, platform version, …) that every invariant must hold across, verifying each invariant against the baseline with labeled evidence, and bucketing them into already-satisfied / obvious / genuine-tradeoff so the critical decisions are made before any implementation. Use when planning a feature or redesign, when a design has several candidate mechanisms, or when the user asks to "start from the user experience", "identify invariants", "find the critical variables", or "decide before implementing".
-disable-model-invocation: true
+description: Plan human-first
 ---
 
 # Plan human-first

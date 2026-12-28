@@ -7,8 +7,22 @@ on:
       - agents/**
       - skills/**
       - workflows/**
+      - hooks/**
+      - rules/**
       - claude/**
+      - packs/**
+      - packs.json
+      - pack-mods/**
+      - factory/**
+      - mods/**
+      - public/**
+      - .claude-plugin/**
+      - .agents/plugins/marketplace.json
+      - plugin.json
+      - .cursor-plugin/**
       - scripts/build_claude_plugin.py
+      - scripts/test_build_claude_plugin.py
+      - scripts/build_release.py
       - .github/workflows/claude-plugin.yml
   pull_request:
     paths: *paths
@@ -23,13 +37,30 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - if: github.event_name == 'pull_request'
-        run: python3 scripts/build_claude_plugin.py --check
+        name: Test Codex invocation policy validation
+        run: python3 scripts/test_build_claude_plugin.py
+      - if: github.event_name == 'pull_request'
+        name: Test updating a repository from the create-factory templates
+        run: python3 factory/tests/test_sync_process.py
+      - if: github.event_name == 'pull_request'
+        name: Test the game kind's checks, and that PowerShell can read its scripts
+        run: |
+          python3 factory/tests/test_game_checks.py
+          pwsh -NoProfile -Command '
+            foreach ($file in Get-ChildItem factory/skills/create-factory/kinds -Recurse -Filter *.ps1) {
+              $errors = $null
+              [void][System.Management.Automation.Language.Parser]::ParseFile($file.FullName, [ref]$null, [ref]$errors)
+              if ($errors) { $errors | Out-String; exit 1 }
+            }'
+      - if: github.event_name == 'pull_request'
+        name: Check that claude/ is current and the release tree builds
+        run: python3 scripts/build_release.py --out "$RUNNER_TEMP/release" --version 0.0.0
       - if: github.event_name == 'push'
         run: |
           python3 scripts/build_claude_plugin.py
-          git add claude
+          git add -A -- skills claude packs
           git diff --cached --quiet && exit 0
           git config user.name "github-actions[bot]"
           git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
-          git commit -m "Regenerate the Claude Code plugin in claude/"
+          git commit -m "Regenerate the plugin mirrors and Codex skill policies"
           git push

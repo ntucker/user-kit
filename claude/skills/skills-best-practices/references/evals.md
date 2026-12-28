@@ -4,7 +4,7 @@ Answers "does this skill make outputs better, and at what cost?" by running the 
 
 ## Workspace
 
-Put the snapshot and run outputs in a directory outside every skills root—`/tmp/<skill>-workspace/` or a gitignored folder. Both harnesses discover any `SKILL.md` under a skills root, so a snapshot placed there becomes a duplicate skill and contaminates the very runs meant to compare against it. (The case definitions themselves stay in the skill's `evals/`; they contain no `SKILL.md`.) Layout, created as you go:
+Put the snapshot and run outputs in a directory outside every skills root—`/tmp/<skill>-workspace/` or a gitignored folder. Both harnesses discover any `SKILL.md` under a skills root, so a snapshot placed there becomes a duplicate skill and contaminates the very runs meant to compare against it. For the same reason, store a skill used as a case's input file as `SKILL.fixture.md`, and copy it to `SKILL.md` in the run's workspace. (The case definitions themselves stay in the skill's `evals/`; they contain no `SKILL.md`.) Run every arm with hooks off (Claude Code: `--settings '{"disableAllHooks":true}'`), since an installed hook can load a skill into every arm. Layout, created as you go:
 
 ```
 <workspace>/
@@ -92,7 +92,7 @@ Write <run>/grading.json:
 
 ## 5. Aggregate and analyze
 
-Compute per-configuration mean pass rate and time plus the delta (a short script is fine). Read the delta as a trade: a large pass-rate gain justifies added time and tokens; a marginal gain at double the cost argues for cutting the skill down. Then look past the averages:
+Compute per-configuration mean pass rate and time plus the delta (a short script is fine); for a skill that writes text, also count the words it adds. When the user has a short phrasing of what the skill should do, run it as a third configuration: a long skill that does not beat it beyond run-to-run variance should be cut down. Read the delta as a trade: a large pass-rate gain justifies added time and tokens; a marginal gain at double the cost argues for cutting the skill down. Then look past the averages:
 
 - Passes in both configurations: does not measure the skill; drop or sharpen.
 - Fails in both: broken, too hard, or checking the wrong thing; fix before the next iteration.

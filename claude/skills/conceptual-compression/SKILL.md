@@ -1,7 +1,6 @@
 ---
 name: conceptual-compression
-description: Compresses verbose prose (rules, guidelines, notes, explanations) into the fewer, more general statements its specifics follow from, in a loop where an efficient-model grader and a blind edge-case validation judge each step until compressing further would lose meaning. Also simplifies a design (architecture, interface, UX, spec) by proposing small behavior changes that let it be stated more simply, each judged against the design's objective. Run on a file, a section, or pasted text.
-disable-model-invocation: true
+description: Conceptual compression
 ---
 
 # Conceptual compression

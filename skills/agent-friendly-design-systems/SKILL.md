@@ -1,6 +1,6 @@
 ---
 name: agent-friendly-design-systems
-description: Guides the design and review of design systems and component library APIs that AI agents can use correctly with little or no rendering feedback. Derives every recommendation from three measured properties of code-generating models (frequency-shaped priors, context override, executable-only verification) and three design moves (make the default guess right, make wrong output fail before it ships, remove the decision). Use when designing, reviewing, or evolving a component library, design system, variant API, layout primitive set, or token architecture, especially when agents are among its consumers.
+description: Design and review design systems and component library APIs so AI agents use them correctly without seeing the rendered result. Use when designing, reviewing, or evolving a component library or design system, its variant and prop APIs, layout primitives, or design tokens, especially when agents are among its consumers or keep misusing it.
 ---
 
 # Design systems for agentic use

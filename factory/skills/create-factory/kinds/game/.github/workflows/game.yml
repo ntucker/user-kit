@@ -1,0 +1,29 @@
+name: Game
+
+# One required check, `Game`, that always reports. It runs on GitHub's own computers. Nothing that a push or
+# a pull request starts may run on the resource computer: only the night run (game-night.yml) uses it.
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  # a repeated run may be for an older commit, so it has a group of its own and takes no other run's place
+  group: game-${{ github.event.pull_request.number }}-${{ github.run_attempt > 1 && github.run_id || 'first' }}
+  cancel-in-progress: true
+
+jobs:
+  game:
+    name: Game
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      # the rules that need no engine, in a game that has them
+      - if: hashFiles('Rules/**') != ''
+        run: |
+          cmake -S Rules -B build/rules -DCMAKE_BUILD_TYPE=Release && cmake --build build/rules
+          ctest --test-dir build/rules --output-on-failure --no-tests=error

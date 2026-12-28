@@ -1,0 +1,33 @@
+name: Factory computer command
+
+on:
+  push:
+    branches: [main]
+    paths: &paths
+      - factory/scripts/computer.py
+      - factory/tests/test_computer.py
+      - .github/workflows/factory-computer.yml
+  pull_request:
+    paths: *paths
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        # 3.9 is the oldest version it supports; the Ubuntu image has only newer ones
+        include:
+          - { os: windows-latest, python: "3.9" }
+          - { os: macos-latest, python: "3.9" }
+          - { os: ubuntu-latest, python: "3.13" }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: ${{ matrix.python }}
+      - run: python factory/tests/test_computer.py

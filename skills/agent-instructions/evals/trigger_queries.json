@@ -40,6 +40,22 @@
     "should_trigger": true
   },
   {
+    "query": "add a rule to AGENTS.md that every new API endpoint needs an integration test, worded so agents actually follow it",
+    "should_trigger": true
+  },
+  {
+    "query": "we're dropping Windows support. update GOALS.md so agents stop treating the 'builds on all three OSes' constraint as binding, and check nothing else in it depends on Windows",
+    "should_trigger": true
+  },
+  {
+    "query": "add a REVIEW.md so Claude's code review stops flagging style nits in generated files and always checks that migrations are reversible",
+    "should_trigger": true
+  },
+  {
+    "query": "our automated PR reviews keep marking missing docstrings as Important. tune the review instructions so those count as nits",
+    "should_trigger": true
+  },
+  {
     "query": "write a README for the packages/react folder explaining the hooks",
     "should_trigger": false
   },
@@ -69,6 +85,10 @@
   },
   {
     "query": "write the PR description for this branch, reviewers mostly care about the migration",
+    "should_trigger": false
+  },
+  {
+    "query": "review the diff on this branch for bugs before I open the PR",
     "should_trigger": false
   }
 ]

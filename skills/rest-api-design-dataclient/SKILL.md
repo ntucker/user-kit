@@ -1,6 +1,6 @@
 ---
 name: rest-api-design-dataclient
-description: Design REST APIs for performant, data-safe atomic operations with Reactive Data Client. Use when designing backend APIs, reviewing API contracts, discussing response schemas, or optimizing client-server data flow for normalized caching.
+description: Design REST API responses that Reactive Data Client can cache normalized and update atomically and optimistically, without extra round trips. Use when designing or reviewing backend endpoints, API contracts, or response shapes that a Reactive Data Client (@data-client) app consumes, even from a backend-only repo, or when such an app must refetch after a mutation to stay consistent.
 ---
 
 # REST API Design for Data Client

@@ -1,0 +1,20 @@
+{
+  "name": "user-kit-codex",
+  "interface": {
+    "displayName": "User Kit for Codex"
+  },
+  "plugins": [
+    {
+      "name": "user-kit",
+      "source": {
+        "source": "local",
+        "path": "./"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Developer Tools"
+    }
+  ]
+}

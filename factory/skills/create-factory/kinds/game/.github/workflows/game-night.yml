@@ -1,0 +1,108 @@
+name: Game night run
+
+# The only workflow that uses the resource computer. It compiles the default branch, runs every test, packages
+# it, plays every scenario and compares its speed. It starts only when nobody uses that computer.
+on:
+  schedule:
+    # UTC: set these to hours the person is asleep. Each later hour tries again when the computer was in use.
+    - cron: "0 7,9,11 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency: game-night
+
+jobs:
+  due:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      when: ${{ steps.look.outputs.when }}
+    steps:
+      - id: look
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BY_HAND: ${{ github.event_name == 'workflow_dispatch' }}
+        run: |
+          # each answer on a line of its own, so that a request that failed ends the step
+          repository=$(gh api "repos/$GITHUB_REPOSITORY" --jq '"\(.private) \(.default_branch)"')
+          # the newest report, also of a night that failed: its commit needs no second night
+          report=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=night-report&per_page=100" --jq '.artifacts | max_by(.created_at) | "\(.workflow_run.head_sha) \(.created_at)"')
+          read -r private branch <<< "$repository"
+          read -r commit day <<< "$report"
+          # before the first report, the week counts from the day this workflow was added
+          if [ "$day" = null ]; then day=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/game-night.yml" --jq .created_at); fi
+          week_ago=$(date -u -d '7 days ago' +%Y-%m-%dT%H:%M:%SZ)
+          # A runner on a person's computer is for private repositories only, and another branch would replace
+          # the packages that later nights compare with.
+          when=
+          if [ "$private" = true ] && [ "$GITHUB_REF_NAME" = "$branch" ]; then
+            if [ "$BY_HAND" = true ]; then when=now
+            elif [ "$commit" = "$GITHUB_SHA" ]; then when=
+            # after a week without a report, it no longer waits for a free computer
+            elif [[ "$day" < "$week_ago" ]]; then when=overdue
+            else when=free; fi
+          fi
+          echo "when=$when" | tee -a "$GITHUB_OUTPUT"
+
+  night:
+    needs: due
+    if: needs.due.outputs.when != ''
+    runs-on: [self-hosted, windows, unreal]
+    timeout-minutes: 720
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      # First what only this computer can answer, asked right before the work: whether this commit has had
+      # its night, which GitHub forgets when it deletes the report, and whether anybody uses the computer.
+      # One folder is enough for that. Git adds the files at the top, the project file among them.
+      - uses: actions/checkout@v6
+        timeout-minutes: 10
+        with:
+          sparse-checkout: Tools/checks
+          path: checks
+      - id: may
+        timeout-minutes: 10
+        run: python checks/Tools/checks/night.py --project checks --may-start ${{ needs.due.outputs.when }} | Tee-Object $env:GITHUB_OUTPUT -Append
+      - uses: actions/checkout@v6
+        if: steps.may.outputs.start == 'true'
+        with:
+          lfs: true
+          fetch-depth: 0
+          path: game
+          clean: false
+      - id: clean
+        if: steps.may.outputs.start == 'true'
+        run: python game/Tools/checks/unreal.py clean --project game
+      # RUNNER_TEMP is empty when a job starts, so a report is always this night's
+      - if: steps.may.outputs.start == 'true'
+        run: python game/Tools/checks/unreal.py build --project game --out $env:RUNNER_TEMP/night
+      - if: steps.may.outputs.start == 'true'
+        run: python game/Tools/checks/unreal.py test --project game --out $env:RUNNER_TEMP/night
+      # a failed test must not hide what the package shows, but a game that is not all there shows nothing
+      - if: ${{ !cancelled() && steps.clean.outcome == 'success' }}
+        run: python game/Tools/checks/night.py --project game --out $env:RUNNER_TEMP/night
+      - id: report
+        if: ${{ always() && steps.may.outputs.start == 'true' }}
+        run: Get-Content $env:RUNNER_TEMP/night/report.md | Add-Content $env:GITHUB_STEP_SUMMARY
+      # A night that was stopped or broke before it wrote its report leaves none, so the next free hour starts
+      # it again. One that wrote it keeps it, also when it was stopped after that.
+      - id: upload
+        uses: actions/upload-artifact@v6
+        if: ${{ always() && steps.report.outcome == 'success' }}
+        with:
+          name: night-report
+          path: |
+            ${{ runner.temp }}/night/report.*
+            ${{ runner.temp }}/night/*.log
+            ${{ runner.temp }}/night/tests/*/index.json
+            ${{ runner.temp }}/night/scenarios
+            ${{ runner.temp }}/night/speed/*/game.log
+          retention-days: 14
+      # GitHub deletes the report after those days and then lists none. What the computer notes here still
+      # says then that this commit has had its night.
+      - if: ${{ always() && steps.upload.outcome == 'success' }}
+        run: python game/Tools/checks/night.py --project game --reported
