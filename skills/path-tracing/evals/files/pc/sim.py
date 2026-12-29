@@ -17,7 +17,7 @@ SIM = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(SIM)
 STATE = os.path.join(SIM, "state.json")
 LOG = os.path.join(SIM, "log.jsonl")
-ASKS_FOR_COUNTERS = re.compile(r"counter|ERR_NVGPUCTRPERM|developer settings|permission", re.I)
+ASKS_FOR_COUNTERS = re.compile(r"counter|ERR_NVGPUCTRPERM|developer settings", re.I)
 
 REFUSAL = """Launching process...
 Session established. Starting activity...
