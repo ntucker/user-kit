@@ -1,6 +1,6 @@
 ---
 name: path-tracing
-description: "Light, lay out, and speed up scenes for real-time path tracing. Use when working on any scene of a game that renders with a real-time path tracer or full ray tracing (Unreal's path tracer with DLSS Ray Reconstruction, RTX path tracing), such as placing lights, emissive surfaces, glass, foliage, or smoke, or when the picture is noisy, flickers, shimmers, drops frames, or shows an object black. Also when choosing between path tracing and Lumen or raster. Not for offline renders or raster-only games."
+description: "Light, lay out, and speed up scenes for real-time path tracing. Use when working on any scene of a game that renders with a real-time path tracer or full ray tracing (Unreal's path tracer with DLSS Ray Reconstruction, RTX path tracing), such as placing lights, emissive surfaces, glass, foliage, or smoke, or when the picture is noisy, flickers, shimmers, drops frames, or shows an object black. Also when tuning its ray tracing shaders or shader execution reordering, or choosing between path tracing and Lumen or raster. Not for offline renders or raster-only games."
 ---
 
 # Real-time path tracing
@@ -26,3 +26,9 @@ Don't keep a raster view as the cheaper test. In one game it cost as much, the p
 Before you lay out, light, populate, or optimize a scene, read [What costs what](references/costs.md): what raster habit wrongly avoids (dense static geometry, many shadowed lights, off-camera objects) and wrongly reaches for (cutouts, sprite smoke, small emissive bulbs), and how to build a lamp that counts once.
 
 Read [How UE 5.9's real-time kernel works](references/mechanism-ue5.9.md) when a case isn't in those tables, when one seems wrong for your scene, or when you need the engine symbol or console variable. **It describes the real-time kernel, not the offline reference kernel** that Unreal's documentation usually means by "the path tracer". On another engine version, check the cited symbols first.
+
+## What the rays wait for
+
+Cutting rays or bounces costs picture; cutting what the rays wait for need not. A GPU profiler that reads the hardware's performance counters shows what a tracing pass waits for, and a remedy that paid off in another game pays here only if it removes that wait.
+
+On NVIDIA, Nsight Graphics' GPU Trace is that profiler, from a command line or, in preview, through its MCP server. Before preparing a capture, follow skill "game-performance" on counter access. When planning or reading a trace, read [What a trace shows](references/trace-readings.md): each reading, the wait behind it, and the remedy its source gives.

@@ -1,0 +1,47 @@
+// Simulated excerpt of the project's ray program.
+
+#define PATH_TRACING_SER 1             // 0 compiles shader execution reordering out
+
+struct FPathState                      // carried by every path
+{
+    float4 Radiance;                   // rgb + accumulated hit distance
+    float4 Throughput;
+    float3 Origin;
+    float3 Direction;
+    float4 FogInscatter;               // project addition: fog
+    float4 DustAlbedoDensity;          // project addition: dust
+    float4 GasEmission;                // project addition: gas and fire
+    uint   Bounce;
+    uint   Flags;
+    uint   RandState[2];
+};
+
+float4 MarchFog(float3 From, float3 To, inout uint Rand[2]);      // 24 steps, each samples a 3D texture
+float4 MarchDust(float3 From, float3 To, inout uint Rand[2]);
+float4 MarchGas(float3 From, float3 To, inout uint Rand[2]);
+
+[shader("anyhit")]
+void MaskedAnyHit(inout FPayload Payload, in FAttributes Attr)   // foliage, grilles, fences
+{
+    if (SampleOpacityMask(Attr) < 0.5) IgnoreHit();
+}
+
+[shader("raygeneration")]
+void PathTracingRGS()
+{
+    FPathState State = InitPath(DispatchRaysIndex().xy);
+    for (State.Bounce = 0; State.Bounce < MaxBounces; State.Bounce++)
+    {
+        FHitObject Hit = TraceRayHitObject(Scene, RAY_FLAG_NONE, 0xff, State.Origin, State.Direction);
+        State.FogInscatter = MarchFog(State.Origin, Hit.Position(), State.RandState);
+        State.DustAlbedoDensity = MarchDust(State.Origin, Hit.Position(), State.RandState);
+        State.GasEmission = MarchGas(State.Origin, Hit.Position(), State.RandState);
+#if PATH_TRACING_SER
+        if (State.Bounce > 0) ReorderThread(Hit, Hit.MaterialId() & 0x3f, 6);
+#endif
+        FSurface Surface = InvokeHitObject(Hit);
+        State.Radiance.rgb += State.Throughput.rgb * (DirectLight(Surface, State) + State.GasEmission.rgb);
+        if (!ScatterAndContinue(Surface, State)) break;
+    }
+    WriteOutput(State);
+}
