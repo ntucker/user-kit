@@ -26,3 +26,9 @@ Don't keep a raster view as the cheaper test. In one game it cost as much, the p
 Before you lay out, light, populate, or optimize a scene, read [What costs what](references/costs.md): what raster habit wrongly avoids (dense static geometry, many shadowed lights, off-camera objects) and wrongly reaches for (cutouts, sprite smoke, small emissive bulbs), and how to build a lamp that counts once.
 
 Read [How UE 5.9's real-time kernel works](references/mechanism-ue5.9.md) when a case isn't in those tables, when one seems wrong for your scene, or when you need the engine symbol or console variable. **It describes the real-time kernel, not the offline reference kernel** that Unreal's documentation usually means by "the path tracer". On another engine version, check the cited symbols first.
+
+## What the rays wait for
+
+Tracing time is rays × work per ray ÷ the share of the GPU doing useful work. Cutting rays or bounces costs picture; cutting the waiting need not, so look there before the ray count. A GPU profiler that reads the hardware's performance counters shows what a pass waits for, and a remedy that paid off in another game pays here only if it removes that wait. Reordering alone made one studio's first port slower, and trimming per-ray state gained another nothing until reordering was on.
+
+On NVIDIA, Nsight Graphics' GPU Trace is that profiler, from a command line or through its MCP server as well as its window. NVIDIA's [Real-Time Path Tracing in Games](https://github.com/NVIDIA-RTX/Whitepapers/tree/main/pt_performance_whitepaper) (June 2026) has the remedies. Skill "game-performance" covers measuring, and a driver that refuses the counters.
