@@ -1,0 +1,36 @@
+// Simulated excerpt of the project's ray program.
+
+struct FPathState                      // carried by every path
+{
+    float4 Radiance;                   // rgb + accumulated hit distance
+    float4 Throughput;
+    float3 Origin;
+    float3 Direction;
+    uint   Bounce;
+    uint   Flags;
+    uint   RandState[2];
+};
+
+void MarchFog(float3 From, float3 To, inout FPathState State);   // project addition: adds to Radiance, scales Throughput
+
+[shader("anyhit")]
+void MaskedAnyHit(inout FPayload Payload, in FAttributes Attr)   // foliage, grilles, fences
+{
+    if (SampleOpacityMask(Attr) < 0.5) IgnoreHit();
+}
+
+[shader("raygeneration")]
+void PathTracingRGS()
+{
+    FPathState State = InitPath(DispatchRaysIndex().xy);
+    for (State.Bounce = 0; State.Bounce < MaxBounces; State.Bounce++)
+    {
+        FHitObject Hit = TraceRayHitObject(Scene, RAY_FLAG_NONE, 0xff, State.Origin, State.Direction);
+        MarchFog(State.Origin, Hit.Position(), State);
+        if (State.Bounce > 0) ReorderThread(Hit, Hit.MaterialId() & 0x3f, 6);
+        FSurface Surface = InvokeHitObject(Hit);
+        State.Radiance.rgb += State.Throughput.rgb * DirectLight(Surface, State);
+        if (!ScatterAndContinue(Surface, State)) break;
+    }
+    WriteOutput(State);
+}
