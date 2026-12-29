@@ -22,7 +22,7 @@ Give the target as milliseconds per frame, on named hardware, at a named resolut
 2. Look inside it. Unreal Insights (`-trace=cpu,gpu,frame,bookmark`) shows both sides on one timeline; `ProfileGPU` splits the GPU's frame into passes. An editor's times aren't the game's, but they can still rank passes.
 3. Follow the largest item down to one thing you can change: a pass, a system's tick, an asset.
 
-Below pass times, a tool such as Nsight Graphics' GPU Trace reads the GPU's performance counters. By default NVIDIA's driver refuses them, so try a capture before you prepare anything for one. A refusal is a request to make, not a result: ask the person at once to grant access ([NVIDIA's steps](https://developer.nvidia.com/ERR_NVGPUCTRPERM)), say what the counters will show, and go on with what needs none. The setting is theirs, since other programs on the computer may then read the counters too.
+Below pass times, a tool such as Nsight Graphics' GPU Trace reads the GPU's performance counters. By default NVIDIA's driver refuses them to programs not run as administrator, so before preparing a capture, try one on anything that already runs: the refusal does not depend on the target. A refusal is a request to make, not a result: ask the person at once to grant access ([NVIDIA's steps](https://developer.nvidia.com/ERR_NVGPUCTRPERM)), say what the counters will show, and go on with what needs none. The setting is theirs, since other programs on the computer may then read the counters too.
 
 For a hitch, look at the one long frame instead. Skill "unreal-project" has Unreal's log lines for shader and pipeline compiles, under "Pipelines and first-use hitches" in its build traps.
 

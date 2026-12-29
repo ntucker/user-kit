@@ -1,6 +1,6 @@
 ---
 name: path-tracing
-description: "Light, lay out, and speed up scenes for real-time path tracing. Use when working on any scene of a game that renders with a real-time path tracer or full ray tracing (Unreal's path tracer with DLSS Ray Reconstruction, RTX path tracing), such as placing lights, emissive surfaces, glass, foliage, or smoke, or when the picture is noisy, flickers, shimmers, drops frames, or shows an object black. Also when choosing between path tracing and Lumen or raster. Not for offline renders or raster-only games."
+description: "Light, lay out, and speed up scenes for real-time path tracing. Use when working on any scene of a game that renders with a real-time path tracer or full ray tracing (Unreal's path tracer with DLSS Ray Reconstruction, RTX path tracing), such as placing lights, emissive surfaces, glass, foliage, or smoke, or when the picture is noisy, flickers, shimmers, drops frames, or shows an object black. Also when tuning its ray tracing shaders or shader execution reordering, or choosing between path tracing and Lumen or raster. Not for offline renders or raster-only games."
 ---
 
 # Real-time path tracing
@@ -29,6 +29,6 @@ Read [How UE 5.9's real-time kernel works](references/mechanism-ue5.9.md) when a
 
 ## What the rays wait for
 
-Tracing time is rays × work per ray ÷ the share of the GPU doing useful work. Cutting rays or bounces costs picture; cutting the waiting need not, so look there before the ray count. A GPU profiler that reads the hardware's performance counters shows what a pass waits for, and a remedy that paid off in another game pays here only if it removes that wait. Reordering alone made one studio's first port slower, and trimming per-ray state gained another nothing until reordering was on.
+Cutting rays or bounces costs picture; cutting what the rays wait for need not. A GPU profiler that reads the hardware's performance counters shows what a tracing pass waits for, and a remedy that paid off in another game pays here only if it removes that wait.
 
-On NVIDIA, Nsight Graphics' GPU Trace is that profiler, from a command line or, in preview, through its MCP server as well as its window. By default the driver refuses it the counters; skill "game-performance" says what to do first. With a trace in hand, read [What a trace shows](references/trace-readings.md): each reading, the wait behind it, and what removed it elsewhere.
+On NVIDIA, Nsight Graphics' GPU Trace is that profiler, from a command line or, in preview, through its MCP server. Before preparing a capture, follow skill "game-performance" on counter access. When planning or reading a trace, read [What a trace shows](references/trace-readings.md): each reading, the wait behind it, and the remedy its source gives.
