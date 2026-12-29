@@ -9,7 +9,7 @@ Stay inside what physics allows, then show its luckiest, most beautiful version:
 
 ## 1. Find references of the same process
 
-Search the project first, its guides and the code that makes its looks. Where it already holds the same process, start from its notes and sources and research only what they leave open: a second mountain range is the same process as the first.
+Search the project first, its guides and the code that makes its looks. Where it already holds the same process, or part of it, start from its notes and sources and research only what they leave open.
 
 For what is open, before choosing a technique, find professional photos and film of the best-looking real case. The reference must share the **mechanism** with your subject, at a similar speed, scale, and setting. A car in a puddle is the wrong reference for a fast, low aircraft over water: the car touches the surface, the aircraft pushes it with air.
 
@@ -43,13 +43,13 @@ Fix the cause, with a reference for that exact case, before tuning more.
 
 ## 5. Leave it for the next one
 
-Whoever makes the next place, vehicle, or effect of this kind should not have to repeat your research. In the same change, write in the repository, in the guide beside the code that makes the look:
+Whoever makes the next look of this kind should not have to repeat your research. In the same change, write in the repository, in the guide beside the code that makes the look:
 
 - The steps to make another.
 - What the references and the owner's rejections taught that the code doesn't show and that you didn't know before.
 - Each reference, paper, and data source as a link, with what it is good for. Longer research notes go in a file the guide links, with the case that needs them.
 
-Link the guide from where work on a new level, vehicle, or effect starts. Leave out how the work went.
+Link the guide from where work on the next one starts. Leave out how the work went.
 
 ## What a picture can prove
 
