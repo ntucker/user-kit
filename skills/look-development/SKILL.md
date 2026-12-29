@@ -11,7 +11,7 @@ Stay inside what physics allows, then show its luckiest, most beautiful version:
 
 Search the project first, its guides and the code that makes its looks. Where it already holds the same process, start from its notes and sources and research only what they leave open: a second mountain range is the same process as the first.
 
-Then, before choosing a technique, find professional photos and film of the best-looking real case. The reference must share the **mechanism** with your subject, at a similar speed, scale, and setting. A car in a puddle is the wrong reference for a fast, low aircraft over water: the car touches the surface, the aircraft pushes it with air.
+For what is open, before choosing a technique, find professional photos and film of the best-looking real case. The reference must share the **mechanism** with your subject, at a similar speed, scale, and setting. A car in a puddle is the wrong reference for a fast, low aircraft over water: the car touches the surface, the aircraft pushes it with air.
 
 - Collect several, from different photographers and light. One photo teaches its own accident.
 - Generated images and concept art suggest ideas and search terms. They are never the standard to match: they carry clean outlines, even spacing, and smooth gradients that real processes don't have.
