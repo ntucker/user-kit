@@ -2,7 +2,7 @@
 
 Every result is another team's, on its own game and GPU, so each remedy is an option to bench, and it changes nothing where the rays wait for something else.
 
-| Reading | The rays wait for | Remedy in the source |
+| Reading | What the rays may wait for | Remedy in the source |
 |---|---|---|
 | Few active threads per warp in ray generation or hit shaders | Rays in one warp that need different code | Shader execution reordering: 38% to 70% active, 4.08 to 3.63 ms [1]. Keep its hint to the fewest bits that separate real groups, and test against no hint [3]. |
 | Many live state bytes at a trace or reorder call (RT Live State) | State saved and reloaded around each call. Reordering adds to it, and L2 traffic rises. | Narrow scopes, half precision, packing: 222 to 84 bytes took 3.63 to 3.08 ms with reordering on, and nothing with it off [1]. |
