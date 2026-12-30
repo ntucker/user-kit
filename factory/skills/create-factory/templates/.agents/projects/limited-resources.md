@@ -35,9 +35,14 @@ with it. The next one starts when that thread says its gate passed.
 
 ## Working on one
 
-One session on the computer does the hands-on work: the item's thread, if it runs there, or else a
-session that the thread starts with `start_remote_control` in the folder `PROJECTS.md` gives. Calling
-it again sends that session its next instructions.
+The item's thread leads: it keeps the goal, the decisions and the reviews, and decides for each part of
+the work whether it needs the computer. What doesn't, it does itself. What does goes to one session there:
+the thread itself, if it runs there, or else a session that it starts with `start_remote_control` in the
+folder `PROJECTS.md` gives. Calling it again sends that session more.
+
+Send a whole part with the result to reach, not single commands. The session writes it, builds, tests and
+measures it, and later makes the fixes to it, since only it knows what was tried. So send it each review
+comment on its part word for word, with what you decided and why.
 
 No PR events reach a thread on the computer. Once its PR is open it tells the coordinator, who has
 the PR watched from the cloud and passes on its reviews and checks.
@@ -54,16 +59,20 @@ the PR watched from the cloud and passes on its reviews and checks.
    launcher. It pushes what it makes, with the editor's work saved, and reports the branch's commit
    before (at first, the one it branched from) and after each push. The thread fetches the branch and
    reviews that range in a checkout of the second commit.
-4. Once the PR merges, closes, or waits only for the person, the session clears the computer:
+4. While the PR waits for reviews or the person, the session clears the computer, but stays and keeps its
+   worktree:
    1. Until `computer status` shows no job of the item, save and close its editor, also one that opens
       meanwhile, and let its other jobs end. If an editor can't save, ask the person. One that waits
       behind nothing of the item needs no wait: the release cancels it.
    2. Push what is left. After a merge, that goes to a new branch and is reported as new work.
-   3. Run `computer release <item>`, and only then remove the worktree, which a running or queued job
-      still needs.
+   3. Run `computer release <item>`.
 
-   Then end the session with `stop_remote_control`. Later work on the item starts again at step 1, as
-   does a session that was away: `computer gate` returns at once if the place is still its own.
+   For a fix that needs the computer, it goes on from step 2.
+5. Once the PR merges or closes, the session clears the computer once more and only then removes the
+   worktree, which a running or queued job still needs. Then end it with `stop_remote_control`.
+
+A session that was away goes on from step 2, where `computer gate` returns at once if the place is still
+its own. If it is gone for good, start again at step 1, and add the PR and its open comments to the brief.
 
 If the computer can't be reached, tell the person which one and keep the item waiting. Never move its
 work to a machine that can't show the result.
