@@ -771,6 +771,7 @@ class ComputerTest(unittest.TestCase):
         self.env["COMPUTER_JOB"] = inner
         self.call("end", self.call(*again).strip())
         self.call("end", inner)
+        self.env["COMPUTER_JOB"] = ticket
         self.assertEqual(self.job("compile", "pass").wait(timeout=10), 0)
 
     def test_a_scripts_editor_is_asked_to_close_but_never_ended(self):
