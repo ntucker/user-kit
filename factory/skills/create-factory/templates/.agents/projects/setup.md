@@ -66,9 +66,9 @@ For anything else, or if the queue file is still wrong after the update, do step
 
 ## 5. Fix the cloud environment
 
-Only when step 4 or `PROJECTS.md` sends you here. Start a worker for the change, and attach the person's
-message that asked for the setup or the work, because the environment tools are only for what the person
-asked. The worker does this:
+Only when step 4 or `PROJECTS.md` sends you here. If you are a worker, make the change yourself. The
+coordinator starts a worker for it, and attaches the person's message that asked for the setup or the work,
+because the environment tools are only for what the person asked.
 
 1. Ask the person whether another project uses this environment, since it gets the change too. Make a new
    environment instead if one needs a different set of packs or must not reach the added websites, or if this
