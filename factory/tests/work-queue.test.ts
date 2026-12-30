@@ -490,7 +490,9 @@ async function fakeFs(on: On, initial?: Queue) {
     after?.();
     return { value: text };
   });
+  const written: string[] = [];
   on('fs.write', async ($, e) => {
+    written.push(e.path);
     put(name(e.path), e.text);
     return { value: undefined };
   });
@@ -502,6 +504,7 @@ async function fakeFs(on: On, initial?: Queue) {
   return {
     clock,
     files,
+    written,
     put,
     read: () => parseQueue(files.get(FILE)!),
     onNextRead: (run: () => void) => {
@@ -606,6 +609,17 @@ describe('the plugin', () => {
     await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true });
     expect(tools[0]).toContain(`(${shared})`);
     expect(await queueTool($, { action: 'add', title: 'First', brief: 'B' })).toContain(`new queue file: ${shared};`);
+    expect(fs.written).toEqual([shared]);
+  });
+
+  test('keeps a configured file where that folder is', { options: { file: 'own.json' } }, async ($, on) => {
+    const fs = await fakeFs(on);
+    capture(on);
+    fs.put('project-files', '');
+    await queueTool($, { action: 'add', title: 'First', brief: 'B' });
+    expect(fs.written).toHaveLength(1);
+    expect(fs.written[0]).toMatch(/own\.json$/);
+    expect(fs.written[0]).not.toContain('project-files');
   });
 
   test('writes a markdown copy when configured', { options: { markdown: 'queue.md' } }, async ($, on) => {

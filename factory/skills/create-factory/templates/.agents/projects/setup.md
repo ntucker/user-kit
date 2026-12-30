@@ -45,7 +45,8 @@ skill packs `PROJECTS.md` names. They load from the person's claude.ai account, 
 in the cloud environment. Confirm them: the `factory:post-push-review` workflow here, and in a worker you
 start (these don't load in the project chat):
 
-- Each named pack's skills, `<pack>:<name>`.
+- Each named pack's skills, `<pack>:<name>`. If `claude plugin list` shows the pack as disabled, the
+  environment's setup script turns it off: do step 5.
 - The `queue` tool. Its description names `/mnt/project-files/work-queue/work-queue.json`. If it names
   another file, the environment's setup script sets that one: do step 5.
 - No skill of another `user-kit-` pack. If there is one, do step 5.
@@ -69,9 +70,9 @@ Only when step 4 sends you here. A pack on the person's account loads in every p
 ignore the repository's `enabledPlugins`, so the environment's setup script turns the pack off. The worker
 makes the change; the person only approves it:
 
-1. Every project on the environment gets the change. Before you turn a pack off, ask the person whether
-   another project on it needs that pack. If one does, or it is the Default environment, make a new
-   environment for this project instead.
+1. Every project on the environment gets the change. Before you turn a pack on or off, ask the person
+   whether another project on it needs that pack as it is now. If one does, or it is the Default
+   environment, make a new environment for this project instead.
 2. Read the script with the `get_environment` tool. Remove only what installs user-kit's plugins, turns one
    of its packs off, or sets the queue's `file`. Keep the rest, and move the queue's other options from
    `factory@user-kit` to `factory@synced`, since options apply only to the copy that loads. For another
