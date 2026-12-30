@@ -58,11 +58,11 @@ For a plugin with no `@synced` copy in that list, give the person the steps unde
 a new worker, since running ones don't get it. If only the workflow is missing, go on: `PROJECTS.md` has a
 fallback for it ("PR lifecycle", step 6).
 
-The environment's network must also reach every host under "Websites" in `PROJECTS.md` on `main`, and the PR
-preview's site, which the autoland review opens. Request each host in the worker. An error page from the site
-itself still means that the network reaches it. A wildcard counts as reached if the environment lists it or
-allows every website. `get_environment` shows that; without that tool, the person looks in Project settings,
-Environment, and their answer counts. For any that isn't reached, do step 5.
+The environment's network must also reach every host under "Websites" in `PROJECTS.md` on `main`, and the site
+of the PR preview if there is one, which the autoland review opens. Request each host in the worker. An error
+page from the site itself still means that the network reaches it. A wildcard counts as reached if the
+environment lists it or allows every website. `get_environment` shows that; without that tool, the person
+looks in Project settings, Environment, and their answer counts. For any that isn't reached, do step 5.
 
 Save any worker cap or budget the person sets to project memory.
 
@@ -82,22 +82,8 @@ worker makes the change; the person only approves it:
    - It doesn't set the queue's `file`. The queue's other options are under `factory@synced`, since options
      apply only to the copy that loads.
    - No line in it turns off a pack that `PROJECTS.md` names.
-   - It turns off every other `user-kit-` pack on the person's account, with this block at the end and
-     those packs in `off`:
-
-   ```sh
-   mkdir -p ~/.claude && python3 - <<'PY'
-   import json, os
-   off = ['<pack>']
-   p = os.path.expanduser('~/.claude/settings.json')
-   s = json.load(open(p)) if os.path.exists(p) else {}
-   for pack in off:
-       for copy in ('user-kit', 'synced'):
-           s.setdefault('enabledPlugins', {})[f'{pack}@{copy}'] = False
-   json.dump(s, open(p, 'w'), indent=2)
-   PY
-   ```
-
+   - It turns off every other `user-kit-` pack on the person's account, with the block below at the end
+     and those packs in `off`.
 3. Run a changed script once in the worker. Tell the person which blocked websites you add and what each is
    for. Then propose it all at once with `update_environment`, or for a new environment, which needs every
    website from step 4, with `create_environment`. The person selects a new one in Project settings,
@@ -107,6 +93,21 @@ worker makes the change; the person only approves it:
 
 If the worker has no such tools, the person makes the same change in Project settings, Environment: give
 them the script and the websites.
+
+The block for the end of the script:
+
+```sh
+mkdir -p ~/.claude && python3 - <<'PY'
+import json, os
+off = ['<pack>']
+p = os.path.expanduser('~/.claude/settings.json')
+s = json.load(open(p)) if os.path.exists(p) else {}
+for pack in off:
+    for copy in ('user-kit', 'synced'):
+        s.setdefault('enabledPlugins', {})[f'{pack}@{copy}'] = False
+json.dump(s, open(p, 'w'), indent=2)
+PY
+```
 
 ## 6. Template updates
 
