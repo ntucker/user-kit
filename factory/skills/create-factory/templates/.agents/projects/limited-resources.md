@@ -17,9 +17,9 @@ The rest of this page is about the computer. Several projects may share it, so e
 through its `computer` command (`~/.factory-computer/computer`; `computer --help` explains it). There an
 item is `<owner>/<repository>/<item number>`, spelled the same every time.
 
-If the repository has a guard of its own (`Tools/checks/guard.py`), its work on the computer does not go
-through the `computer` command. That guard makes each heavy job wait for room, so an item holds no place
-there, whatever types it needs. On this page, then:
+If the repository has a guard of its own (`Tools/checks/guard.py`), its work on the computer takes its
+turns through that guard. It makes each heavy job wait for room, so an item holds no place there,
+whatever types it needs. On this page, then:
 
 - Set no `gate`, and skip `computer gate`, `computer status`, `computer release` and "A place without
   work".

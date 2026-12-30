@@ -60,8 +60,8 @@ The coordinator does these once, where [Project setup](setup.md) says:
    `*.blob.core.windows.net` in the cloud environment, where GitHub keeps run artifacts.
 2. In a worker, confirm that the `user-kit-gamedev:` skills load.
 3. In a session on the resource computer, run `Tools/setup_game_computer.ps1` and go through what is
-   missing with the person. Then, unless the game has its own guard (`Tools/checks/guard.py`), set up
-   the `computer` command and have the person confirm its places. Set up the runners last, once the person is
+   missing with the person. Then, unless the game has a guard of its own that doesn't use it
+   (`Tools/checks/guard.py`), set up the `computer` command and have the person confirm its places. Set up the runners last, once the person is
    signed in to GitHub.
 4. Have the worker queue the first level as an item, then start it like any other: make the level from its
    script, and open a PR with it and the first scenario. Then show the person what is on screen, and offer them the
