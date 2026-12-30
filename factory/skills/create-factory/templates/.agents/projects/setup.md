@@ -51,8 +51,9 @@ workers.
 If something is missing, run `claude plugin list` in that worker, look for both copies of each plugin,
 and after a fix check again in a new worker, since running ones don't get it:
 
-- The `@synced` copy, from the person's claude.ai account. Without `factory@synced`, the `queue` tool and
-  skill `factory:create-factory` don't load, even with `factory@user-kit` enabled. Give the person the steps
+- The `@synced` copy, from the person's claude.ai account. When the `queue` tool or skill
+  `factory:create-factory` is missing even with `factory@user-kit` enabled, look for this copy of `factory`
+  first. If it is missing, give the person the steps
   under "Before you start" in `docs/contributing-with-claude.md`; plugins installed on their computer
   don't count. A synced copy not loaded because the `@user-kit` one takes precedence is fine.
 - The `@user-kit` copy, from the cloud environment's setup script.
