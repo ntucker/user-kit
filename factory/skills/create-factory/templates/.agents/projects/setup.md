@@ -61,24 +61,22 @@ fallback for it ("PR lifecycle", step 6).
 The environment's network must also reach every host under "Websites" in `PROJECTS.md` on `main`, and the PR
 preview's site, which the autoland review opens. If the worker's `get_environment` shows limited network
 access, request each host there. A wildcard counts as reached only when the allowed hosts list it. An error
-page from the site itself still means that the network reaches it. For the blocked ones, the worker tells the
-person each host and what it is for, then proposes them with `add_allowed_hosts` of `update_environment`. That
-takes exact names only, so the person adds a wildcard in Project settings, Environment. For the Default
-environment, make a new one as step 5 says, with these hosts; any other that step 5 makes needs them too.
+page from the site itself still means that the network reaches it. If the network blocks one, do step 5.
 
 Save any worker cap or budget the person sets to project memory.
 
 ## 5. Fix the cloud environment
 
-Only when step 4 sends you here, and only once `claude plugin list` shows a `@synced` copy of every plugin
-the project needs. A pack on the person's account loads in every project. Cloud workers ignore the
+Only when step 4 sends you here. Change the script only once `claude plugin list` shows a `@synced` copy of
+every plugin the project needs. A pack on the person's account loads in every project. Cloud workers ignore the
 repository's `enabledPlugins`, so the environment's setup script turns the pack off. The worker makes the
 change; the person only approves it:
 
 1. Ask the person whether another project uses this environment, since it gets the change too. If one
-   needs a different set of packs, or this is the Default environment, make a new environment for
-   this project instead.
-2. Read the script with the `get_environment` tool and write the new one. It keeps everything else, and:
+   needs a different set of packs or shouldn't reach the websites you would add, or this is the Default
+   environment, make a new environment for this project instead.
+2. For a plugin or queue problem, or a new environment, read the script with the `get_environment` tool and
+   write the new one. It keeps everything else, and:
    - It installs none of user-kit's plugins.
    - It doesn't set the queue's `file`. The queue's other options are under `factory@synced`, since options
      apply only to the copy that loads.
@@ -99,12 +97,14 @@ change; the person only approves it:
    PY
    ```
 
-3. Run the result once in the worker, then propose it with `update_environment`, or for a new environment
-   with `create_environment`. The person selects a new one in Project settings, Environment.
+3. Run a changed script once in the worker. Tell the person which blocked websites you add and what each is
+   for. Then propose it all at once with `update_environment`, or for a new environment, which needs every
+   website from step 4, with `create_environment`. The person selects a new one in Project settings,
+   Environment. Both tools take exact host names only, so the person adds a wildcard there.
 4. Do step 4's check again in a new worker.
 
 If the worker has no such tools, the person makes the same change in Project settings, Environment: give
-them the script.
+them the script and the websites.
 
 ## 6. Template updates
 

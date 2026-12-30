@@ -21,7 +21,7 @@ project on this repo. Plain agent sessions follow `AGENTS.md` alone.
 
 - Skill packs: <the user-kit skill packs this repository's work uses: `user-kit-web` for web apps, `user-kit-gamedev` for games; or none>.
 
-- Websites: <the websites that work in the cloud needs to reach, as exact host names such as `api.example.com`, each with what it is for, leaving out package registries and GitHub; or none>. When the work starts to need another, add it here in that PR, even if your environment already reaches it. If the network blocks one, do [Project setup](.agents/projects/setup.md), step 4.
+- Websites: <the websites that work in the cloud needs to reach, as exact host names such as `api.example.com`, or a wildcard only where the names vary, each with what it is for, leaving out package registries and GitHub; or none>. When the work starts to need another, add it here in that PR, even if your environment already reaches it. If the network blocks one, do [Project setup](.agents/projects/setup.md), step 4.
 
 - PR preview: <the address of PR `<N>`'s preview, and how to tell it serves the head; or none>.
 
