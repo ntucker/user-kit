@@ -13,10 +13,6 @@ Ask the person for anything you cannot find in the project's settings:
   Fixes in the upstream repositories `PROJECTS.md` lists are in scope when the repository needs
   them ("Upstream fixes"). Ask the person to attach any of them the project lacks.
 
-Check that the newest check runs on `main` started. When GitHub started none of their jobs, a failed job's
-annotation says why. For a payment or a spending limit, ask the person to fix it in
-[GitHub billing](https://github.com/settings/billing): until then no required check can pass.
-
 ## 2. Point every agent at `PROJECTS.md`
 
 Save this text as the project's instructions, or give it to the person to paste in Project settings, General, "What do you want to work on?", with the repository
