@@ -54,7 +54,7 @@ In the repository's own copies, since the shared text fits an app:
 - `Tools/checks/game.json`: how Unreal must be started for the game's tests.
 - `Tools/restore.py`, only when the game needs something that is not in git, such as a licensed plugin: makes it again. Every check runs it in the checkout, after deleting what git does not track. It must not write into the `Binaries`, `Intermediate` or `DerivedDataCache` beside a `.uproject` or `.uplugin` that git tracks: a clean keeps those.
 - `Tools/checks/guard.py`, only when that computer already has another guard, a script that makes heavy jobs wait for room: starts the checks' jobs through that guard, as the top of `Tools/checks/unreal.py` describes. Then `AGENTS.md` says how a heavy command and an editor start through that guard, which `.agents/projects/limited-resources.md` relies on, and the "Limited resources" step of `setup.md` loses its check of `computer status`.
-- `docs/contributing-with-claude.md`: the same pack in the setup script.
+- `docs/contributing-with-claude.md`: the same pack in the plugins for the account and in the setup script.
 
 ## In the pull request
 

@@ -26,7 +26,7 @@ Installing factory also installs the [user-kit](https://github.com/ntucker/user-
 
 Then install `user-kit-web` from the marketplace that lists factory.
 
-If you add plugins to your claude.ai account by hand instead, add user-kit and user-kit-web as well. Without user-kit, Claude Code turns factory off without a message, and `claude plugin list` shows why.
+A Claude project's threads run in the cloud, so they also need the plugins on your claude.ai account, not only on your computer. At [claude.ai/customize](https://claude.ai/customize), open the Plugins tab, add `ntucker/user-kit` as a marketplace, and install factory, user-kit and user-kit-web from it. Without user-kit, Claude Code turns factory off without a message, and `claude plugin list` shows why.
 
 ## Examples
 

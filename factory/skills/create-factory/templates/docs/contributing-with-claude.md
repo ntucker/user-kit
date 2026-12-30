@@ -11,6 +11,17 @@ it once the required checks and the sign-off review pass. The agents follow
 - Connect your GitHub account to Claude: [Connect GitHub](https://claude.ai/connect-github).
 - Install the [Claude GitHub App](https://github.com/apps/claude/installations/select_target) on
   the repository you will push to. If you contribute through a fork, install it on your fork.
+- Add the user-kit marketplace and its plugins to your Claude account. You do this once, for all
+  your projects:
+
+  1. Open [claude.ai/customize](https://claude.ai/customize), or select Customize in the Claude
+     app's left sidebar. Then open the Plugins tab.
+  2. Select Add, then Add marketplace, then Add from a repository. Enter `ntucker/user-kit`.
+  3. From that marketplace, install `user-kit`, `factory` and `user-kit-web`. Claude's public
+     directory has a different plugin that is also called Factory.
+
+  A plugin marked "Installed locally" is only on your computer. The project's threads run in the
+  cloud and need the plugins on your account: without them, the agents' work queue doesn't load.
 
 ## Set up the project
 

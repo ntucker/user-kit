@@ -43,7 +43,16 @@ no `user-kit-web:` skill loads; if one does, a copy under another id is still on
 turn that id off in the setup script too. The repository's `enabledPlugins` has no effect in cloud
 workers.
 
-If something is missing, ask the person to add these lines to the cloud environment's setup script,
+If something is missing, run `claude plugin list` in that worker, look for both copies of each plugin,
+and after a fix check again in a new worker, since running ones don't get it:
+
+- `factory@synced`, from the person's claude.ai account. Without it the `queue` tool and skill
+  `factory:create-factory` don't load, even with `factory@user-kit` enabled. Give the person the steps
+  under "Before you start" in `docs/contributing-with-claude.md`; plugins installed on their computer
+  don't count. A synced copy not loaded because the `@user-kit` one takes precedence is fine.
+- `factory@user-kit`, from the cloud environment's setup script, as below.
+
+If the setup script lacks them, ask the person to add these lines to it,
 without the `user-kit-web` line if that pack is turned off, since installing turns it back on. They
 replace any line that adds the user-kit marketplace or installs `user-kit@user-kit` or
 `work-queue@user-kit` (installing factory installs user-kit too):

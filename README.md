@@ -204,6 +204,14 @@ claude plugin install user-kit-web@user-kit --scope user   # each pack the proje
 
 For a factory project, install `factory@user-kit` instead of `user-kit@user-kit`, which brings `user-kit` with it, and keep the `user-kit-web` line if the project uses any of its skills, as a web app or a backend for a Reactive Data Client app does. Otherwise [turn the pack off](#turn-a-pack-off-in-a-claude-projects-cloud-threads); if you only leave out the line, the factory's agents report the pack as missing.
 
+Threads in a Claude project also need the plugins on your claude.ai account. Without them, the skills load but the factory's work queue does not. You do this once for all your projects:
+
+1. Open [claude.ai/customize](https://claude.ai/customize), or select **Customize** in the Claude app's left sidebar. Then open the **Plugins** tab.
+2. Select **Add**, then **Add marketplace**, then **Add from a repository**. Enter `ntucker/user-kit`.
+3. From that marketplace, install the same plugins as the setup script, and `user-kit` too if the script installs only `factory`. Claude's public directory has a different plugin that is also called Factory.
+
+A plugin marked "Installed locally" is only on that computer, so threads don't get it.
+
 ### Suggest it to everyone working in a repo
 
 Commit this to that repo's `.claude/settings.json`. Claude Code then offers to install it when someone trusts the folder.
@@ -236,7 +244,7 @@ Use this instead of the GitHub marketplace on the authoring machine, not alongsi
 
 A factory is a repository where agents in a Claude project take work from idea to merged pull request. The `create-factory` skill sets one up: the project process (`PROJECTS.md`, autoland, review passes) and, for an app, the app scaffold.
 
-With the [factory plugin installed](#factory), for each new project you:
+With the [factory plugin installed](#factory) and [on your claude.ai account](#claude-code-cloud-sessions), for each new project you:
 
 1. Create a project on claude.ai. Attach the repository if it exists, and the upstream repositories it builds on that you own, such as `reactive/silk` for an app.
 2. Send what to build in the project chat, such as `/factory:create-factory a new app for tracking stock trades`, and answer its questions (name, purpose, repository, visibility).
