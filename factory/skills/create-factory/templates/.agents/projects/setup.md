@@ -13,6 +13,9 @@ Ask the person for anything you cannot find in the project's settings:
   Fixes in the upstream repositories `PROJECTS.md` lists are in scope when the repository needs
   them ("Upstream fixes"). Ask the person to attach any of them the project lacks.
 
+If work will run on the person's computer, ask them to keep the Claude desktop app open there, with "Keep
+computer awake for Claude Code" set to "While Remote Control is on" (Settings, Claude Code).
+
 ## 2. Point every agent at `PROJECTS.md`
 
 Save this text as the project's instructions, or have the person paste it in Project settings, General,
