@@ -22,7 +22,7 @@ python3 <factory plugin folder>/scripts/computer.py setup --yes --game "MyGame*=
 
 While a program of that name is open, no new job starts (`--game`), or no measurement does (`--editor`). Jobs that already run go on. A program that was started with the argument after the `=` does not count. So have your scripts start the game with it. Each project adds its own names.
 
-Every project on the computer then uses that one copy: `~/.factory-computer/computer` in a Unix shell or Git Bash, and `computer.cmd` in the same folder in PowerShell. After a plugin update, run `setup --yes` again. It keeps your settings.
+Every project on the computer then uses that one copy: `~/.factory-computer/computer` in a Unix shell or Git Bash, and `computer.cmd` in the same folder in PowerShell. After a plugin update, run `setup --yes` again. It keeps your settings. If it refuses because an old command still waits, try again once `computer status` shows nothing waiting.
 
 ## Places and jobs
 

@@ -364,15 +364,15 @@ def open_programs(conf: dict) -> list[dict]:
         return []
     found = []
     for pid, (_, name) in processes().items():
-        for pattern, rule in conf["programs"].items():
-            if not fnmatch.fnmatch(name.lower(), pattern.lower()):
-                continue
-            line = command_line(pid)  # one that can't be read may be the person's
-            if line is None and started(pid) is None:
-                continue  # it closed meanwhile
-            if line is None or not re.search(rf"""(^|[\s"']){re.escape(rule["unless"])}($|[\s"'])""", line, re.I):
-                found.append({"program": name, "pid": pid, "holds": rule["holds"]})
-                break
+        rules = [rule for pattern, rule in conf["programs"].items() if fnmatch.fnmatch(name.lower(), pattern.lower())]
+        if not rules:
+            continue
+        line = command_line(pid)
+        if line is None and pid not in processes():
+            continue  # it closed meanwhile; another that can't be read may be the person's
+        holds = {rule["holds"] for rule in rules if line is None or not re.search(rf"""(^|[\s"']){re.escape(rule["unless"])}($|[\s"'])""", line, re.I)}
+        if holds:
+            found.append({"program": name, "pid": pid, "holds": "jobs" if "jobs" in holds else "measure"})
     return found
 
 
@@ -687,9 +687,12 @@ def end_jobs(jobs: list[dict], reason: str = "session-gone") -> None:
             return
         ask_to_close(job, reason)
         until = time.time() + CLOSE_WAIT
-        while alive(job["runner"]) and time.time() < until:
+        # a script that began the job ends it and goes on
+        while there := alive(job["runner"]) and unowned(job):
+            if time.time() >= until:
+                break
             time.sleep(min(1, CLOSE_WAIT))
-        if not alive(job["runner"]) or not unowned(job):
+        if not there:
             return
         if job.get("begun"):  # its process is the caller's own script, which nobody else may end
             say(f"{job['kind']} of {job['item'] or 'no item'} did not close when asked: process {job['runner']['pid']} still has it")
@@ -938,17 +941,23 @@ def wait_turn(job: dict, limit: float | None, runner: dict) -> dict:
     """Wait until the job can start, and note it as running in the process `runner`. Until then it is this
     command's, so a wait that is cut off leaves nothing."""
     until = None if limit is None else time.time() + limit * 60
+
+    def around(mine: dict, now: dict) -> tuple[bool, bool]:
+        """Whether another job has the whole computer, and whether this one runs inside a job."""
+        outer = ancestors(mine, now)
+        return any(j["whole"] for j in now["jobs"] if j not in outer), bool(outer)
+
     with state() as now:
         place_inside(job, now)
         job["ticket"] = ticket(now)
         now["queue"].append(job)
-        timed = any(j["whole"] for j in now["jobs"] if j not in ancestors(job, now))
-    told, why, looked = None, {}, time.time()
+        timed, inside = around(job, now)
+    told, why, playing, looked = None, {}, False, time.time()
     while True:
         conf, mem = config(), memory()
         # reading the GPU could skew the timings of a job that has the computer to itself
         gpu = gpu_state() if conf["watchGpu"] and not timed else None
-        look = Look(mem, gpu, [] if timed or job["parent"] is not None else open_programs(conf))
+        look = Look(mem, gpu, [] if inside else open_programs(conf))
         check_fits(job, conf, mem, gpu)
         with state() as now:
             sweep(now, conf)
@@ -957,12 +966,12 @@ def wait_turn(job: dict, limit: float | None, runner: dict) -> dict:
                 raise Refused(f"{job['item']} was released, or its session ended, while its {job['kind']} waited")
             if not alive(runner):
                 raise Refused(f"process {runner['pid']} ended while its {job['kind']} waited")
-            skipped, timed = timed, any(j["whole"] for j in now["jobs"] if j not in ancestors(queued, now))
-            if skipped and not timed:
-                continue  # it ended: look again, now at the GPU too
-            if until and "person?" in why:
+            skipped, (timed, inside) = (timed, inside), around(queued, now)
+            if skipped[0] and not timed or skipped[1] and not inside:
+                continue  # it ended: look again, now also at what was left out
+            if until and playing:
                 until += time.time() - looked  # a person may play for hours, which is no reason to give up
-            looked = time.time()
+            looked, playing = time.time(), any(each["holds"] == "jobs" for each in look.open)
             why = reasons(queued, now, conf, look)
             # before others are asked to close, and also when it could start by now but too late
             if until is not None and time.time() >= until and (why or told):
@@ -1005,7 +1014,7 @@ def begin(args: argparse.Namespace) -> None:
     """Take a job's turn for a process that already runs and does the work itself."""
     conf = config()
     runner = me(args.process)
-    if not alive(runner):
+    if args.process < 1 or not alive(runner):
         raise Refused(f"process {args.process} is not running: name the one that does the work")
     job = make_job(args, conf)
     with state() as now:
@@ -1031,8 +1040,8 @@ def end(number: int, only: str | None) -> None:
         return
     if not job.get("begun"):
         raise Refused(f"job {number} is a command of `run`: it ends with that")
-    drop(number)
-    note(job, None)
+    if ran := drop(number):  # else another `end` was faster
+        note(ran, None)
 
 
 # Off Windows, the command's process waits for a byte before it becomes the command: if the runner dies
@@ -1220,11 +1229,13 @@ def setup(yes: bool, types: list[str], programs: dict[str, dict]) -> None:
         print("\nNothing was written. Show the person these numbers, change them with the options of setup, then run again with --yes.")
         return
     installed, shim = HOME / "computer.py", HOME / "computer"
-    with state():  # no other command is between reading and writing while the program changes
+    with state() as now:  # no other command is between reading and writing while the program changes
         if Path(__file__).resolve() != installed.resolve():
             theirs = installed.exists() and re.search(r"^VERSION = (\d+)", installed.read_text(encoding="utf-8"), re.M)
             if theirs and int(theirs[1]) > VERSION:
                 raise Refused(f"{installed} is version {theirs[1]}, newer than this copy ({VERSION}): update the plugin")
+            if theirs and int(theirs[1]) < 3 and (now["queue"] or now["waiting"]):
+                raise Refused("a command of version 2 still waits for its turn, and could end a script that began a job: run setup again once `computer status` shows nothing waiting")
             replace(installed, Path(__file__).read_text(encoding="utf-8"))
         # the interpreter by its full path: `python` in another shell can be a different version
         replace(HOME / "computer.cmd", f'@"{sys.executable}" "%~dp0computer.py" %*\r\n')

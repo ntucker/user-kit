@@ -50,9 +50,10 @@ the PR watched from the cloud and passes on its reviews and checks.
 1. Mark the item `running`, with `gate: waiting` if it needs a type, then start the session. It has no
    queue, project memory or PR events, so give it the item's name there, its types, the brief, the
    branch, and to follow this file and `AGENTS.md`.
-2. If the item needs a type, the session runs `computer gate <item> --needs <types>` as one background
-   command and ends its turn; the command's end wakes it. When it reports that it passed, set
-   `gate: passed` and say so in one line in the thread, which wakes the coordinator.
+2. If the item needs a type, set `gate: waiting`, also when it asks again later. The session runs
+   `computer gate <item> --needs <types>` as one background command and ends its turn; the command's end
+   wakes it. When it reports that it passed, set `gate: passed` and say so in one line in the thread,
+   which wakes the coordinator.
 3. The session works in a worktree of its own, on the item's branch, or on a new one from a freshly
    fetched `origin/main`. It runs each heavy command (a compile, a package, an engine, an editor, a
    measurement) with `computer run --kind <kind> --item <item> -- <command>`, an editor through its own
