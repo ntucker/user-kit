@@ -280,7 +280,15 @@ else:
     def processes() -> dict[int, tuple[int, str]]:
         listing = subprocess.run(["ps", "-axo", "pid=,ppid=,comm="], capture_output=True, text=True).stdout
         rows = (line.split(None, 2) for line in listing.splitlines())
-        return {int(row[0]): (int(row[1]), os.path.basename(row[2])) for row in rows if len(row) == 3}
+        return {int(row[0]): (int(row[1]), whole_name(row[0], os.path.basename(row[2]))) for row in rows if len(row) == 3}
+
+    def whole_name(pid: str, name: str) -> str:
+        """Linux cuts a program's name after 15 characters. Its command line has all of it."""
+        if len(name) == 15:
+            with contextlib.suppress(OSError):
+                called = os.path.basename(Path(f"/proc/{pid}/cmdline").read_bytes().split(b"\0")[0].decode(errors="replace"))
+                return called if called.startswith(name) else name
+        return name
 
     def command_line(pid: int) -> str | None:
         return subprocess.run(["ps", "-ww", "-o", "args=", "-p", str(pid)], capture_output=True, text=True).stdout.strip() or None
@@ -674,7 +682,7 @@ def end_jobs(jobs: list[dict], reason: str = "session-gone") -> None:
         with state() as now:  # a session may have come back to the item, or taken it over
             return any(j["ticket"] == job["ticket"] and j["session"] == job["session"] for j in now["jobs"])
 
-    def end(job: dict) -> None:
+    def close(job: dict) -> None:
         if not unowned(job):
             return
         ask_to_close(job, reason)
@@ -690,7 +698,7 @@ def end_jobs(jobs: list[dict], reason: str = "session-gone") -> None:
             with contextlib.suppress(ProcessLookupError):  # it ended just now
                 os.kill(job["runner"]["pid"], signal.SIGTERM)
 
-    together(end, jobs)
+    together(close, jobs)
 
 
 def ancestors(job: dict, now: dict) -> list[dict]:
@@ -867,10 +875,10 @@ def make_job(args: argparse.Namespace, conf: dict) -> dict:
         raise Refused("memory can't be negative")
     reclaim = None
     if args.reclaim:
-        with contextlib.suppress(ValueError):
+        with contextlib.suppress(ValueError, OSError):
             reclaim = json.loads(Path(args.reclaim[1:]).read_text(encoding="utf-8-sig") if args.reclaim[0] == "@" else args.reclaim)
         if not (isinstance(reclaim, list) and reclaim and all(isinstance(part, str) for part in reclaim)):
-            raise Refused("--reclaim takes a command as a JSON list of strings")
+            raise Refused("--reclaim takes a command as a JSON list of strings, or @<file> with that list")
     elif kind.get("staysOpen"):
         raise Refused(f"a job of kind {args.kind} needs --reclaim: the command that closes it early, for a job that needs its memory")
     return {
