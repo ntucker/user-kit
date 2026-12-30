@@ -38,6 +38,8 @@ TO_RELEASE = (
     (re.compile(r"claude plugin marketplace add ntucker/user-kit(?![#\w/.-])"), "claude plugin marketplace add ntucker/user-kit#release", None),
     (re.compile(r"ntucker/user-kit/(tree|blob)/main/"), r"ntucker/user-kit/\1/release/", None),
     (re.compile(r"--branch main (https://github\.com/ntucker/user-kit)(?![\w.-])"), r"--branch release \1", "setup.md's weekly version check"),
+    # the claude.ai form has no documented way to name a branch, so the release points at its own listing
+    (re.compile(r"Select Add, then Add marketplace, then Add from a repository\. Enter `ntucker/user-kit`\."), "Find the marketplace that lists `factory` by Nathaniel Tucker.", "the contributor guide's account step"),
     (re.compile(r'^BRANCH = "main"', re.M), 'BRANCH = "release"', "sync_process.py's clone"),
 )
 VERSION = re.compile(r"(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)")

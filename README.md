@@ -204,11 +204,11 @@ claude plugin install user-kit-web@user-kit --scope user   # each pack the proje
 
 For a factory project, install `factory@user-kit` instead of `user-kit@user-kit`, which brings `user-kit` with it, and keep the `user-kit-web` line if the project uses any of its skills, as a web app or a backend for a Reactive Data Client app does. Otherwise [turn the pack off](#turn-a-pack-off-in-a-claude-projects-cloud-threads); if you only leave out the line, the factory's agents report the pack as missing.
 
-Threads in a Claude project also need the plugins on your claude.ai account. Without them, the skills load but the factory's work queue does not. You do this once for all your projects:
+Threads in a Claude project [load the plugins on your claude.ai account](https://code.claude.com/docs/en/claude-projects#get-skills-plugins-connectors-and-tools-into-threads), so add them there too. In a factory project without them, threads had no work queue, and skill `factory:create-factory` did not load. You do this once for all your projects:
 
 1. Open [claude.ai/customize](https://claude.ai/customize), or select **Customize** in the Claude app's left sidebar. Then open the **Plugins** tab.
 2. Select **Add**, then **Add marketplace**, then **Add from a repository**. Enter `ntucker/user-kit`.
-3. From that marketplace, install the same plugins as the setup script, and `user-kit` too if the script installs only `factory`. Claude's public directory has a different plugin that is also called Factory.
+3. From that marketplace, install `user-kit`, each pack the project needs, and for a factory project `factory`. Claude's public directory has a different plugin that is also called Factory.
 
 A plugin marked "Installed locally" is only on that computer, so threads don't get it.
 
