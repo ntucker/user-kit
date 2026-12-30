@@ -240,15 +240,21 @@ if WINDOWS:
         if together and not k32.AssignProcessToJobObject(_job, k32.GetCurrentProcess()):
             raise ctypes.WinError(ctypes.get_last_error())
 
+    def ages() -> dict[int, int | None]:
+        """When each process started. Read it before anything else about them: an id that changes hands after
+        this no longer fits its start time, and `end_process` leaves it alone."""
+        return {pid: started(pid) for pid in processes()}
+
     def tree(roots: dict[int, int | None]) -> dict[int, int]:
         """The processes `roots`, given with their start times, and what they started. Windows uses ids again, so
         a root counts only while its id is still its own, and a child only if it is younger than its parent."""
-        listed, found = processes(), {pid: born for pid, born in roots.items() if born and started(pid, ended=True) == born}
+        found = {pid: born for pid, born in roots.items() if born and started(pid, ended=True) == born}
+        born, listed = ages(), processes()
         todo = list(found)
         for parent in todo:
             for pid, (above, _) in listed.items():
-                if above == parent and pid not in found and (born := started(pid)) and born >= found[parent]:
-                    found[pid] = born
+                if above == parent and pid not in found and (born.get(pid) or 0) >= found[parent]:
+                    found[pid] = born[pid]
                     todo.append(pid)
         return found
 
@@ -263,10 +269,10 @@ if WINDOWS:
         left it, such as a program started by its Microsoft Store name. What `children` started has that too."""
         until, others = time.time() + 30, {child["pid"]: child["started"] for child in children}
         while time.time() < until:
-            others = {**others, **tree(others)}
+            others, age = {**others, **tree(others)}, ages()
             found = (ctypes.c_size_t * 4097)()  # two counts, which fill the first cell, then the ids
             k32.QueryInformationJobObject(_job, 3, found, ctypes.sizeof(found), None)
-            left = {pid: started(pid) for pid in found[1 : 1 + (found[0] >> 32)] if pid != os.getpid()}
+            left = {pid: age.get(pid) for pid in found[1 : 1 + (found[0] >> 32)] if pid != os.getpid()}
             left |= {pid: born for pid, born in others.items() if born and started(pid) == born}
             if not left:
                 return

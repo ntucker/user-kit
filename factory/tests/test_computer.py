@@ -618,13 +618,16 @@ class ComputerTest(unittest.TestCase):
         for then, ends in ("time.sleep(60)", 124), ("sys.exit(3)", 3):
             noted = Path(self.home) / f"left-{ends}"
             code = f"""import subprocess, sys, time
-child = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"], creationflags=0x01000000)  # CREATE_BREAKAWAY_FROM_JOB
-open({str(noted)!r}, "w").write(str(child.pid))
+try:
+    left = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"], creationflags=0x01000000).pid  # CREATE_BREAKAWAY_FROM_JOB
+except PermissionError:
+    left = "refused"
+open({str(noted)!r}, "w").write(str(left))
 {then}"""
             code = self.job("compile", code, "--minutes", 0.05).wait(timeout=30)
-            if not noted.exists():
-                self.skipTest("this computer lets nothing leave a job object")
             self.assertEqual(code, ends)
+            if noted.read_text() == "refused":
+                self.skipTest("this computer lets nothing leave a job object")
             self.assertFalse(running(int(noted.read_text())))
 
     @unittest.skipUnless(os.name == "nt", "elsewhere a process group says what belongs to a job")
@@ -635,6 +638,9 @@ open({str(noted)!r}, "w").write(str(child.pid))
             with mock.patch.object(computer, "started", side_effect=lambda pid, ended=False: born[pid]):
                 self.assertEqual(computer.tree({17: 10}), {})
                 self.assertEqual(computer.tree({17: 50}), {17: 50, 18: 60})
+                # 18 goes to another program between two looks
+                with mock.patch.object(computer, "processes", side_effect=[{17: (1, "a"), 18: (17, "b")}, {17: (1, "a"), 18: (42, "c")}]):
+                    self.assertEqual(computer.tree({17: 50}), {17: 50})
 
     def test_a_wait_that_is_cut_off_before_it_is_noted_takes_no_other_job_out(self):
         computer = self.installed()
@@ -828,8 +834,7 @@ open({str(noted)!r}, "w").write(str(child.pid))
         for each in processes:
             self.addCleanup(lambda each=each: (each.kill(), each.wait()))
         person, script, other = (each.pid for each in processes)
-        while not all(computer.arguments(each.pid) for each in processes):  # not yet, right after a start
-            time.sleep(0.01)
+        self.until(lambda: all(computer.arguments(each.pid) for each in processes))  # not yet, right after a start
 
         def look(names, later=None):
             lists = [{pid: (1, name) for pid, name in each.items()} for each in (names, names if later is None else later)]
