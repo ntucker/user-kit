@@ -38,7 +38,7 @@ One file per subject, only what `PROJECTS.md` and the repo don't say:
 - Add a fact to project memory in the turn you learn it. Shared process rules go where
   "Keeping the process current" says; history and "why" stay in memory.
 
-## 4. Check the plugins
+## 4. Check the plugins and the network
 
 Workers rely on the factory plugin, the user-kit plugin it depends on ("Roles and models"), and the
 skill packs `PROJECTS.md` names. They load from the person's claude.ai account, so nothing installs them
@@ -58,8 +58,13 @@ For a plugin with no `@synced` copy in that list, give the person the steps unde
 a new worker, since running ones don't get it. If only the workflow is missing, go on: `PROJECTS.md` has a
 fallback for it ("PR lifecycle", step 6).
 
-If `PROJECTS.md` gives a PR preview, the environment's network must also reach that site, which the
-autoland review opens.
+The environment's network must also reach every host under "Websites" in `PROJECTS.md` on `main`, and the PR
+preview's site, which the autoland review opens. If the worker's `get_environment` shows limited network
+access, request each host there. A wildcard counts as reached only when the allowed hosts list it. An error
+page from the site itself still means that the network reaches it. For the blocked ones, the worker tells the
+person each host and what it is for, then proposes them with `add_allowed_hosts` of `update_environment`. That
+takes exact names only, so the person adds a wildcard in Project settings, Environment. For the Default
+environment, make a new one as step 5 says, with these hosts; any other that step 5 makes needs them too.
 
 Save any worker cap or budget the person sets to project memory.
 

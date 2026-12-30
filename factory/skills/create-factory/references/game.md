@@ -47,7 +47,7 @@ Beyond what every factory's `AGENTS.md` has, it carries the choices above that l
 
 In the repository's own copies, since the shared text fits an app:
 
-- `PROJECTS.md`, "This repository": the required checks are `Game` and `Cursor Bugbot`; the skill pack is `user-kit-gamedev`; the PR preview is none; `Tools/checks/` waits for the person besides autoland's paths; the resource computer, second reviewer and idea review have the answers from above. Add the line `- Game work and its review: read [Game process](.agents/projects/game.md).`
+- `PROJECTS.md`, "This repository": the required checks are `Game` and `Cursor Bugbot`; the skill pack is `user-kit-gamedev`; the websites are `*.blob.core.windows.net`, where GitHub keeps run artifacts, and any the game's own work needs; the PR preview is none; `Tools/checks/` waits for the person besides autoland's paths; the resource computer, second reviewer and idea review have the answers from above. Add the line `- Game work and its review: read [Game process](.agents/projects/game.md).`
 - `PROJECTS.md`, "PR descriptions": remove the line on visible UI changes.
 - `.agents/projects/setup.md`: before "Limited resources", which needs what it installs, add the step "Do Project setup in [Game process](game.md)", and number the steps again.
 - `Tools/checks/game.json`: how Unreal must be started for the game's tests.

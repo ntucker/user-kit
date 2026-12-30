@@ -56,8 +56,7 @@ project chat becomes a queue item with that commit.
 
 The coordinator does these once, where [Project setup](setup.md) says:
 
-1. Ask the person to allow the resource computer's folder for sessions without a prompt, and to allow
-   `*.blob.core.windows.net` in the cloud environment, where GitHub keeps run artifacts.
+1. Ask the person to allow the resource computer's folder for sessions without a prompt.
 2. In a worker, confirm that the `user-kit-gamedev:` skills load.
 3. In a session on the resource computer, run `Tools/setup_game_computer.ps1` and go through what is
    missing with the person. Then, unless the game has its own guard (`Tools/checks/guard.py`), set up

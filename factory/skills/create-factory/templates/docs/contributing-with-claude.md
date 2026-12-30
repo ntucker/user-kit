@@ -43,10 +43,11 @@ You do this once per project.
 
 3. Answer the coordinator's questions about the project's goal and scope. The coordinator is the
    Claude that answers in the project chat.
-4. If you have a skill pack that this project doesn't use, Claude proposes a change to the project's cloud
-   environment that turns it off. Read the card before you approve it, because the setup script in it runs
-   as root. If Claude proposes a new environment, approve it, then select it in the project's settings (the
-   gear at the top of the chat), under Environment. That keeps your other projects as they are.
+4. If the project's cloud environment needs a change, Claude proposes it on a card. The change can allow the
+   websites that `PROJECTS.md` lists, for example, or turn off a skill pack that this project doesn't use.
+   Read the card before you approve it, because a setup script in it runs as root. If Claude proposes a new
+   environment, approve it, then select it in the project's settings (the gear at the top of the chat), under
+   Environment. That keeps your other projects as they are.
 
    ![Project settings, Environment, with a cloud environment chosen](https://github.com/ntucker/user-kit/blob/main/factory/docs/images/environment.png?raw=true)
 
