@@ -248,8 +248,9 @@ if WINDOWS:
     def tree(roots: dict[int, int | None]) -> dict[int, int]:
         """The processes `roots`, given with their start times, and what they started. Windows uses ids again, so
         a root counts only while its id is still its own, and a child only if it is younger than its parent."""
-        found = {pid: born for pid, born in roots.items() if born and started(pid, ended=True) == born}
         born, listed = ages(), processes()
+        # after the look, so that the id was its own all through it
+        found = {pid: first for pid, first in roots.items() if first and started(pid, ended=True) == first}
         todo = list(found)
         for parent in todo:
             for pid, (above, _) in listed.items():

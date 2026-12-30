@@ -641,6 +641,14 @@ open({str(noted)!r}, "w").write(str(left))
                 # 18 goes to another program between two looks
                 with mock.patch.object(computer, "processes", side_effect=[{17: (1, "a"), 18: (17, "b")}, {17: (1, "a"), 18: (42, "c")}]):
                     self.assertEqual(computer.tree({17: 50}), {17: 50})
+                # and so does 17, the command itself
+
+                def look():
+                    born.update({17: 55})
+                    return {17: (42, "d"), 18: (17, "e")}
+
+                with mock.patch.object(computer, "processes", side_effect=look):
+                    self.assertEqual(computer.tree({17: 50}), {})
 
     def test_a_wait_that_is_cut_off_before_it_is_noted_takes_no_other_job_out(self):
         computer = self.installed()
