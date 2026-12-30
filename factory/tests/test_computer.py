@@ -614,18 +614,35 @@ class ComputerTest(unittest.TestCase):
         self.assertEqual(self.job("compile", "import time; time.sleep(30)", "--minutes", 0.01).wait(timeout=10), 124)
 
     @unittest.skipUnless(os.name == "nt", "only there can a program leave the job object")
-    def test_a_limit_also_ends_what_left_the_job_object(self):
-        noted = Path(self.home) / "left"
-        code = f"""import subprocess, sys, time
-sleep = [sys.executable, "-c", "import time; time.sleep(60)"]
-try:
-    child = subprocess.Popen(sleep, creationflags=0x01000000)  # CREATE_BREAKAWAY_FROM_JOB
-except OSError:
-    child = subprocess.Popen(sleep)
+    def test_what_left_the_job_object_ends_too(self):
+        for then, ends in ("time.sleep(60)", 124), ("sys.exit(3)", 3):
+            noted = Path(self.home) / f"left-{ends}"
+            code = f"""import subprocess, sys, time
+child = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"], creationflags=0x01000000)  # CREATE_BREAKAWAY_FROM_JOB
 open({str(noted)!r}, "w").write(str(child.pid))
-time.sleep(60)"""
-        self.assertEqual(self.job("compile", code, "--minutes", 0.05).wait(timeout=30), 124)
-        self.assertFalse(running(int(noted.read_text())))
+{then}"""
+            code = self.job("compile", code, "--minutes", 0.05).wait(timeout=30)
+            if not noted.exists():
+                self.skipTest("this computer lets nothing leave a job object")
+            self.assertEqual(code, ends)
+            self.assertFalse(running(int(noted.read_text())))
+
+    @unittest.skipUnless(os.name == "nt", "elsewhere a process group says what belongs to a job")
+    def test_an_id_that_another_program_has_by_now_is_left_alone(self):
+        computer = self.installed()
+        born = {17: 50, 18: 60, 19: 40}  # 19 names a parent that is younger than itself
+        with mock.patch.object(computer, "processes", return_value={17: (1, "a"), 18: (17, "b"), 19: (17, "c")}):
+            with mock.patch.object(computer, "started", side_effect=lambda pid, ended=False: born[pid]):
+                self.assertEqual(computer.tree({17: 10}), {})
+                self.assertEqual(computer.tree({17: 50}), {17: 50, 18: 60})
+
+    def test_a_wait_that_is_cut_off_before_it_is_noted_takes_no_other_job_out(self):
+        computer = self.installed()
+        with mock.patch.object(computer, "replace", side_effect=KeyboardInterrupt), mock.patch.object(computer, "drop") as drop:
+            for ask in (["begin", "--process", str(os.getpid())], ["run"]):
+                with self.assertRaises(KeyboardInterrupt):
+                    computer.main([*ask, "--kind", "other", *(["--", PY, "-V"] if ask == ["run"] else [])])
+        drop.assert_not_called()
 
     @unittest.skipUnless(sys.platform == "linux", "only there does a script run under its own name")
     def test_a_job_finds_the_session_above_it(self):

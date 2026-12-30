@@ -120,6 +120,12 @@ if WINDOWS:
     k32.QueryInformationJobObject.argtypes = [w.HANDLE, ctypes.c_int, w.LPVOID, w.DWORD, ctypes.POINTER(w.DWORD)]
     k32.TerminateProcess.argtypes = [w.HANDLE, w.UINT]
 
+    def made(handle) -> int | None:
+        first, *rest = times = [w.FILETIME() for _ in range(4)]
+        if not k32.GetProcessTimes(handle, *map(ctypes.byref, times)):
+            return None
+        return (first.dwHighDateTime << 32) | first.dwLowDateTime
+
     class _Entry(ctypes.Structure):
         _fields_ = [
             ("dwSize", w.DWORD), ("cntUsage", w.DWORD), ("pid", w.DWORD), ("heap", ctypes.c_size_t),
@@ -146,18 +152,14 @@ if WINDOWS:
             ("peakProcess", ctypes.c_size_t), ("peakJob", ctypes.c_size_t),
         ]
 
-    def started(pid: int) -> int | None:
-        """When the process started, so a reused id is not taken for it; None when it is gone."""
+    def started(pid: int, ended: bool = False) -> int | None:
+        """When the process started, so a reused id is not taken for it; None when it is gone. With `ended`, also
+        of one that ended but whose id is still kept for its parent."""
         handle = k32.OpenProcess(0x101000, False, pid)  # SYNCHRONIZE | QUERY_LIMITED_INFORMATION
         if not handle:
             return None
         try:
-            if k32.WaitForSingleObject(handle, 0) == 0:  # ended, though a handle keeps its entry
-                return None
-            made, *rest = times = [w.FILETIME() for _ in range(4)]
-            if not k32.GetProcessTimes(handle, *map(ctypes.byref, times)):
-                return None
-            return (made.dwHighDateTime << 32) | made.dwLowDateTime
+            return None if not ended and k32.WaitForSingleObject(handle, 0) == 0 else made(handle)
         finally:
             k32.CloseHandle(handle)
 
@@ -239,9 +241,9 @@ if WINDOWS:
             raise ctypes.WinError(ctypes.get_last_error())
 
     def tree(roots: dict[int, int | None]) -> dict[int, int]:
-        """The processes `roots` and what they started, with their start times. Windows uses ids again, so a
-        process counts as a parent's only if it is the younger one."""
-        listed, found = processes(), {pid: born for pid, born in roots.items() if born and started(pid) == born}
+        """The processes `roots`, given with their start times, and what they started. Windows uses ids again, so
+        a root counts only while its id is still its own, and a child only if it is younger than its parent."""
+        listed, found = processes(), {pid: born for pid, born in roots.items() if born and started(pid, ended=True) == born}
         todo = list(found)
         for parent in todo:
             for pid, (above, _) in listed.items():
@@ -250,31 +252,33 @@ if WINDOWS:
                     todo.append(pid)
         return found
 
-    def end_process(pid: int) -> None:
-        if handle := k32.OpenProcess(1, False, pid):  # TERMINATE
-            k32.TerminateProcess(handle, 1)
+    def end_process(pid: int, born: int | None) -> None:
+        if handle := k32.OpenProcess(0x1001, False, pid):  # TERMINATE | QUERY_LIMITED_INFORMATION
+            if made(handle) == born:
+                k32.TerminateProcess(handle, 1)
             k32.CloseHandle(handle)
 
-    def end_children(pids: list[int]) -> None:
+    def end_children(children: list[dict]) -> None:
         """End what this process started, however deep. The list of its job object is exact, but lacks what
-        left it, such as a program started by its Microsoft Store name."""
-        until, others = time.time() + 30, {pid: started(pid) for pid in pids}
+        left it, such as a program started by its Microsoft Store name. What `children` started has that too."""
+        until, others = time.time() + 30, {child["pid"]: child["started"] for child in children}
         while time.time() < until:
             others = {**others, **tree(others)}
             found = (ctypes.c_size_t * 4097)()  # two counts, which fill the first cell, then the ids
             k32.QueryInformationJobObject(_job, 3, found, ctypes.sizeof(found), None)
-            left = {pid for pid in found[1 : 1 + (found[0] >> 32)] if pid != os.getpid()}
-            left |= {pid for pid, born in others.items() if born and started(pid) == born}
+            left = {pid: started(pid) for pid in found[1 : 1 + (found[0] >> 32)] if pid != os.getpid()}
+            left |= {pid: born for pid, born in others.items() if born and started(pid) == born}
             if not left:
                 return
-            for pid in left:
-                end_process(pid)
+            for pid, born in left.items():
+                end_process(pid, born)
             time.sleep(0.05)
 
-    def end_orphans(pid: int) -> None:
-        """The job object of a dead runner has ended all but what left it."""
-        for each in tree({pid: started(pid)}):
-            end_process(each)
+    def end_orphans(child: dict) -> None:
+        """The job object of a dead runner has ended all but what left it. If the command itself is gone too,
+        nothing tells for sure what that was: by now its id may have been another program's."""
+        for pid, born in tree({child["pid"]: child["started"]}).items():
+            end_process(pid, born)
 
     @contextlib.contextmanager
     def locked_file(handle):
@@ -294,16 +298,16 @@ if WINDOWS:
 else:
     import fcntl
 
-    def started(pid: int) -> int | None:
+    def started(pid: int, ended: bool = False) -> int | None:
         if Path("/proc/self/stat").exists():
             try:
                 fields = Path(f"/proc/{pid}/stat").read_text().rpartition(")")[2].split()
             except OSError:
                 return None
-            return None if fields[0] == "Z" else int(fields[19])
+            return None if fields[0] == "Z" and not ended else int(fields[19])
         shown = ["ps", "-o", "stat=,lstart=", "-p", str(pid)]
         found = subprocess.run(shown, env={**os.environ, "LC_ALL": "C"}, capture_output=True, text=True).stdout.split(None, 1)
-        if not found or found[0].startswith("Z"):
+        if not found or found[0].startswith("Z") and not ended:
             return None
         return int(time.mktime(time.strptime(found[1].strip(), "%a %b %d %H:%M:%S %Y")))
 
@@ -352,15 +356,17 @@ else:
     def bind_children(together: bool) -> None:
         """The child leads its own process group here, and a dead job's group is ended by `sweep`."""
 
-    def end_orphans(pid: int) -> None:
+    def end_orphans(child: dict) -> None:
         """End the process group a job's command leads, also what is left of it once the command is gone."""
+        if started(child["pid"]) not in (None, child["started"]):
+            return  # the id is another's by now
         for end in (os.killpg, os.kill):
             with contextlib.suppress(OSError):
-                end(pid, signal.SIGKILL)
+                end(child["pid"], signal.SIGKILL)
 
-    def end_children(pids: list[int]) -> None:
-        for pid in pids:
-            end_orphans(pid)
+    def end_children(children: list[dict]) -> None:
+        for child in children:
+            end_orphans(child)
 
     @contextlib.contextmanager
     def locked_file(handle):
@@ -532,8 +538,8 @@ def sweep(now: dict, conf: dict) -> None:
             running.append(job)
             continue
         child = job.get("child")
-        if child and started(child["pid"]) in (None, child["started"]):  # the id is still the command's own
-            end_orphans(child["pid"])
+        if child:
+            end_orphans(child)
             if alive(child):
                 running.append(job)  # it still holds what it took: look again next time
     if len(running) < len(now["jobs"]):
@@ -996,9 +1002,10 @@ def wait_turn(job: dict, limit: float | None, runner: dict) -> dict:
 
     with state() as now:
         place_inside(job, now)
-        job["ticket"] = ticket(now)
-        now["queue"].append(job)
-        timed, inside = around(job, now)
+        queued = {**job, "ticket": ticket(now)}
+        now["queue"].append(queued)
+        timed, inside = around(queued, now)
+    job["ticket"] = queued["ticket"]  # only now that it is written: until then another job could get this number
     told, why, playing, looked = None, {}, False, time.time()
     while True:
         conf, mem = config(), memory()
@@ -1116,35 +1123,36 @@ def launch(command: list[str], env: dict, record) -> subprocess.Popen:
 
 def start(job: dict, command: list[str], args: argparse.Namespace) -> int:
     bind_children(True)
-    child = None
+    command_process = None
 
     def end_all() -> None:
         """The command and what it started, also jobs inside it, which lead process groups of their own."""
         with state() as now:
-            inside = [j["child"]["pid"] for j in now["jobs"] if j.get("child") and any(a["ticket"] == job["ticket"] for a in ancestors(j, now))]
-        end_children([child.pid, *inside])
+            inside = [j["child"] for j in now["jobs"] if j.get("child") and any(a["ticket"] == job["ticket"] for a in ancestors(j, now))]
+        end_children([command_process, *inside])
 
     def stop(*_):
         raise SystemExit(130)
 
     def record(process: subprocess.Popen) -> None:
-        nonlocal child
-        child = process
+        nonlocal command_process
+        command_process = {"pid": process.pid, "started": started(process.pid, ended=True)}
         with state() as now:
             for entry in now["jobs"]:
                 if entry["ticket"] == job["ticket"]:
-                    entry["child"] = me(child.pid)
+                    entry["child"] = command_process
 
     for name in ("SIGINT", "SIGTERM", "SIGBREAK"):
         if hasattr(signal, name):
             signal.signal(getattr(signal, name), stop)
     try:
-        code = launch(command, {**os.environ, "COMPUTER_JOB": str(job["ticket"])}, record).wait(args.minutes and args.minutes * 60)
+        child = launch(command, {**os.environ, "COMPUTER_JOB": str(job["ticket"])}, record)  # kept, as that keeps its id
+        code = child.wait(args.minutes and args.minutes * 60)
     except subprocess.TimeoutExpired:
         say(f"{job['kind']} had not ended after {args.minutes:g} minutes, so it was ended")
         code = TOO_LONG
     except BaseException:  # nobody else would know of it
-        if child:
+        if command_process:
             end_all()
         raise
     if code == 0:
@@ -1316,7 +1324,7 @@ def main(argv: list[str]) -> int:
         each.add_argument("--item", help="<project>/<item number>, when the job belongs to one")
         each.add_argument("--memory-mib", type=int, help="its peak, when it differs from the kind's")
         each.add_argument("--gpu-mib", type=int, help="its peak, when it differs from the kind's")
-        each.add_argument("--takes", action="append", default=[], metavar="NAME", help="something that only one job has at a time, beside what the kind takes: `compiler`, or any name that your jobs agree on, such as `desktop`")
+        each.add_argument("--takes", action="append", default=[], metavar="NAME", help="something that only one job has at a time, beside what the kind takes: `compiler`, or any name of small letters, digits and - that your jobs agree on, such as `desktop`")
         each.add_argument("--reclaim", help="for a job that can close early: a command, as a JSON list or @<file with that list>, that closes it if it is unused and exits 0 if so")
         each.add_argument("--session-pid", type=int)
         each.add_argument("--wait-minutes", type=float, help=f"give up, with exit code {GAVE_UP}, if it could not start by then")

@@ -22,7 +22,7 @@ python3 <factory plugin folder>/scripts/computer.py setup --yes --game "MyGame*=
 
 While a program of that name is open, no new job starts (`--game`), or no measurement does (`--editor`). Jobs that already run go on. A program that was started with the argument after the `=` does not count. So have your scripts start the game with it. Each project adds its own names.
 
-Every project on the computer then uses that one copy: `~/.factory-computer/computer` in a Unix shell or Git Bash, and `computer.cmd` in the same folder in PowerShell. After a plugin update, run `setup --yes` again. It keeps your settings. To update from version 2, start no job meanwhile. Setup refuses while one runs or waits: `computer status` shows it.
+Every project on the computer then uses that one copy: `~/.factory-computer/computer` in a Unix shell or Git Bash, and `computer.cmd` in the same folder in PowerShell. After a plugin update, run `setup --yes` again. It keeps your settings. To update from version 2, let no project run any `computer` command meanwhile, also no `gate`. Setup refuses while a job or an item waits, or a job runs: `computer status` shows them.
 
 ## Places and jobs
 
@@ -67,7 +67,7 @@ Jobs run side by side as long as memory and GPU memory allow. How busy the proce
 
 | Option of `run` | What it does |
 | --- | --- |
-| `--takes desktop` | Takes turns with other jobs that name the same thing. Example: two games that each show a window. `--takes compiler` waits for compiles too |
+| `--takes desktop` | Takes turns with other jobs that name the same thing. Example: two games that each show a window. `--takes compiler` waits for compiles too. A name has small letters, digits and `-` |
 | `--minutes 30` | Ends the command, with exit code 124, if it runs longer. The wait to start does not count |
 | `--wait-minutes 30` | Gives up, with exit code 75, if the job could not start by then. Time in which a person plays does not count. A job that can start at its first look always does. A `measure` gives up after 60 minutes |
 | `--alone` | Exits with 76 if someone used the computer during a `measure`, and says so if that could not be told |
