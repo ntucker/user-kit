@@ -51,13 +51,13 @@ workers.
 If something is missing, run `claude plugin list` in that worker, look for both copies of each plugin,
 and after a fix check again in a new worker, since running ones don't get it:
 
-- `factory@synced`, from the person's claude.ai account. Without it the `queue` tool and skill
-  `factory:create-factory` don't load, even with `factory@user-kit` enabled. Give the person the steps
+- The `@synced` copy, from the person's claude.ai account. Without `factory@synced`, the `queue` tool and
+  skill `factory:create-factory` don't load, even with `factory@user-kit` enabled. Give the person the steps
   under "Before you start" in `docs/contributing-with-claude.md`; plugins installed on their computer
   don't count. A synced copy not loaded because the `@user-kit` one takes precedence is fine.
-- `factory@user-kit`, from the cloud environment's setup script.
+- The `@user-kit` copy, from the cloud environment's setup script.
 
-If the setup script's copy is missing, ask the person to add these lines to that script,
+If an `@user-kit` copy is missing, ask the person to add these lines to that script,
 without the `user-kit-web` line if that pack is turned off, since installing turns it back on. They
 replace any line that adds the user-kit marketplace or installs `user-kit@user-kit` or
 `work-queue@user-kit` (installing factory installs user-kit too):
