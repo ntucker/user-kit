@@ -17,7 +17,7 @@ It measures memory, GPU memory and disk space, and proposes how many places each
 If you play a game on this computer, name it, so that no job takes frames from you:
 
 ```sh
-python3 <factory plugin folder>/scripts/computer.py setup --yes --game "MyGame*=-unattended" --editor "UnrealEditor*=-unattended"
+python3 <factory plugin folder>/scripts/computer.py setup --yes --game "MyGame*=-unattended" --editor "UnrealEditor.exe=-unattended"
 ```
 
 While a program of that name is open, no new job starts (`--game`), or no measurement does (`--editor`). Jobs that already run go on. A program that was started with the argument after the `=` does not count. So have your scripts start the game with it. Each project adds its own names.

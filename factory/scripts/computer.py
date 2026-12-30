@@ -1005,7 +1005,7 @@ def begin(args: argparse.Namespace) -> None:
         raise Refused(f"process {args.process} is not running: name the one that does the work")
     job = make_job(args, conf)
     with state() as now:
-        outer = next((j for j in now["jobs"] if j["runner"] == runner), None)
+        outer = next((j for j in reversed(now["jobs"]) if j["runner"] == runner), None)  # the innermost
     if outer and str(outer["ticket"]) != os.environ.get("COMPUTER_JOB"):
         raise Refused(f"process {args.process} already has a {outer['kind']} job, so this one could wait for itself: `end` that first, or set COMPUTER_JOB={outer['ticket']} for what runs inside it")
     try:
