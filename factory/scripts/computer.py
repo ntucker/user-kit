@@ -320,6 +320,12 @@ else:
             fcntl.flock(handle, fcntl.LOCK_UN)
 
 
+if fake_memory := os.environ.get("COMPUTER_FAKE_MEMORY"):  # total,free: for tests, also of a game's own front to this command
+
+    def memory() -> tuple[int, int]:
+        return tuple(map(int, fake_memory.split(",")))
+
+
 def gpu_state() -> tuple[int, int, int | None] | None:
     """The first NVIDIA GPU: MiB of memory in all, MiB free, and percent of its time in use, which some
     don't tell; None without one."""

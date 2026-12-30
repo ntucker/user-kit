@@ -843,6 +843,10 @@ class ComputerTest(unittest.TestCase):
         self.assertIsNone(measure.poll())
         self.assertIn("a person has", self.job("measure", "pass", "--wait-minutes", 0.01).communicate(timeout=10)[1])
 
+    def test_a_test_can_pretend_the_memory(self):
+        self.env["COMPUTER_FAKE_MEMORY"] = "9000,8000"
+        self.assertEqual(json.loads(self.call("status", "--json"))["memoryMiB"], [9000, 8000])
+
     # --- setup
 
     def test_setup_notes_a_persons_programs(self):
