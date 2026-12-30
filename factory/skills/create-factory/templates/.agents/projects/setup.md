@@ -46,7 +46,8 @@ in the cloud environment. Confirm them: the `factory:post-push-review` workflow 
 start (these don't load in the project chat):
 
 - Each named pack's skills, `<pack>:<name>`.
-- The `queue` tool. Its description names `/mnt/project-files/work-queue/work-queue.json`.
+- The `queue` tool. Its description names `/mnt/project-files/work-queue/work-queue.json`. If it names
+  another file, the environment's setup script sets that one: do step 5.
 - No skill of another `user-kit-` pack. If there is one, do step 5.
 - No `@user-kit` copy of a plugin in `claude plugin list`. The environment's setup script installs those.
   They load instead of the account's copies and can be days older. Once the account has the plugins, do
@@ -54,21 +55,27 @@ start (these don't load in the project chat):
 
 For a plugin with no `@synced` copy in that list, give the person the steps under "Before you start" in
 `docs/contributing-with-claude.md`; plugins installed on their computer don't count. Then check again in
-a new worker, since running ones don't get it. If only the workflow is missing, go on: `PROJECTS.md` has a fallback for it ("PR lifecycle", step 6).
+a new worker, since running ones don't get it. If only the workflow is missing, go on: `PROJECTS.md` has a
+fallback for it ("PR lifecycle", step 6).
 
 If `PROJECTS.md` gives a PR preview, the environment's network must also reach that site, which the
 autoland review opens.
 
 Save any worker cap or budget the person sets to project memory.
 
-## 5. Turn other packs off
+## 5. Fix the cloud environment
 
-Only when step 4 found another pack or an `@user-kit` copy. A pack on the person's account loads in every
-project. Cloud workers ignore the repository's `enabledPlugins`, so the environment's setup script turns
-the pack off. The worker makes the change; the person only approves it:
+Only when step 4 sends you here. A pack on the person's account loads in every project. Cloud workers
+ignore the repository's `enabledPlugins`, so the environment's setup script turns the pack off. The worker
+makes the change; the person only approves it:
 
-1. Read the script with the `get_environment` tool. Remove its lines that install or configure user-kit's
-   plugins and keep the rest. For another pack, add this at the end, with every pack to turn off in `off`:
+1. Every project on the environment gets the change. Before you turn a pack off, ask the person whether
+   another project on it needs that pack. If one does, or it is the Default environment, make a new
+   environment for this project instead.
+2. Read the script with the `get_environment` tool. Remove only what installs user-kit's plugins, turns one
+   of its packs off, or sets the queue's `file`. Keep the rest, and move the queue's other options from
+   `factory@user-kit` to `factory@synced`, since options apply only to the copy that loads. For another
+   pack, add this at the end, with every pack to turn off in `off`:
 
    ```sh
    mkdir -p ~/.claude && python3 - <<'PY'
@@ -83,13 +90,12 @@ the pack off. The worker makes the change; the person only approves it:
    PY
    ```
 
-2. Run the result once in the worker, then propose it with `update_environment`. Every project that uses
-   the environment gets the change. So if it is the Default one, or the person says that another project on
-   it needs the pack, propose a new environment for this project with `create_environment` instead. The
-   person then selects it in Project settings, Environment.
-3. Do step 4's check again in a new worker.
+3. Run the result once in the worker, then propose it with `update_environment`, or for a new environment
+   with `create_environment`. The person selects a new one in Project settings, Environment.
+4. Do step 4's check again in a new worker.
 
-If the worker has no such tools, give the person the script to paste in Project settings, Environment.
+If the worker has no such tools, the person makes the same change in Project settings, Environment: give
+them the script.
 
 ## 6. Template updates
 

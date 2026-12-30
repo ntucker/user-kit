@@ -178,7 +178,7 @@ On each computer that had them before:
 2. In `~/.claude/settings.json` (Claude Code reads plugin options only from user settings), rename each `pluginConfigs` key `work-queue@<marketplace>` to `factory@<marketplace>`, for example `work-queue@user-kit` to `factory@user-kit`. Under the old key the options are ignored and the queue falls back to `work-queue.json` in the working folder. The queue file itself stays where it is.
 3. Check that `claude plugin list` shows `factory@user-kit` and `user-kit@user-kit`, then start a new session or run `/reload-plugins`.
 
-For cloud sessions, [add the plugins to your claude.ai account](#claude-code-cloud-sessions). Then remove the lines that install user-kit's plugins or set the queue's file from each cloud environment's setup script: the queue finds a Claude project's shared file by itself.
+For cloud sessions, [add the plugins to your claude.ai account](#claude-code-cloud-sessions). Then remove the lines that install user-kit's plugins or set the queue's `file` from each cloud environment's setup script: the queue finds a Claude project's shared file by itself. Move any other queue option there to the key `factory@synced`.
 
 Then, in each factory's project chat, send `/factory:create-factory update this repo's process to the latest`. The update points `PROJECTS.md` at `factory:post-push-review` and the weekly check at the new templates path. Ask the coordinator to recreate the weekly scheduled task from step 6 of `.agents/projects/setup.md`, since the old task still names the old path.
 
