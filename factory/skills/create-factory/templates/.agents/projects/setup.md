@@ -16,7 +16,8 @@ Ask the person for anything you cannot find in the project's settings:
 ## 2. Point every agent at `PROJECTS.md`
 
 Save this text as the project's instructions, or have the person paste it in Project settings, General,
-Project instructions. `{owner}/{repo}` is the repository `PROJECTS.md` names:
+Project instructions. `{owner}/{repo}` is the repository `PROJECTS.md` names, and `{goal}` the goal from
+step 1:
 
 > Every agent working on {owner}/{repo}, at the start of its task: read `PROJECTS.md` from `main`
 > (`curl -fsSL https://raw.githubusercontent.com/{owner}/{repo}/main/PROJECTS.md`, or in a checkout
@@ -58,9 +59,10 @@ If a plugin has no `@synced` copy, the person adds it as "Before you start" in
 Only when step 4 or `PROJECTS.md` sends you here. A worker makes the change, and the person approves it:
 
 1. Ask the person whether another project uses this environment, since it gets the change too. Make a new
-   environment instead if one needs other packs or must not reach the added websites, or if this is the
-   Default environment.
-2. Collect the websites that are blocked, or for a new environment, all of step 4's.
+   environment instead if one needs a different set of packs or must not reach the added websites, or if this
+   is the Default environment.
+2. Collect the blocked websites, one that only your PR lists included. A new environment also needs all of
+   step 4's.
 3. For a plugin or queue problem, or a new environment, also change the setup script that `get_environment`
    shows, once every plugin the project needs has its `@synced` copy. Then run it once in the worker.
    - Remove what installs user-kit's plugins, sets the queue's `file`, or turns off a pack `PROJECTS.md` names.
@@ -71,7 +73,8 @@ Only when step 4 or `PROJECTS.md` sends you here. A worker makes the change, and
 4. Propose it all at once with `update_environment` or `create_environment`, and say what each website is for.
    In Project settings, Environment, the person selects a new environment and adds any wildcard, which these
    tools don't take. Without the tools, give the person the finished change to make there.
-5. Then do step 4's check again in a new worker, with the added websites too.
+5. Once the person has done their part, do step 4's check again in a new worker, with every website from 2
+   too.
 
 ```sh
 mkdir -p ~/.claude && python3 - <<'PY'
