@@ -1,7 +1,8 @@
 # Project setup
 
 Run once, when a new Claude project starts working on this repository. The coordinator follows these
-steps; workers don't.
+steps; workers don't. If it can't read this repository, it starts one thread that does them and sends it
+what only the coordinator can do, such as saving the project's instructions.
 
 ## 1. Learn the project
 
@@ -12,9 +13,13 @@ Ask the person for anything you cannot find in the project's settings:
   Fixes in the upstream repositories `PROJECTS.md` lists are in scope when the repository needs
   them ("Upstream fixes"). Ask the person to attach any of them the project lacks.
 
+Check that the newest check runs on `main` started. When GitHub started none of their jobs, a failed job's
+annotation says why. For a payment or a spending limit, ask the person to fix it in
+[GitHub billing](https://github.com/settings/billing): until then no required check can pass.
+
 ## 2. Point every agent at `PROJECTS.md`
 
-Give the person this text to paste in Project settings, General, "What do you want to work on?", with the repository
+Save this text as the project's instructions, or give it to the person to paste in Project settings, General, "What do you want to work on?", with the repository
 `PROJECTS.md` names in place of `{owner}/{repo}` and their goal in place of `{goal}`:
 
 > Every agent working on {owner}/{repo}, at the start of its task: read `PROJECTS.md` from `main`
@@ -22,6 +27,9 @@ Give the person this text to paste in Project settings, General, "What do you wa
 > `git fetch origin main && git show FETCH_HEAD:PROJECTS.md`) and follow it. Agents editing an
 > upstream repository also read its `PROJECTS.md`, if it has one, and follow it for that work
 > only. This project's instructions win where they differ. Project goal: {goal}.
+
+For a private repository, leave out the `curl` command and the words "or in a checkout": without a sign-in,
+that address answers 404.
 
 Do not copy `PROJECTS.md` into instructions or memory: copies go stale.
 
@@ -63,6 +71,9 @@ claude plugin install factory@user-kit --scope user
 claude plugin install user-kit-web@user-kit --scope user
 ```
 
+If only the `factory:post-push-review` workflow is missing, go on: `PROJECTS.md` has a fallback for it
+("PR lifecycle", step 6).
+
 If `PROJECTS.md` gives a PR preview, the environment's network must also reach that site, which the
 autoland review opens.
 
@@ -84,6 +95,8 @@ for plugin in ('factory@user-kit', 'factory@synced'):
 json.dump(s, open(p, 'w'), indent=2)
 PY
 ```
+
+Have a worker create the folder: `mkdir -p /mnt/project-files/work-queue`.
 
 Once a container is built fresh with it, confirm that a worker's `queue` tool description names that
 file.

@@ -60,8 +60,9 @@ You do this once per project.
 
 5. Answer the coordinator's questions about the project's goal and scope. The coordinator is the
    Claude that answers in the project chat.
-6. Paste the text the coordinator gives you into the settings, under General, "What do you want to
-   work on?". Add the block it gives you to the setup script.
+6. When Claude asks to change the environment's setup script, select Allow. If the coordinator gives
+   you text instead, add its block to the setup script, and paste its instructions into the settings,
+   under General, "What do you want to work on?".
 
 ## Work in the project
 

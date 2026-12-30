@@ -62,7 +62,7 @@ The coordinator does these once, where [Project setup](setup.md) says:
 3. In a session on the resource computer, run `Tools/setup_game_computer.ps1` and go through what is
    missing with the person. Then, unless the game has its own guard (`Tools/checks/guard.py`), set up
    the `computer` command and have the person confirm its places. Set up the runners last, once the person is
-   signed in to GitHub.
+   signed in to GitHub. Tell them that a runner works only while they are signed in to Windows.
 4. Have the worker queue the first level as an item, then start it like any other: make the level from its
    script, and open a PR with it and the first scenario. Then show the person what is on screen, and offer them the
    desktop shortcut (`Tools/play_latest.ps1 -Shortcut`, run from the checkout that stays, not a worktree).
