@@ -57,12 +57,11 @@ project chat becomes a queue item with that commit.
 The coordinator does these once, where [Project setup](setup.md) says:
 
 1. Ask the person to allow the resource computer's folder for sessions without a prompt.
-2. In a worker, confirm that the `user-kit-gamedev:` skills load.
-3. In a session on the resource computer, run `Tools/setup_game_computer.ps1` and go through what is
+2. In a session on the resource computer, run `Tools/setup_game_computer.ps1` and go through what is
    missing with the person. Then, unless the game has its own guard (`Tools/checks/guard.py`), set up
    the `computer` command and have the person confirm its places. Set up the runners last, once the person is
    signed in to GitHub.
-4. Have the worker queue the first level as an item, then start it like any other: make the level from its
+3. Have a worker queue the first level as an item, then start it like any other: make the level from its
    script, and open a PR with it and the first scenario. Then show the person what is on screen, and offer them the
    desktop shortcut (`Tools/play_latest.ps1 -Shortcut`, run from the checkout that stays, not a worktree).
-5. Create a daily scheduled task, after the night run, that reads its report as above.
+4. Create a daily scheduled task, after the night run, that reads its report as above.

@@ -1,9 +1,8 @@
 # Project setup
 
 Run once, when a new Claude project starts working on this repository. The coordinator follows these
-steps; workers don't. The exception is a thread that a coordinator without access to this repository starts
-for them: it does the steps, and sends the coordinator what only it can do, such as saving the project's
-instructions.
+steps; workers don't. If the coordinator can't read this repository, a thread it starts does the steps and
+sends it what only the coordinator can do.
 
 ## 1. Learn the project
 
@@ -16,8 +15,8 @@ Ask the person for anything you cannot find in the project's settings:
 
 ## 2. Point every agent at `PROJECTS.md`
 
-Save this text as the project's instructions, or give it to the person to paste in Project settings, General, Project instructions, with the repository
-`PROJECTS.md` names in place of `{owner}/{repo}` and their goal in place of `{goal}`:
+Save this text as the project's instructions, or have the person paste it in Project settings, General,
+Project instructions. `{owner}/{repo}` is the repository `PROJECTS.md` names:
 
 > Every agent working on {owner}/{repo}, at the start of its task: read `PROJECTS.md` from `main`
 > (`curl -fsSL https://raw.githubusercontent.com/{owner}/{repo}/main/PROJECTS.md`, or in a checkout
@@ -25,8 +24,7 @@ Save this text as the project's instructions, or give it to the person to paste 
 > upstream repository also read its `PROJECTS.md`, if it has one, and follow it for that work
 > only. This project's instructions win where they differ. Project goal: {goal}.
 
-For a private repository, leave out the `curl` command and the words "or in a checkout": without a sign-in,
-that address answers 404.
+For a private repository, leave out the `curl` command and "or in a checkout": that address answers 404.
 
 Do not copy `PROJECTS.md` into instructions or memory: copies go stale.
 
@@ -35,66 +33,45 @@ Do not copy `PROJECTS.md` into instructions or memory: copies go stale.
 One file per subject, only what `PROJECTS.md` and the repo don't say:
 
 - `project-scope`: the goal and what's in and out of scope.
+- Any worker cap or token budget the person sets.
 - Add a fact to project memory in the turn you learn it. Shared process rules go where
   "Keeping the process current" says; history and "why" stay in memory.
 
-## 4. Check the plugins and the network
+## 4. Check the cloud environment
 
-Workers rely on the factory plugin, the user-kit plugin it depends on ("Roles and models"), and the
-skill packs `PROJECTS.md` names. They load from the person's claude.ai account, so nothing installs them
-in the cloud environment. Confirm them: the `factory:post-push-review` workflow here, and in a worker you
-start (these don't load in the project chat):
+Start a worker to check, since the project chat doesn't load all of this:
 
-- Each named pack's skills, `<pack>:<name>`. If `claude plugin list` shows the pack as disabled, the
-  environment's setup script turns it off: do step 5.
-- The `queue` tool. Its description names `/mnt/project-files/work-queue/work-queue.json`. If it names
-  another file, the environment's setup script sets that one: do step 5.
-- No skill of another `user-kit-` pack. If there is one, do step 5.
-- No `@user-kit` copy of a plugin in `claude plugin list`. The environment's setup script installs those.
-  They load instead of the account's copies and can be days older: do step 5.
+- `claude plugin list` shows `factory`, `user-kit` and each skill pack `PROJECTS.md` names as `@synced` and
+  loaded. Those copies come from the person's claude.ai account.
+- It shows no other `user-kit-` pack loaded, and no `@user-kit` copy: the environment's setup script installs
+  those, and they replace the account's copies and go out of date.
+- The `queue` tool's description names `/mnt/project-files/work-queue/work-queue.json`.
+- The network reaches every website `PROJECTS.md` on `main` names, and the PR preview's site if there is one.
+  An error page from the site itself counts as reached. A wildcard counts if the environment lists it or allows
+  every website: see `get_environment`, or ask the person.
 
-For a plugin with no `@synced` copy in that list, give the person the steps under "Before you start" in
-`docs/contributing-with-claude.md`; plugins installed on their computer don't count. Then check again in
-a new worker, since running ones don't get it. If only the workflow is missing, go on: `PROJECTS.md` has a
-fallback for it ("PR lifecycle", step 6).
-
-The environment's network must also reach every host under "Websites" in `PROJECTS.md` on `main`, and the site
-of the PR preview if there is one, which the autoland review opens. Request each host in the worker. An error
-page from the site itself still means that the network reaches it. A wildcard counts as reached if the
-environment lists it or allows every website. `get_environment` shows that; without that tool, the person
-looks in Project settings, Environment, and their answer counts. For any that isn't reached, do step 5.
-
-Save any worker cap or budget the person sets to project memory.
+If a plugin has no `@synced` copy, the person adds it as "Before you start" in
+`docs/contributing-with-claude.md` says; then check in a new worker. For anything else, do step 5.
 
 ## 5. Fix the cloud environment
 
-Only when step 4 or `PROJECTS.md` sends you here. Change the script only once `claude plugin list` shows a
-`@synced` copy of every plugin the project needs. A pack on the person's account loads in every project. Cloud
-workers ignore the repository's `enabledPlugins`, so the environment's setup script turns the pack off. The
-worker makes the change; the person only approves it:
+Only when step 4 or `PROJECTS.md` sends you here. A worker makes the change, and the person approves it:
 
-1. Ask the person whether another project uses this environment, since it gets the change too. If one
-   needs a different set of packs or shouldn't reach the websites you would add, or this is the Default
-   environment, make a new environment for this project instead.
-2. For a plugin or queue problem, or a new environment, read the script with the `get_environment` tool and
-   write the new one. It keeps everything else, and:
-   - It installs none of user-kit's plugins.
-   - It doesn't set the queue's `file`. The queue's other options are under `factory@synced`, since options
-     apply only to the copy that loads.
-   - No line in it turns off a pack that `PROJECTS.md` names.
-   - It turns off every other `user-kit-` pack on the person's account, with the block below at the end
-     and those packs in `off`.
-3. Run a changed script once in the worker. Tell the person which blocked websites you add and what each is
-   for. Then propose it all at once with `update_environment`, or for a new environment, which needs every
-   website from step 4, with `create_environment`. The person selects a new one in Project settings,
-   Environment. Both tools take exact host names only, so ask the person to add a wildcard there.
-4. When the person has done their part, do step 4's check again in a new worker, with every
-   website that you or the person added.
-
-If the worker has no such tools, the person makes the same change in Project settings, Environment: give
-them the script and the websites.
-
-The block for the end of the script:
+1. Ask the person whether another project uses this environment, since it gets the change too. Make a new
+   environment instead if one needs other packs or must not reach the added websites, or if this is the
+   Default environment.
+2. Collect the websites that are blocked, or for a new environment, all of step 4's.
+3. For a plugin or queue problem, or a new environment, also change the setup script that `get_environment`
+   shows, once every plugin the project needs has its `@synced` copy. Then run it once in the worker.
+   - Remove what installs user-kit's plugins, sets the queue's `file`, or turns off a pack `PROJECTS.md` names.
+   - Move the queue's other options to `factory@synced`.
+   - Add the block below at the end, with every other `user-kit-` pack on the person's account in `off`. The
+     repository's own `enabledPlugins` has no effect in cloud workers.
+   - Keep everything else.
+4. Propose it all at once with `update_environment` or `create_environment`, and say what each website is for.
+   In Project settings, Environment, the person selects a new environment and adds any wildcard, which these
+   tools don't take. Without the tools, give the person the finished change to make there.
+5. Then do step 4's check again in a new worker, with the added websites too.
 
 ```sh
 mkdir -p ~/.claude && python3 - <<'PY'
