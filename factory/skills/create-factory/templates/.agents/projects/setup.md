@@ -107,8 +107,8 @@ this prompt:
 
 ## 7. Limited resources
 
-Skip this until `PROJECTS.md` names a resource computer; when it later names one, do it then. Read
-[Limited resources](limited-resources.md), check in a session on that computer that `computer status`
+Skip this until `PROJECTS.md` names a resource computer; when it later names one, do it then. Ask what
+step 1 asks about the Claude app, if you haven't yet. Read [Limited resources](limited-resources.md), check in a session on that computer that `computer status`
 answers there (if not, the README of `factory` in `ntucker/user-kit` says how to set it up, and the person
 approves the numbers), and create an hourly scheduled task with this prompt:
 
