@@ -76,14 +76,15 @@ repository's `enabledPlugins`, so the environment's setup script turns the pack 
 change; the person only approves it:
 
 1. Ask the person whether another project uses this environment, since it gets the change too. If one
-   needs other packs than this project, or this is the Default environment, make a new environment for
+   needs a different set of packs, or this is the Default environment, make a new environment for
    this project instead.
 2. Read the script with the `get_environment` tool and write the new one. It keeps everything else, and:
    - It installs none of user-kit's plugins.
    - It doesn't set the queue's `file`. The queue's other options are under `factory@synced`, since options
      apply only to the copy that loads.
-   - It turns off every `user-kit-` pack on the person's account that `PROJECTS.md` doesn't name, and no
-     pack that it names. This block at the end does it, with those packs in `off`:
+   - No line in it turns off a pack that `PROJECTS.md` names.
+   - It turns off every other `user-kit-` pack on the person's account, with this block at the end and
+     those packs in `off`:
 
    ```sh
    mkdir -p ~/.claude && python3 - <<'PY'
