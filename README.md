@@ -117,7 +117,7 @@ Project settings override your user settings. To turn it off only for yourself, 
 
 #### Turn a pack off in a Claude project's cloud threads
 
-Threads in a Claude project ignore the repository's `enabledPlugins` (seen with Claude Code 2.1.357) but follow user settings, which the cloud environment's setup script can write. So keep one environment per kind of project: for example, one for web projects that turns `user-kit-gamedev` off, one for games that turns `user-kit-web` off, and one for CLI projects that turns both off.
+Threads in a Claude project ignore the repository's `enabledPlugins` (seen with Claude Code 2.1.357) but follow user settings, which the cloud environment's setup script can write. So keep one environment per kind of project: for example, one for web projects that turns `user-kit-gamedev` off, one for games that turns `user-kit-web` off, and one for CLI projects that turns both off. When Claude sets up a project on a [factory](#set-up-a-factory), it proposes this script change itself, from the packs the repository's `PROJECTS.md` names.
 
 Create the environment from the environment menu at [claude.ai/code](https://claude.ai/code). Copy the network access, environment variables and setup script of the one the project uses now, and save any network secrets again. In the script, delete the `claude plugin install` line of each pack you are turning off, then add this at the end, listing those packs:
 

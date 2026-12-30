@@ -2,7 +2,7 @@
 
 Turn a GitHub repository into a factory: a repository where agents in a claude.ai project take each task from idea to merged pull request. For example, you ask the project for a feature. A worker thread opens a pull request, runs review passes after every push, answers the reviewers, and merges the pull request once every required check and the sign-off review pass.
 
-Installing factory also installs the [user-kit](https://github.com/ntucker/user-kit) skills and subagents, which the process uses. Install user-kit's web pack too, `user-kit-web`, for its React and Reactive Data Client skills, which a factory app uses.
+Installing factory also installs the [user-kit](https://github.com/ntucker/user-kit) skills and subagents, which the process uses. Install the skill pack for each kind of factory you have too: `user-kit-web` for apps (React and Reactive Data Client), `user-kit-gamedev` for games.
 
 ## What's included
 
@@ -24,9 +24,9 @@ Installing factory also installs the [user-kit](https://github.com/ntucker/user-
 /plugin install factory@claude-community
 ```
 
-Then install `user-kit-web` from the marketplace that lists factory.
+Then install `user-kit-web`, `user-kit-gamedev` or both from the marketplace that lists factory.
 
-A Claude project's threads run in the cloud, so they also need the plugins on your claude.ai account, not only on your computer. At [claude.ai/customize](https://claude.ai/customize), open the Plugins tab and install factory, user-kit and user-kit-web from the marketplace that lists factory. Until Claude's directory lists it, add `ntucker/user-kit` there as a marketplace first. Without user-kit, Claude Code turns factory off without a message, and `claude plugin list` shows why.
+A Claude project's threads run in the cloud, so they also need the plugins on your claude.ai account, not only on your computer. At [claude.ai/customize](https://claude.ai/customize), open the Plugins tab and install factory, user-kit and the same packs from the marketplace that lists factory. Each project turns off the packs it doesn't use when Claude sets it up. Until Claude's directory lists it, add `ntucker/user-kit` there as a marketplace first. Without user-kit, Claude Code turns factory off without a message, and `claude plugin list` shows why.
 
 ## Examples
 
