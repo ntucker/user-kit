@@ -80,11 +80,11 @@ autoland review opens.
 ## 5. Work queue and other packs
 
 The `queue` tool reads `work-queue.json` from the current directory unless its `file` option is set,
-and options come only from user settings. A pack is turned off there too. Ask the person to add this to
-the cloud environment's setup script, after the lines from step 4. It replaces only older lines that
-set the queue's `file` (also under a `work-queue@` key) or turn a `user-kit-` pack on or off; keep every
-other setting the script writes. The queue's key is the plugin id: `factory@user-kit` from the install
-above, `factory@synced` when synced from their account. In `off`, list every `user-kit-` pack of the
+and options come only from user settings. A pack is turned off there too. Ask the person to add this at
+the end of the cloud environment's setup script. Keep what the script has, except lines that turn a
+`user-kit-` pack off: this block does that, and sets the queue's path over any older one. The queue's key
+is the plugin id: `factory@user-kit` from the install above, `factory@synced` when synced from their
+account. In `off`, list every `user-kit-` pack of the
 marketplace that `PROJECTS.md` doesn't name, whether or not the person has it now; a worker finds them in
 `~/.claude/plugins/marketplaces/user-kit/.claude-plugin/marketplace.json`:
 
