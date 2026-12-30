@@ -62,13 +62,13 @@ Two problems are the person's to fix, at claude.ai/customize/plugins. Then check
   name that file: the `@synced` copy is probably out of date. They select Check for updates for the
   marketplace, and turn on Sync automatically.
 
-For anything else, do step 5.
+For anything else, or if the queue file is still wrong after the update, do step 5.
 
 ## 5. Fix the cloud environment
 
-Only when step 4 or `PROJECTS.md` sends you here. A worker makes the change, and the person approves it.
-Attach the person's message that asked for the setup or the work, because the environment tools are only for
-what the person asked:
+Only when step 4 or `PROJECTS.md` sends you here. Start a worker for the change, and attach the person's
+message that asked for the setup or the work, because the environment tools are only for what the person
+asked. The worker does this:
 
 1. Ask the person whether another project uses this environment, since it gets the change too. Make a new
    environment instead if one needs a different set of packs or must not reach the added websites, or if this
