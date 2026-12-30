@@ -108,9 +108,10 @@ this prompt:
 ## 7. Limited resources
 
 Skip this until `PROJECTS.md` names a resource computer; when it later names one, do it then. Ask what
-step 1 asks about the Claude app, if you haven't yet. Read [Limited resources](limited-resources.md), check in a session on that computer that `computer status`
+step 1 asks about the Claude app, unless you have for this computer. Read
+[Limited resources](limited-resources.md), check in a session on that computer that `computer status`
 answers there (if not, the README of `factory` in `ntucker/user-kit` says how to set it up, and the person
-approves the numbers), and create an hourly scheduled task with this prompt:
+approves the numbers), and, unless there is one, create an hourly scheduled task with this prompt:
 
 > Do "When one stalls" in `.agents/projects/limited-resources.md` on `main` of this project's
 > repository. If there was nothing to do, end with no message.
