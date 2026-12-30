@@ -54,11 +54,15 @@ Start a worker to check, since the project chat doesn't load all of this:
   An error page from the site itself counts as reached. A wildcard counts if the environment lists it or allows
   every website: see `get_environment`, or ask the person.
 
-If a plugin has no `@synced` copy, the person adds it as "Before you start" in
-`docs/contributing-with-claude.md` says; then check in a new worker. If the `queue` tool names another file
-though the setup script neither sets one nor installs factory, the account's copies are out of date: at
-claude.ai/customize/plugins, the person selects Check for updates for the marketplace and turns on Sync
-automatically. For anything else, do step 5.
+Two problems are the person's to fix, at claude.ai/customize/plugins. Then check in a new worker:
+
+- A plugin has no `@synced` copy: they add it as "Before you start" in
+  `docs/contributing-with-claude.md` says.
+- The `queue` tool names another file, though factory has no `@user-kit` copy and the worker's settings don't
+  name that file: the `@synced` copy is probably out of date. They select Check for updates for the
+  marketplace, and turn on Sync automatically.
+
+For anything else, do step 5.
 
 ## 5. Fix the cloud environment
 
