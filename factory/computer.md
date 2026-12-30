@@ -74,7 +74,7 @@ Jobs run side by side as long as memory and GPU memory allow. How busy the proce
 
 The memory numbers are starting guesses. `~/.factory-computer/jobs.jsonl` lists each job that ran. Set better numbers for a kind under `kinds` in `~/.factory-computer/computer.json`, or for one job with `--memory-mib` and `--gpu-mib`.
 
-A job that can close early, such as an open editor, starts with `--reclaim '["command", "argument"]'`. When another job needs its memory, `computer` runs that command. Give it full paths, because it runs in the environment of the session that needs the memory. It can be run again while an earlier run of it still works. The command exits with 0 if the job was unused and closes. `COMPUTER_RECLAIM` in its environment says why it is asked: `needed`, or `released` and `session-gone`, which mean that its item is over. Then the job ends after a minute, whatever the answer. An editor that is in use holds back only the job that needs its memory, not the jobs behind it.
+A job that can close early, such as an open editor, starts with `--reclaim '["command", "argument"]'`. When another job needs its memory, `computer` runs that command. If your shell changes the quotes, write the list to a file and give `@<file>`. Give it full paths, because it runs in the environment of the session that needs the memory. It can be run again while an earlier run of it still works. The command exits with 0 if the job was unused and closes. `COMPUTER_RECLAIM` in its environment says why it is asked: `needed`, or `released` and `session-gone`, which mean that its item is over. Then the job ends after a minute, whatever the answer. An editor that is in use holds back only the job that needs its memory, not the jobs behind it.
 
 ### Work inside a running script
 
@@ -86,8 +86,8 @@ if ($LASTEXITCODE) { throw 'No turn' }
 try { Build-MyGame } finally { computer end $ticket }
 ```
 
-- `begin` waits like `run`, then prints a ticket. It takes the same options, except `--minutes`, `--alone` and `--reclaim`.
-- The turn ends with `end`, or when the process ends. What the script started then lives on, so the script must end it.
+- `begin` waits like `run`, then prints a ticket. It takes the same options, except `--minutes` and `--alone`.
+- The turn ends with `end`, or when the process ends. What the script started then lives on, so the script must end it. Nothing here ever ends the process itself. A script whose job has `--reclaim` is only asked to close.
 - `computer end <ticket> --only compiler` gives back one thing early and keeps the rest. A job of `run` can do this too: its ticket is in `COMPUTER_JOB`. For example, an editor needs the compiler only while it starts.
 - If the script starts other jobs inside its turn, it first sets `COMPUTER_JOB` to the ticket. Else they could wait for the script itself, which `begin` refuses.
 - `--process` takes the id that the operating system uses. In Git Bash, `$$` is another number: use `cat /proc/$$/winpid`.

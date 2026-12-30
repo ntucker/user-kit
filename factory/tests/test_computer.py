@@ -767,9 +767,19 @@ class ComputerTest(unittest.TestCase):
         self.call("end", self.call(*again).strip())
         self.assertEqual(self.job("compile", "pass").wait(timeout=10), 0)
 
-    def test_an_editor_is_no_job_of_a_script(self):
-        self.assertIn("--reclaim", self.call("begin", "--kind", "editor", "--process", os.getpid(), code=2))
-        self.call("begin", "--kind", "other", "--process", os.getpid(), "--reclaim", "[]", code=2)
+    def test_a_scripts_editor_is_asked_to_close_but_never_ended(self):
+        script, gone, asked = self.session(), self.session(), Path(self.home) / "asked"
+        self.assertIn("--reclaim", self.call("begin", "--kind", "editor", "--process", script.pid, code=2))
+        command = Path(self.home) / "reclaim.json"
+        command.write_text(json.dumps([PY, "-c", f"import os; open({str(asked)!r},'a').write(os.environ['COMPUTER_RECLAIM'])"]))
+        self.call("begin", "--kind", "editor", "--process", script.pid, "--session-pid", gone.pid, "--reclaim", f"@{command}")
+        gone.kill(), gone.wait()
+        self.call("status")
+        time.sleep(1.5)
+        self.assertIn("still has it", self.call("status"))
+        self.assertEqual(asked.read_text(), "session-gone")
+        self.assertIsNone(script.poll())
+        self.assertEqual(len(self.state()["jobs"]), 1)
 
     # --- a person's programs
 

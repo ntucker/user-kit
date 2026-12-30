@@ -675,7 +675,11 @@ def end_jobs(jobs: list[dict], reason: str = "session-gone") -> None:
         until = time.time() + CLOSE_WAIT
         while alive(job["runner"]) and time.time() < until:
             time.sleep(min(1, CLOSE_WAIT))
-        if alive(job["runner"]) and unowned(job):
+        if not alive(job["runner"]) or not unowned(job):
+            return
+        if job.get("begun"):  # its process is the caller's own script, which nobody else may end
+            say(f"{job['kind']} of {job['item'] or 'no item'} did not close when asked: process {job['runner']['pid']} still has it")
+        else:
             say(f"{job['kind']} of {job['item'] or 'no item'} did not close when asked, so it was ended")
             with contextlib.suppress(ProcessLookupError):  # it ended just now
                 os.kill(job["runner"]["pid"], signal.SIGTERM)
@@ -856,13 +860,13 @@ def make_job(args: argparse.Namespace, conf: dict) -> dict:
     if min(args.memory_mib or 0, args.gpu_mib or 0) < 0:
         raise Refused("memory can't be negative")
     reclaim = None
-    if getattr(args, "reclaim", None):  # `begin` has none: ending its process would end the work of its script too
+    if args.reclaim:
         with contextlib.suppress(ValueError):
-            reclaim = json.loads(args.reclaim)
+            reclaim = json.loads(Path(args.reclaim[1:]).read_text(encoding="utf-8-sig") if args.reclaim[0] == "@" else args.reclaim)
         if not (isinstance(reclaim, list) and reclaim and all(isinstance(part, str) for part in reclaim)):
             raise Refused("--reclaim takes a command as a JSON list of strings")
     elif kind.get("staysOpen"):
-        raise Refused(f"a job of kind {args.kind} needs `run` with --reclaim: the command that closes it early, for a job that needs its memory")
+        raise Refused(f"a job of kind {args.kind} needs --reclaim: the command that closes it early, for a job that needs its memory")
     return {
         "kind": args.kind,
         "item": args.item,
@@ -1236,12 +1240,12 @@ def main(argv: list[str]) -> int:
         each.add_argument("--memory-mib", type=int, help="its peak, when it differs from the kind's")
         each.add_argument("--gpu-mib", type=int, help="its peak, when it differs from the kind's")
         each.add_argument("--takes", action="append", default=[], metavar="NAME", help="something that only one job has at a time, beside what the kind takes: `compiler`, or any name that your jobs agree on, such as `desktop`")
+        each.add_argument("--reclaim", help="for a job that can close early: a command, as a JSON list or @<file with that list>, that closes it if it is unused and exits 0 if so")
         each.add_argument("--session-pid", type=int)
         each.add_argument("--wait-minutes", type=float, help=f"give up, with exit code {GAVE_UP}, if it could not start by then")
         if name == "begin":
             each.add_argument("--process", type=int, required=True, help="the running process that does the work: the job ends with it, or with `end`")
             continue
-        each.add_argument("--reclaim", help="for a job that can close early: a command, as a JSON list, that closes it if it is unused and exits 0 if so")
         each.add_argument("--minutes", type=float, help=f"end the command if it runs longer than this, with exit code {TOO_LONG}; the wait to start does not count")
         each.add_argument("--alone", action="store_true", help=f"exit with {NOT_ALONE} if someone used the computer while it ran, for a job with the whole computer")
         each.add_argument("command", nargs=argparse.REMAINDER)
