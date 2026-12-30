@@ -47,6 +47,10 @@ project chat). Confirm there too that no other `user-kit-` pack's skills load: a
 account is on in every project until the environment's setup script turns it off (step 5). The
 repository's `enabledPlugins` has no effect in cloud workers.
 
+The setup script applies to every project that uses the environment. Before you change it here or in
+step 5, ask the person whether another project on it needs other packs. If one does, have them first give
+this project an environment of its own, in Project settings, Environment.
+
 If something is missing, run `claude plugin list` in that worker, look for both copies of each plugin,
 and after a fix check again in a new worker, since running ones don't get it:
 
@@ -78,8 +82,8 @@ autoland review opens.
 The `queue` tool reads `work-queue.json` from the current directory unless its `file` option is set,
 and options come only from user settings. A pack is turned off there too. Ask the person to add this to
 the cloud environment's setup script, after the lines from step 4, replacing any block that writes
-`work-queue@` keys (the key is the plugin id: `factory@user-kit` from the install above,
-`factory@synced` when synced from their account). In `off`, list every `user-kit-` pack of the
+`pluginConfigs` or `enabledPlugins`. The queue's key is the plugin id: `factory@user-kit` from the install
+above, `factory@synced` when synced from their account. In `off`, list every `user-kit-` pack of the
 marketplace that `PROJECTS.md` doesn't name, whether or not the person has it now; a worker finds them in
 `~/.claude/plugins/marketplaces/user-kit/.claude-plugin/marketplace.json`:
 
@@ -98,9 +102,6 @@ for pack in off:
 json.dump(s, open(p, 'w'), indent=2)
 PY
 ```
-
-The script applies to every project that uses the environment. If one of them needs a pack in `off`,
-first have the person give this project an environment of its own, in Project settings, Environment.
 
 Have a worker create the folder: `mkdir -p /mnt/project-files/work-queue`.
 

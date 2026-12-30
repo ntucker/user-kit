@@ -202,7 +202,7 @@ claude plugin install user-kit@user-kit --scope user
 claude plugin install user-kit-web@user-kit --scope user   # each pack the project needs; to turn one off, see "Skill packs" above
 ```
 
-For a factory project, install `factory@user-kit` instead of `user-kit@user-kit`, which brings `user-kit` with it, and keep the `user-kit-web` line if the project uses any of its skills, as a web app or a backend for a Reactive Data Client app does. Otherwise [turn the pack off](#turn-a-pack-off-in-a-claude-projects-cloud-threads); if you only leave out the line, the factory's agents report the pack as missing.
+For a factory project, install `factory@user-kit` instead of `user-kit@user-kit`, which brings `user-kit` with it, and only the packs that the repository's `PROJECTS.md` names. Also [turn the other packs off](#turn-a-pack-off-in-a-claude-projects-cloud-threads): a pack on your claude.ai account loads even when the script doesn't install it.
 
 Threads in a Claude project [load the plugins on your claude.ai account](https://code.claude.com/docs/en/claude-projects#get-skills-plugins-connectors-and-tools-into-threads), so add them there too. In a factory project without them, threads had no work queue, and skill `factory:create-factory` did not load. You do this once for all your projects:
 

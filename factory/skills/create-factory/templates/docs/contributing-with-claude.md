@@ -50,8 +50,7 @@ You do this once per project.
    ```
 
    They install the [factory plugin](https://github.com/ntucker/user-kit/tree/main/factory), which
-   the agents use, and the user-kit plugin it depends on. Claude adds this project's skill pack in
-   step 6.
+   the agents use, and the user-kit plugin it depends on. Step 6 covers this project's skill packs.
 4. Send this in the project chat:
 
    ```text
@@ -61,9 +60,10 @@ You do this once per project.
 
 5. Answer the coordinator's questions about the project's goal and scope. The coordinator is the
    Claude that answers in the project chat.
-6. Claude proposes a change to the environment's setup script. It installs this project's skill pack,
-   turns off the packs the project doesn't use, and sets up the work queue. Read it before you accept
-   it, because the script runs as root. If Claude gives you the change as text instead, make it yourself.
+6. Claude proposes a change to the environment's setup script. It sets up the work queue,
+   installs any skill pack that is missing, and turns off the packs this project doesn't use. Read it
+   before you accept it, because the script runs as root. If Claude gives you the change as text
+   instead, make it yourself.
 7. If Claude gives you the project's instructions as text instead of saving them, paste them into the
    settings, under General, Project instructions.
 
