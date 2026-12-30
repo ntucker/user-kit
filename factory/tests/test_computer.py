@@ -811,6 +811,8 @@ time.sleep(60)"""
         for each in processes:
             self.addCleanup(lambda each=each: (each.kill(), each.wait()))
         person, script, other = (each.pid for each in processes)
+        while not all(computer.arguments(each.pid) for each in processes):  # not yet, right after a start
+            time.sleep(0.01)
 
         def look(names, later=None):
             lists = [{pid: (1, name) for pid, name in each.items()} for each in (names, names if later is None else later)]

@@ -321,14 +321,20 @@ else:
         return name
 
     def arguments(pid: int) -> list[str] | None:
-        if Path("/proc/self/cmdline").exists():
+        if sys.platform == "darwin":  # KERN_PROCARGS2: their number, the program's path, then each of them
+            import ctypes
+
+            found, size = ctypes.create_string_buffer(1 << 20), ctypes.c_size_t(1 << 20)
+            if ctypes.CDLL(None).sysctl((ctypes.c_int * 3)(1, 49, pid), 3, found, ctypes.byref(size), None, 0):
+                return None
+            count, listed = int.from_bytes(found.raw[:4], sys.byteorder), found.raw[4 : size.value]
+            parts = listed.partition(b"\0")[2].lstrip(b"\0").split(b"\0")[:count]
+        else:
             try:
-                parts = Path(f"/proc/{pid}/cmdline").read_bytes().decode(errors="replace").split("\0")[:-1]
+                parts = Path(f"/proc/{pid}/cmdline").read_bytes().split(b"\0")[:-1]
             except OSError:
                 return None
-        else:  # an argument with spaces comes apart here
-            parts = subprocess.run(["ps", "-ww", "-o", "args=", "-p", str(pid)], capture_output=True, text=True).stdout.split()
-        return parts[1:] if parts else None
+        return [part.decode(errors="replace") for part in parts[1:]] if parts else None
 
     def memory() -> tuple[int, int]:
         try:
