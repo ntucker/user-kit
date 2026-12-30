@@ -47,7 +47,8 @@ You do this once per project.
    websites that `PROJECTS.md` lists, for example, or turn off a skill pack that this project doesn't use.
    Read the card before you approve it, because a setup script in it runs as root. If Claude proposes a new
    environment, approve it, then select it in the project's settings (the gear at the top of the chat), under
-   Environment. That keeps your other projects as they are.
+   Environment. That keeps your other projects as they are. Claude can't add a website that starts with
+   `*.`, so it asks you to add it there.
 
    ![Project settings, Environment, with a cloud environment chosen](https://github.com/ntucker/user-kit/blob/main/factory/docs/images/environment.png?raw=true)
 

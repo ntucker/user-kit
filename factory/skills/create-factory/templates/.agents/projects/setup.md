@@ -59,18 +59,18 @@ a new worker, since running ones don't get it. If only the workflow is missing, 
 fallback for it ("PR lifecycle", step 6).
 
 The environment's network must also reach every host under "Websites" in `PROJECTS.md` on `main`, and the PR
-preview's site, which the autoland review opens. If the worker's `get_environment` shows limited network
-access, request each host there. A wildcard counts as reached only when the allowed hosts list it. An error
-page from the site itself still means that the network reaches it. If the network blocks one, do step 5.
+preview's site, which the autoland review opens. Request each host in the worker. An error page from the site
+itself still means that the network reaches it. A wildcard counts as reached only when `get_environment` lists
+it or shows unrestricted network access. For any that isn't reached, do step 5.
 
 Save any worker cap or budget the person sets to project memory.
 
 ## 5. Fix the cloud environment
 
-Only when step 4 sends you here. Change the script only once `claude plugin list` shows a `@synced` copy of
-every plugin the project needs. A pack on the person's account loads in every project. Cloud workers ignore the
-repository's `enabledPlugins`, so the environment's setup script turns the pack off. The worker makes the
-change; the person only approves it:
+Only when step 4 or `PROJECTS.md` sends you here. Change the script only once `claude plugin list` shows a
+`@synced` copy of every plugin the project needs. A pack on the person's account loads in every project. Cloud
+workers ignore the repository's `enabledPlugins`, so the environment's setup script turns the pack off. The
+worker makes the change; the person only approves it:
 
 1. Ask the person whether another project uses this environment, since it gets the change too. If one
    needs a different set of packs or shouldn't reach the websites you would add, or this is the Default
@@ -100,8 +100,8 @@ change; the person only approves it:
 3. Run a changed script once in the worker. Tell the person which blocked websites you add and what each is
    for. Then propose it all at once with `update_environment`, or for a new environment, which needs every
    website from step 4, with `create_environment`. The person selects a new one in Project settings,
-   Environment. Both tools take exact host names only, so the person adds a wildcard there.
-4. Do step 4's check again in a new worker.
+   Environment. Both tools take exact host names only, so ask the person to add a wildcard there.
+4. When the person has done their part, do step 4's check again in a new worker.
 
 If the worker has no such tools, the person makes the same change in Project settings, Environment: give
 them the script and the websites.
