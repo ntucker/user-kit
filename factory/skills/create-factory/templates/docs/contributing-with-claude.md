@@ -21,7 +21,7 @@ it once the required checks and the sign-off review pass. The agents follow
      directory has a different plugin that is also called Factory.
 
   A plugin marked "Installed locally" is only on your computer. The project's threads run in the
-  cloud and need the plugins on your account: without them, the agents' work queue doesn't load.
+  cloud and need the plugins on your account: without them, the agents' work queue may be missing.
 
 ## Set up the project
 
