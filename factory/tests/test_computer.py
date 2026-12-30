@@ -613,6 +613,20 @@ class ComputerTest(unittest.TestCase):
         self.assertEqual(self.job("compile", "pass", "--minutes", 0.02).wait(timeout=10), 0)
         self.assertEqual(self.job("compile", "import time; time.sleep(30)", "--minutes", 0.01).wait(timeout=10), 124)
 
+    @unittest.skipUnless(os.name == "nt", "only there can a program leave the job object")
+    def test_a_limit_also_ends_what_left_the_job_object(self):
+        noted = Path(self.home) / "left"
+        code = f"""import subprocess, sys, time
+sleep = [sys.executable, "-c", "import time; time.sleep(60)"]
+try:
+    child = subprocess.Popen(sleep, creationflags=0x01000000)  # CREATE_BREAKAWAY_FROM_JOB
+except OSError:
+    child = subprocess.Popen(sleep)
+open({str(noted)!r}, "w").write(str(child.pid))
+time.sleep(60)"""
+        self.assertEqual(self.job("compile", code, "--minutes", 0.05).wait(timeout=30), 124)
+        self.assertFalse(running(int(noted.read_text())))
+
     @unittest.skipUnless(sys.platform == "linux", "only there does a script run under its own name")
     def test_a_job_finds_the_session_above_it(self):
         session = Path(self.home) / "claude"

@@ -238,24 +238,43 @@ if WINDOWS:
         if together and not k32.AssignProcessToJobObject(_job, k32.GetCurrentProcess()):
             raise ctypes.WinError(ctypes.get_last_error())
 
+    def tree(roots: dict[int, int | None]) -> dict[int, int]:
+        """The processes `roots` and what they started, with their start times. Windows uses ids again, so a
+        process counts as a parent's only if it is the younger one."""
+        listed, found = processes(), {pid: born for pid, born in roots.items() if born and started(pid) == born}
+        todo = list(found)
+        for parent in todo:
+            for pid, (above, _) in listed.items():
+                if above == parent and pid not in found and (born := started(pid)) and born >= found[parent]:
+                    found[pid] = born
+                    todo.append(pid)
+        return found
+
+    def end_process(pid: int) -> None:
+        if handle := k32.OpenProcess(1, False, pid):  # TERMINATE
+            k32.TerminateProcess(handle, 1)
+            k32.CloseHandle(handle)
+
     def end_children(pids: list[int]) -> None:
-        """End what this process started, however deep. The list of its job object is exact, unlike parent
-        ids, which Windows uses again."""
-        until = time.time() + 30
+        """End what this process started, however deep. The list of its job object is exact, but lacks what
+        left it, such as a program started by its Microsoft Store name."""
+        until, others = time.time() + 30, {pid: started(pid) for pid in pids}
         while time.time() < until:
+            others = {**others, **tree(others)}
             found = (ctypes.c_size_t * 4097)()  # two counts, which fill the first cell, then the ids
             k32.QueryInformationJobObject(_job, 3, found, ctypes.sizeof(found), None)
-            left = [pid for pid in found[1 : 1 + (found[0] >> 32)] if pid != os.getpid()]
+            left = {pid for pid in found[1 : 1 + (found[0] >> 32)] if pid != os.getpid()}
+            left |= {pid for pid, born in others.items() if born and started(pid) == born}
             if not left:
                 return
             for pid in left:
-                if handle := k32.OpenProcess(1, False, pid):  # TERMINATE
-                    k32.TerminateProcess(handle, 1)
-                    k32.CloseHandle(handle)
+                end_process(pid)
             time.sleep(0.05)
 
     def end_orphans(pid: int) -> None:
-        """Nothing to do: the job object of a dead runner has ended them."""
+        """The job object of a dead runner has ended all but what left it."""
+        for each in tree({pid: started(pid)}):
+            end_process(each)
 
     @contextlib.contextmanager
     def locked_file(handle):
