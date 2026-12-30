@@ -41,75 +41,55 @@ One file per subject, only what `PROJECTS.md` and the repo don't say:
 ## 4. Check the plugins
 
 Workers rely on the factory plugin, the user-kit plugin it depends on ("Roles and models"), and the
-skill packs `PROJECTS.md` names. Confirm they load: the `factory:post-push-review` workflow here, and the
-`queue` tool and each named pack's skills (`<pack>:<name>`) in a worker you start (neither loads in the
-project chat). Confirm there too that no other `user-kit-` pack's skills load: a pack on the person's
-account is on in every project until the environment's setup script turns it off (step 5). The
-repository's `enabledPlugins` has no effect in cloud workers.
+skill packs `PROJECTS.md` names. They load from the person's claude.ai account, so nothing installs them
+in the cloud environment. Confirm them: the `factory:post-push-review` workflow here, and in a worker you
+start (these don't load in the project chat):
 
-The setup script applies to every project that uses the environment. Before you change it here or in
-step 5, ask the person whether another project on it needs other packs. If one does, have them first give
-this project an environment of its own, in Project settings, Environment.
+- Each named pack's skills, `<pack>:<name>`.
+- The `queue` tool. Its description names `/mnt/project-files/work-queue/work-queue.json`.
+- No skill of another `user-kit-` pack. If there is one, do step 5.
+- No `@user-kit` copy of a plugin in `claude plugin list`. The environment's setup script installs those.
+  They load instead of the account's copies and can be days older. Once the account has the plugins, do
+  step 5 for them too.
 
-If something is missing, run `claude plugin list` in that worker, look for both copies of each plugin,
-and after a fix check again in a new worker, since running ones don't get it:
-
-- The `@synced` copy, from the person's claude.ai account. If the `queue` tool or skill
-  `factory:create-factory` is missing, look for this copy of `factory` first, whether or not
-  `factory@user-kit` is enabled. If a plugin has no such copy, give the person the steps under
-  "Before you start" in `docs/contributing-with-claude.md`; plugins installed on their computer
-  don't count. A synced copy not loaded because the `@user-kit` one takes precedence is fine.
-- The `@user-kit` copy, from the cloud environment's setup script.
-
-If an `@user-kit` copy is missing, ask the person to add these lines to that script, with one last line
-for each pack `PROJECTS.md` names. They replace any line that adds the user-kit marketplace or installs
-`user-kit@user-kit`, `work-queue@user-kit` or another pack (installing factory installs user-kit too):
-
-```sh
-claude plugin marketplace add ntucker/user-kit
-claude plugin install factory@user-kit --scope user
-claude plugin install {pack}@user-kit --scope user
-```
-
-If only the `factory:post-push-review` workflow is missing, go on: `PROJECTS.md` has a fallback for it
-("PR lifecycle", step 6).
+For a plugin with no `@synced` copy in that list, give the person the steps under "Before you start" in
+`docs/contributing-with-claude.md`; plugins installed on their computer don't count. Then check again in
+a new worker, since running ones don't get it. If only the workflow is missing, go on: `PROJECTS.md` has a fallback for it ("PR lifecycle", step 6).
 
 If `PROJECTS.md` gives a PR preview, the environment's network must also reach that site, which the
 autoland review opens.
 
-## 5. Work queue and other packs
-
-The `queue` tool reads `work-queue.json` from the current directory unless its `file` option is set,
-and options come only from user settings. A pack is turned off there too. Ask the person to add this at
-the end of the cloud environment's setup script. Keep what the script has, except lines that turn a
-`user-kit-` pack off: this block does that, and sets the queue's path over any older one. The queue's key
-is the plugin id: `factory@user-kit` from the install above, `factory@synced` when synced from their
-account. In `off`, list every `user-kit-` pack of the
-marketplace that `PROJECTS.md` doesn't name, whether or not the person has it now; a worker finds them in
-`~/.claude/plugins/marketplaces/user-kit/.claude-plugin/marketplace.json`:
-
-```sh
-mkdir -p ~/.claude && python3 - <<'PY'
-import json, os
-off = []  # such as 'user-kit-web'
-p = os.path.expanduser('~/.claude/settings.json')
-s = json.load(open(p)) if os.path.exists(p) else {}
-for plugin in ('factory@user-kit', 'factory@synced'):
-    q = s.setdefault('pluginConfigs', {}).setdefault(plugin, {})
-    q.setdefault('options', {})['file'] = '/mnt/project-files/work-queue/work-queue.json'
-for pack in off:
-    for copy in ('user-kit', 'synced'):
-        s.setdefault('enabledPlugins', {})[f'{pack}@{copy}'] = False
-json.dump(s, open(p, 'w'), indent=2)
-PY
-```
-
-Have a worker create the folder: `mkdir -p /mnt/project-files/work-queue`.
-
-Once a container is built fresh with it, confirm that a worker's `queue` tool description names that
-file and that no skill of a pack in `off` loads.
-
 Save any worker cap or budget the person sets to project memory.
+
+## 5. Turn other packs off
+
+Only when step 4 found another pack or an `@user-kit` copy. A pack on the person's account loads in every
+project. Cloud workers ignore the repository's `enabledPlugins`, so the environment's setup script turns
+the pack off. The worker makes the change; the person only approves it:
+
+1. Read the script with the `get_environment` tool. Remove its lines that install or configure user-kit's
+   plugins and keep the rest. For another pack, add this at the end, with every pack to turn off in `off`:
+
+   ```sh
+   mkdir -p ~/.claude && python3 - <<'PY'
+   import json, os
+   off = ['<pack>']
+   p = os.path.expanduser('~/.claude/settings.json')
+   s = json.load(open(p)) if os.path.exists(p) else {}
+   for pack in off:
+       for copy in ('user-kit', 'synced'):
+           s.setdefault('enabledPlugins', {})[f'{pack}@{copy}'] = False
+   json.dump(s, open(p, 'w'), indent=2)
+   PY
+   ```
+
+2. Run the result once in the worker, then propose it with `update_environment`. Every project that uses
+   the environment gets the change. So if it is the Default one, or the person says that another project on
+   it needs the pack, propose a new environment for this project with `create_environment` instead. The
+   person then selects it in Project settings, Environment.
+3. Do step 4's check again in a new worker.
+
+If the worker has no such tools, give the person the script to paste in Project settings, Environment.
 
 ## 6. Template updates
 

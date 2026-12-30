@@ -591,6 +591,23 @@ describe('the plugin', () => {
     ]);
   });
 
+  test("uses the project's shared queue where the project's folder is", async ($, on) => {
+    const fs = await fakeFs(on);
+    capture(on);
+    fs.put('project-files', '');
+    const tools: string[] = [];
+    on('session.start', (_, e) => ({ cwd: e.cwd }));
+    on('command.register', (_, e) => ({ value: { command: e.name } }));
+    on('tool.register', (_, e) => {
+      tools.push(e.description);
+      return { value: { tool: e.name } };
+    });
+    const shared = '/mnt/project-files/work-queue/work-queue.json';
+    await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true });
+    expect(tools[0]).toContain(`(${shared})`);
+    expect(await queueTool($, { action: 'add', title: 'First', brief: 'B' })).toContain(`new queue file: ${shared};`);
+  });
+
   test('writes a markdown copy when configured', { options: { markdown: 'queue.md' } }, async ($, on) => {
     const fs = await fakeFs(on, QUEUE);
     capture(on);

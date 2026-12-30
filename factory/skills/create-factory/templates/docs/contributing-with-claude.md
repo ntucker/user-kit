@@ -18,12 +18,12 @@ it once the required checks and the sign-off review pass. The agents follow
      app's left sidebar. Then open the Plugins tab.
   2. Select Add, then Add marketplace, then Add from a repository. Enter `ntucker/user-kit`.
   3. From that marketplace, install `user-kit` and `factory`. Also install the skill pack for each kind
-     of project you work on: `user-kit-web` for web apps, `user-kit-gamedev` for games. If you install
-     both, Claude turns off the one a project doesn't use when it sets that project up. Claude's public
-     directory has a different plugin that is also called Factory.
+     of project you work on: `user-kit-web` for web apps, `user-kit-gamedev` for games. Claude's
+     public directory has a different plugin that is also called Factory.
 
-  A plugin marked "Installed locally" is only on your computer. The project's threads run in the
-  cloud and need the plugins on your account: without them, the agents' work queue may be missing.
+  The project's cloud threads load the plugins from your account, so there is nothing to install in the
+  cloud environment. A plugin marked "Installed locally" is only on your computer, and those threads
+  don't get it.
 
 ## Set up the project
 
@@ -34,37 +34,23 @@ You do this once per project.
 
    ![The New project dialog with a repository added under Context](https://github.com/ntucker/user-kit/blob/main/factory/docs/images/new-project.png?raw=true)
 
-2. In the project, open the settings (the gear at the top of the chat), then Environment. Choose a
-   cloud environment, then select Edit. Every project that uses the environment gets the same plugins,
-   so use separate environments for web projects and games.
-
-   ![Project settings, Environment, with a cloud environment chosen](https://github.com/ntucker/user-kit/blob/main/factory/docs/images/environment.png?raw=true)
-
-3. Open Setup script and add these lines:
-
-   ![The Edit cloud environment dialog with its Setup script entry](https://github.com/ntucker/user-kit/blob/main/factory/docs/images/edit-environment.png?raw=true)
-
-   ```sh
-   claude plugin marketplace add ntucker/user-kit
-   claude plugin install factory@user-kit --scope user
-   ```
-
-   They install the [factory plugin](https://github.com/ntucker/user-kit/tree/main/factory), which
-   the agents use, and the user-kit plugin it depends on. Step 6 covers this project's skill packs.
-4. Send this in the project chat:
+2. Send this in the project chat:
 
    ```text
    Set up this project: read .agents/projects/setup.md from main in <owner>/<repo> and follow it.
    If you can't read it, start one thread that follows it and sends you the steps only you can do.
    ```
 
-5. Answer the coordinator's questions about the project's goal and scope. The coordinator is the
+3. Answer the coordinator's questions about the project's goal and scope. The coordinator is the
    Claude that answers in the project chat.
-6. Claude proposes a change to the environment's setup script. It sets up the work queue,
-   installs any skill pack that is missing, and turns off the packs this project doesn't use. Read it
-   before you accept it, because the script runs as root. If Claude gives you the change as text
-   instead, make it yourself.
-7. If Claude gives you the project's instructions as text instead of saving them, paste them into the
+4. If you have a skill pack that this project doesn't use, Claude proposes a change to the project's cloud
+   environment that turns it off. Read the card before you approve it, because the setup script in it runs
+   as root. If Claude proposes a new environment, approve it, then select it in the project's settings (the
+   gear at the top of the chat), under Environment. That keeps your other projects as they are.
+
+   ![Project settings, Environment, with a cloud environment chosen](https://github.com/ntucker/user-kit/blob/main/factory/docs/images/environment.png?raw=true)
+
+5. If Claude gives you the project's instructions as text instead of saving them, paste them into the
    settings, under General, Project instructions.
 
 ## Work in the project

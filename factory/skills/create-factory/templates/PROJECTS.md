@@ -75,7 +75,7 @@ Handed-on work goes to exactly one place:
 - Work on the repository outside the project: an issue on it, after searching for a duplicate.
 - Work for another repo that this one doesn't need, or any other write outside this repo and your PR: a queue item holding the draft and waiting on the person's decision.
 
-The queue is `/mnt/project-files/work-queue/work-queue.json`, shared by every session; change it only through the `queue` tool. If the tool's description names a bare `work-queue.json`, it would use a private file: `ln -sfn` the shared file into each directory you call it from, and tell the coordinator ([Project setup](.agents/projects/setup.md), step 5).
+The queue is `/mnt/project-files/work-queue/work-queue.json`, shared by every session; change it only through the `queue` tool. If the tool's description names another file, don't use it: in a cloud thread, tell the coordinator ([Project setup](.agents/projects/setup.md), step 4); a session on the person's computer reports what the queue needs to its thread.
 
 - Add: a self-contained brief, its source (the review comment's URL, else the PR), waits and priority. Name each item (number and title) in your reply. Once a plan is approved, its author queues one item per unbuilt piece.
 - Take: the coordinator has no `queue` tool and only reads the file. It starts every ready item (`queued`, and each wait cleared: PR merged, item ended, an event's date reached or the event removed, decision removed), in the file's `order`, then priority, then age, naming the item in the brief. With none ready, it starts one worker at a time on the repository's oldest open issue no item links; that worker queues it.

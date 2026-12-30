@@ -13,7 +13,7 @@ The sync engine's hooks and `/cut-cloud` stay in the separate `cursor-skills-syn
 | Cursor desktop | [Clone into Cursor's local plugin folder](#cursor-desktop) |
 | Cursor cloud (Cloud Agents, Projects, Grok Bot) | [Import the newest dated snapshot](#cursor-cloud) |
 | Claude Code (terminal, desktop app, or the extension in Cursor or VS Code) | [Add the marketplace and install the plugin](#install-in-claude-code) |
-| Claude Code cloud sessions | [Run the same commands in the environment setup script](#claude-code-cloud-sessions) |
+| Claude Code cloud sessions | [Add the plugins to your claude.ai account](#claude-code-cloud-sessions) |
 | Codex CLI or desktop | [Add the Codex marketplace and install the skills](#install-in-codex) |
 
 To start a new project with it, see [Set up a factory](#set-up-a-factory).
@@ -117,7 +117,7 @@ Project settings override your user settings. To turn it off only for yourself, 
 
 #### Turn a pack off in a Claude project's cloud threads
 
-Threads in a Claude project ignore the repository's `enabledPlugins` (seen with Claude Code 2.1.357) but follow user settings, which the cloud environment's setup script can write. So keep one environment per kind of project: for example, one for web projects that turns `user-kit-gamedev` off, one for games that turns `user-kit-web` off, and one for CLI projects that turns both off. When Claude sets up a project on a [factory](#set-up-a-factory), it proposes this script change itself, from the packs the repository's `PROJECTS.md` names.
+Threads in a Claude project ignore the repository's `enabledPlugins` (seen with Claude Code 2.1.357) but follow user settings, which the cloud environment's setup script can write. So keep one environment per kind of project: for example, one for web projects that turns `user-kit-gamedev` off, one for games that turns `user-kit-web` off, and one for CLI projects that turns both off. When Claude sets up a project on a [factory](#set-up-a-factory), it proposes this change itself and you approve it, so skip the steps below.
 
 Create the environment from the environment menu at [claude.ai/code](https://claude.ai/code). Copy the network access, environment variables and setup script of the one the project uses now, and save any network secrets again. In the script, delete the `claude plugin install` line of each pack you are turning off, then add this at the end, listing those packs:
 
@@ -194,23 +194,15 @@ claude plugin install pr-steward@user-kit --scope user
 
 ### Claude Code cloud sessions
 
-A cloud session starts from a fresh container and cannot see your local checkout. Add these lines to the environment's setup script:
-
-```sh
-claude plugin marketplace add ntucker/user-kit
-claude plugin install user-kit@user-kit --scope user
-claude plugin install user-kit-web@user-kit --scope user   # each pack the project needs; to turn one off, see "Skill packs" above
-```
-
-For a factory project, install `factory@user-kit` instead of `user-kit@user-kit`, which brings `user-kit` with it, and only the packs that the repository's `PROJECTS.md` names. Also [turn the other packs off](#turn-a-pack-off-in-a-claude-projects-cloud-threads): a pack on your claude.ai account loads even when the script doesn't install it.
-
-Threads in a Claude project [load the plugins on your claude.ai account](https://code.claude.com/docs/en/claude-projects#get-skills-plugins-connectors-and-tools-into-threads), so add them there too. In a factory project without them, threads had no work queue, and skill `factory:create-factory` did not load. You do this once for all your projects:
+Cloud sessions, a Claude project's threads included, [load the plugins on your claude.ai account](https://code.claude.com/docs/en/claude-projects#get-skills-plugins-connectors-and-tools-into-threads). You add them once for all your projects:
 
 1. Open [claude.ai/customize](https://claude.ai/customize), or select **Customize** in the Claude app's left sidebar. Then open the **Plugins** tab.
 2. Select **Add**, then **Add marketplace**, then **Add from a repository**. Enter `ntucker/user-kit`.
-3. From that marketplace, install `user-kit`, each pack the project needs, and for a factory project `factory`. Claude's public directory has a different plugin that is also called Factory.
+3. From that marketplace, install `user-kit`, the pack for each kind of project you work on, and for a [factory](#set-up-a-factory) `factory`. Claude's public directory has a different plugin that is also called Factory.
 
-A plugin marked "Installed locally" is only on that computer, so threads don't get it.
+A plugin marked "Installed locally" is only on that computer, so cloud sessions don't get it.
+
+Don't also install the plugins in a cloud environment's setup script. That copy loads instead of your account's, and [a cached environment](https://code.claude.com/docs/en/cloud-environments#environment-caching) can keep it for days after an update. Your account's copies update by themselves.
 
 ### Suggest it to everyone working in a repo
 

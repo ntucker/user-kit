@@ -15,8 +15,8 @@
     "file": {
       "type": "string",
       "title": "Queue file",
-      "description": "The queue's JSON file, absolute or relative to the working directory",
-      "default": "work-queue.json"
+      "description": "The queue's JSON file, absolute or relative to the working directory. Empty for the shared one in a Claude project's cloud threads, and work-queue.json elsewhere",
+      "default": ""
     },
     "markdown": {
       "type": "string",
