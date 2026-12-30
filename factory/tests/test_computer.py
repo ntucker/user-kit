@@ -633,22 +633,26 @@ open({str(noted)!r}, "w").write(str(left))
     @unittest.skipUnless(os.name == "nt", "elsewhere a process group says what belongs to a job")
     def test_an_id_that_another_program_has_by_now_is_left_alone(self):
         computer = self.installed()
-        born = {17: 50, 18: 60, 19: 40}  # 19 names a parent that is younger than itself
-        with mock.patch.object(computer, "processes", return_value={17: (1, "a"), 18: (17, "b"), 19: (17, "c")}):
-            with mock.patch.object(computer, "started", side_effect=lambda pid, ended=False: born[pid]):
-                self.assertEqual(computer.tree({17: 10}), {})
-                self.assertEqual(computer.tree({17: 50}), {17: 50, 18: 60})
-                # 18 goes to another program between two looks
-                with mock.patch.object(computer, "processes", side_effect=[{17: (1, "a"), 18: (17, "b")}, {17: (1, "a"), 18: (42, "c")}]):
-                    self.assertEqual(computer.tree({17: 50}), {17: 50})
-                # and so does 17, the command itself
+        # each look: a process, its parent and its start time. The command is 17, which started at 50
+        still = {17: (1, 50), 18: (17, 60), 19: (18, 70), 20: (17, 40)}  # 20 is older than the parent it names
+        for before, after, ours in (
+            (still, still, {17: 50, 18: 60, 19: 70}),
+            ({17: (1, 90), 18: (17, 95)}, {17: (1, 90), 18: (17, 95)}, {}),  # 17 is another program's by now
+            (still, {17: (1, 90), 18: (17, 60)}, {}),  # it became that between the looks
+            (still, {17: (1, 50), 18: (42, 80)}, {17: 50}),  # 18 went to another program
+            ({17: (1, 50), 18: (42, 60), 19: (18, 70)}, {17: (1, 50), 18: (17, 80), 19: (18, 70)}, {17: 50}),  # 18 came from one, which had 19
+        ):
+            now = [before]
 
-                def look():
-                    born.update({17: 55})
-                    return {17: (42, "d"), 18: (17, "e")}
+            def look(looks=iter((before, after)), now=now):
+                now[0] = next(looks)
+                return {pid: (parent, "x") for pid, (parent, _) in now[0].items()}
 
-                with mock.patch.object(computer, "processes", side_effect=look):
-                    self.assertEqual(computer.tree({17: 50}), {})
+            def started(pid, ended=False, now=now):
+                return now[0][pid][1] if pid in now[0] else None
+
+            with mock.patch.object(computer, "processes", side_effect=look), mock.patch.object(computer, "started", side_effect=started):
+                self.assertEqual(computer.tree({17: 50}), ours)
 
     def test_a_wait_that_is_cut_off_before_it_is_noted_takes_no_other_job_out(self):
         computer = self.installed()

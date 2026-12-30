@@ -249,10 +249,12 @@ if WINDOWS:
         """The processes `roots`, given with their start times, and what they started. Windows uses ids again, so
         a root counts only while its id is still its own, and a child only if it is younger than its parent."""
         born, listed = ages(), processes()
-        # after the look, so that the id was its own all through it
-        found = {pid: first for pid, first in roots.items() if first and started(pid, ended=True) == first}
+        found = {pid: first for pid, first in roots.items() if first}
         todo = list(found)
         for parent in todo:
+            if started(parent, ended=True) != found[parent]:  # asked after the look, so the id was its own all through it
+                del found[parent]
+                continue
             for pid, (above, _) in listed.items():
                 if above == parent and pid not in found and (born.get(pid) or 0) >= found[parent]:
                     found[pid] = born[pid]
@@ -260,7 +262,7 @@ if WINDOWS:
         return found
 
     def end_process(pid: int, born: int | None) -> None:
-        if handle := k32.OpenProcess(0x1001, False, pid):  # TERMINATE | QUERY_LIMITED_INFORMATION
+        if born and (handle := k32.OpenProcess(0x1001, False, pid)):  # TERMINATE | QUERY_LIMITED_INFORMATION
             if made(handle) == born:
                 k32.TerminateProcess(handle, 1)
             k32.CloseHandle(handle)
