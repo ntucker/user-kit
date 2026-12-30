@@ -806,8 +806,8 @@ class ComputerTest(unittest.TestCase):
     def program(self, name, *flags):
         path = Path(self.home) / name
         if not path.exists():
-            path.symlink_to("/usr/bin/tail")
-        process = subprocess.Popen([path, "-f", "/dev/null", *flags])
+            path.symlink_to(os.path.realpath(PY))
+        process = subprocess.Popen([path, "-c", "import time; time.sleep(60)", *flags])
         self.addCleanup(lambda: (process.kill(), process.wait()))
         return process
 
