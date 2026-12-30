@@ -64,7 +64,7 @@ Set in `/config` or settings.json `pluginConfigs["factory@<marketplace>"].option
 
 | Option | Default | What |
 | --- | --- | --- |
-| `file` | `work-queue.json` | The queue file, absolute or relative to the working directory |
+| `file` | the shared file in a Claude project's cloud threads, else `work-queue.json` | The queue file, absolute or relative to the working directory |
 | `markdown` | none | Also write a readable Markdown copy here after each change, for readers without the plugin |
 | `checkPrs` | `true` | Clear PR waits once `gh` reports them merged |
 | `archiveAfterDays` | `14` | Move done and dropped items to the archive this many days after they end (items with no end date count as old); `0` keeps them |
@@ -86,7 +86,7 @@ Claude Code's built-in tasks (TaskCreate, TaskList) track steps within a session
 
 Mods never load in a claude.ai project chat (see the root README), so the pane, status line, `/queue` and the `queue` tool don't show there. For a view of the queue in the chat, publish the file to an artifact page and keep it current from a thread or a scheduled task.
 
-In a cloud session, set `file` in the setup script's settings. Its default, `work-queue.json`, is looked up in the session's working directory.
+Cloud threads of a Claude project share the folder `/mnt/project-files`. Where that folder exists, the queue is `/mnt/project-files/work-queue/work-queue.json`, so a project needs no setting. Everywhere else the default is `work-queue.json` in the session's working directory. To share a queue there, set `file`.
 
 ## Develop
 

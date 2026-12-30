@@ -47,14 +47,12 @@ Beyond what every factory's `AGENTS.md` has, it carries the choices above that l
 
 In the repository's own copies, since the shared text fits an app:
 
-- `PROJECTS.md`, "This repository": the required checks are `Game` and `Cursor Bugbot`; the PR preview is none; `Tools/checks/` waits for the person besides autoland's paths; the resource computer, second reviewer and idea review have the answers from above. Add the line `- Game work and its review: read [Game process](.agents/projects/game.md).`
+- `PROJECTS.md`, "This repository": the required checks are `Game` and `Cursor Bugbot`; the skill pack is `user-kit-gamedev`; the websites are `*.blob.core.windows.net`, where GitHub keeps run artifacts, and any the game's own work needs; the PR preview is none; `Tools/checks/` waits for the person besides autoland's paths; the resource computer, second reviewer and idea review have the answers from above. Add the line `- Game work and its review: read [Game process](.agents/projects/game.md).`
 - `PROJECTS.md`, "PR descriptions": remove the line on visible UI changes.
-- `PROJECTS.md`, "Roles and models", and `.agents/projects/setup.md`, steps 4 and 5: the game pack, `user-kit-gamedev`, in place of the web pack.
 - `.agents/projects/setup.md`: before "Limited resources", which needs what it installs, add the step "Do Project setup in [Game process](game.md)", and number the steps again.
 - `Tools/checks/game.json`: how Unreal must be started for the game's tests.
 - `Tools/restore.py`, only when the game needs something that is not in git, such as a licensed plugin: makes it again. Every check runs it in the checkout, after deleting what git does not track. It must not write into the `Binaries`, `Intermediate` or `DerivedDataCache` beside a `.uproject` or `.uplugin` that git tracks: a clean keeps those.
 - `Tools/checks/guard.py`, only when that computer already has another guard, a script that makes heavy jobs wait for room: starts the checks' jobs through that guard, as the top of `Tools/checks/unreal.py` describes. Then `AGENTS.md` says how a heavy command and an editor start through that guard, which `.agents/projects/limited-resources.md` relies on, and the "Limited resources" step of `setup.md` loses its check of `computer status`.
-- `docs/contributing-with-claude.md`: the same pack in the setup script.
 
 ## In the pull request
 

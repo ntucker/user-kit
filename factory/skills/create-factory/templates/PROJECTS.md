@@ -19,6 +19,10 @@ project on this repo. Plain agent sessions follow `AGENTS.md` alone.
   also counts; `<head>` is 7 or more characters of the head SHA). `reviewing` means wait, and so
   does an `adversarial` comment that reads `CHANGE_THIS_PR`.
 
+- Skill packs: <the user-kit skill packs this repository's work uses: `user-kit-web` for web apps, `user-kit-gamedev` for games; or none>.
+
+- Websites: <the websites that cloud work needs, as exact host names, each with what it is for; a wildcard only where the names vary; no package registries or GitHub; or none>. Add one here in the PR that starts to need it, even if your environment already reaches it. If the network blocks one, do [Project setup](.agents/projects/setup.md), step 5.
+
 - PR preview: <the address of PR `<N>`'s preview, and how to tell it serves the head; or none>.
 
 - Waits for the person, besides the paths [Autoland](.agents/projects/autoland.md) lists: <scripts the deploy workflow runs, and any other path that decides what lands>.
@@ -39,7 +43,7 @@ project on this repo. Plain agent sessions follow `AGENTS.md` alone.
   - Sonnet: simple merge conflicts, the autoland review, and every check (test and lint runs, browser checks, device checks); judge what its results mean for the change. For a browser or device check, send Sonnet the change (the PR's head and description), not steps: it picks the steps to try, decides whether each passed, and reports each with what it saw; report its verdicts unchanged. A device check's Sonnet is a Remote Control session (`start_remote_control` with `model: "sonnet"`), since a subagent can't reach the device.
 - Brainstorming with the person (a name, a look): its own thread, on the strongest model at low effort unless the person says otherwise. Nothing goes into code until the person approves a choice in their own words; then the same thread implements it.
 - The coordinator keeps a worker on all ready work ("Follow-ups"), unless the person set a cap or token budget in project memory, for the window they named.
-- Workers rely on the skills (Skill tool) and workflows (Workflow tool) of the factory and user-kit plugins, named `factory:<name>` and `user-kit:<name>`, and of user-kit's web pack, `user-kit-web:<name>`. Claude Code disables a plugin whose dependency is missing without saying so in the session, so at the start of every session, coordinator included, confirm the factory and user-kit skills are listed, and in a worker the web pack's too unless its `~/.claude/settings.json` turns it off. If one is missing, run `claude plugin list` for the reason and tell the person in your first reply, naming the fix: [Project setup](.agents/projects/setup.md), step 4. Then use the fallback the step gives, or pause that step when there is none.
+- Claude Code disables a plugin whose dependency is missing without saying so. So at the start of every session, coordinator included, confirm that the `factory:` and `user-kit:` skills are listed, and in a worker also those of the skill packs "This repository" names. If a plugin's are missing, run `claude plugin list` for the reason and tell the person in your first reply, naming the fix: [Project setup](.agents/projects/setup.md), step 4. Then use the fallback of the step that needs them, or pause that step when it has none.
 
 ## PR lifecycle
 
@@ -73,7 +77,7 @@ Handed-on work goes to exactly one place:
 - Work on the repository outside the project: an issue on it, after searching for a duplicate.
 - Work for another repo that this one doesn't need, or any other write outside this repo and your PR: a queue item holding the draft and waiting on the person's decision.
 
-The queue is `/mnt/project-files/work-queue/work-queue.json`, shared by every session; change it only through the `queue` tool. If the tool's description names a bare `work-queue.json`, it would use a private file: `ln -sfn` the shared file into each directory you call it from, and tell the coordinator ([Project setup](.agents/projects/setup.md), step 5).
+The queue is `/mnt/project-files/work-queue/work-queue.json`, shared by every session; change it only through the `queue` tool. If its description names another file, don't use it: tell the coordinator ([Project setup](.agents/projects/setup.md), step 4), or from a session on the person's computer, its thread.
 
 - Add: a self-contained brief, its source (the review comment's URL, else the PR), waits and priority. Name each item (number and title) in your reply. Once a plan is approved, its author queues one item per unbuilt piece.
 - Take: the coordinator has no `queue` tool and only reads the file. It starts every ready item (`queued`, and each wait cleared: PR merged, item ended, an event's date reached or the event removed, decision removed), in the file's `order`, then priority, then age, naming the item in the brief. With none ready, it starts one worker at a time on the repository's oldest open issue no item links; that worker queues it.

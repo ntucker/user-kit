@@ -53,6 +53,11 @@ const FINISH = { done: 'done', drop: 'dropped' } as const;
 
 const DEFAULT_ARCHIVE_DAYS = 14;
 
+/** The folder every cloud thread of a Claude project shares; other sessions don't have it */
+const PROJECT_FILES = '/mnt/project-files';
+const PROJECT_QUEUE = `${PROJECT_FILES}/work-queue/work-queue.json`;
+const LOCAL_QUEUE = 'work-queue.json';
+
 type Options = {
   file: string;
   markdown: string;
@@ -62,7 +67,7 @@ type Options = {
 };
 
 let options: Options = {
-  file: 'work-queue.json',
+  file: LOCAL_QUEUE,
   markdown: '',
   checkPrs: true,
   archive: '',
@@ -101,11 +106,17 @@ async function mtimeOf($: EngineInterface): Promise<number | undefined> {
 const readIfExists = async ($: EngineInterface, path: string) =>
   (await $.fs.exists(path)) ? $.fs.read(path) : undefined;
 
+/** Without a `file` option: the project's shared queue where its folder is, else one in the working directory */
+async function chooseFile($: EngineInterface) {
+  options.file ||= (await $.fs.exists(PROJECT_FILES)) ? PROJECT_QUEUE : LOCAL_QUEUE;
+}
+
 /** The file as a snapshot, with the text it was read from; a failed read is an error snapshot */
 async function load($: EngineInterface): Promise<{ snapshot: QueueSnapshot; text?: string }> {
   let mtimeMs: number | undefined;
   let text: string;
   try {
+    await chooseFile($);
     mtimeMs = await mtimeOf($);
     if (mtimeMs === undefined) return { snapshot: { kind: 'missing' } };
     text = await $.fs.read(options.file);
@@ -328,6 +339,7 @@ export const register: Register = (on, rawOptions) => {
   options = { ...raw, archiveAfterDays: Number.isFinite(days) && days >= 0 ? days : DEFAULT_ARCHIVE_DAYS };
 
   on('session.start', async ($, e, next) => {
+    await chooseFile($);
     await Promise.all([
       $.command.register({
         name: 'queue',

@@ -11,6 +11,20 @@ it once the required checks and the sign-off review pass. The agents follow
 - Connect your GitHub account to Claude: [Connect GitHub](https://claude.ai/connect-github).
 - Install the [Claude GitHub App](https://github.com/apps/claude/installations/select_target) on
   the repository you will push to. If you contribute through a fork, install it on your fork.
+- Add the user-kit marketplace and its plugins to your Claude account. You do this once, for all
+  your projects:
+
+  1. Open [claude.ai/customize](https://claude.ai/customize), or select Customize in the Claude
+     app's left sidebar. Then open the Plugins tab.
+  2. Select Add, then Add marketplace, then Add from a repository. Enter `ntucker/user-kit`. Turn on
+     Sync automatically for it, or your plugins can go out of date.
+  3. From that marketplace, install `user-kit` and `factory`. Also install the skill pack for each kind
+     of project you work on: `user-kit-web` for web apps, `user-kit-gamedev` for games. Claude's
+     public directory has a different plugin that is also called Factory.
+
+  The project's cloud threads load the plugins from your account, so there is nothing to install in the
+  cloud environment. A plugin marked "Installed locally" is only on your computer, and those threads
+  don't get it.
 
 ## Set up the project
 
@@ -21,36 +35,25 @@ You do this once per project.
 
    ![The New project dialog with a repository added under Context](https://github.com/ntucker/user-kit/blob/main/factory/docs/images/new-project.png?raw=true)
 
-2. In the project, open the settings (the gear at the top of the chat), then Environment. Choose a
-   cloud environment, then select Edit.
-
-   ![Project settings, Environment, with a cloud environment chosen](https://github.com/ntucker/user-kit/blob/main/factory/docs/images/environment.png?raw=true)
-
-3. Open Setup script and add these lines:
-
-   ![The Edit cloud environment dialog with its Setup script entry](https://github.com/ntucker/user-kit/blob/main/factory/docs/images/edit-environment.png?raw=true)
-
-   ```sh
-   claude plugin marketplace add ntucker/user-kit
-   claude plugin install factory@user-kit --scope user
-   claude plugin install user-kit-web@user-kit --scope user
-   ```
-
-   They install the [factory plugin](https://github.com/ntucker/user-kit/tree/main/factory), which
-   the agents use, the user-kit plugin it depends on, and user-kit's web pack (React and Reactive
-   Data Client skills). If this project doesn't use the web pack, leave out its line and
-   [turn the pack off](https://github.com/ntucker/user-kit#turn-a-pack-off-in-a-claude-projects-cloud-threads)
-   in the same script. Every project that uses this cloud environment gets the same plugins.
-4. Send this in the project chat:
+2. Send this in the project chat:
 
    ```text
    Set up this project: read .agents/projects/setup.md from main in <owner>/<repo> and follow it.
+   If you can't read it, start one thread that follows it and sends you the steps only you can do.
    ```
 
-5. Answer the coordinator's questions about the project's goal and scope. The coordinator is the
+3. Answer the coordinator's questions about the project's goal and scope. The coordinator is the
    Claude that answers in the project chat.
-6. Paste the text the coordinator gives you into the settings, under General, "What do you want to
-   work on?". Add the block it gives you to the setup script.
+4. If the project's cloud environment needs a change, such as allowing a website or turning off a skill pack,
+   Claude proposes it on a card. Read the card before you approve it, because a setup script in it runs as
+   root. If it creates a new environment, select that one afterwards in the project's settings (the gear at
+   the top of the chat), under Environment. If Claude names something that only you can add, such as a secret
+   or a website that starts with `*.`, select Edit there and add it.
+
+   ![Project settings, Environment, with a cloud environment chosen](https://github.com/ntucker/user-kit/blob/main/factory/docs/images/environment.png?raw=true)
+
+5. If Claude gives you the project's instructions as text instead of saving them, paste them into the
+   settings, under General, Project instructions.
 
 ## Work in the project
 
