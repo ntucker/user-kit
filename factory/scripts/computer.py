@@ -179,8 +179,12 @@ if WINDOWS:
     query = ctypes.WinDLL("ntdll").NtQueryInformationProcess
     query.argtypes = [w.HANDLE, ctypes.c_int, w.LPVOID, w.ULONG, w.LPVOID]
 
-    def command_line(pid: int) -> str | None:
-        """What the process was started with; None when it can't be read."""
+    split = ctypes.WinDLL("shell32").CommandLineToArgvW
+    split.argtypes, split.restype = [w.LPCWSTR, ctypes.POINTER(ctypes.c_int)], ctypes.POINTER(w.LPWSTR)
+    k32.LocalFree.argtypes = [w.LPVOID]
+
+    def arguments(pid: int) -> list[str] | None:
+        """What the process was started with, after its name; None when it can't be read."""
         handle = k32.OpenProcess(0x1000, False, pid)  # QUERY_LIMITED_INFORMATION
         if not handle:
             return None
@@ -189,7 +193,14 @@ if WINDOWS:
             if query(handle, 60, found, len(found), None):  # ProcessCommandLineInformation
                 return None
             line = _Text.from_buffer(found)
-            return ctypes.wstring_at(line.text, line.bytes // 2) if line.text else ""
+            count = ctypes.c_int()
+            parts = split(ctypes.wstring_at(line.text, line.bytes // 2), ctypes.byref(count)) if line.bytes else None
+            if not parts:
+                return None
+            try:
+                return parts[1 : count.value]
+            finally:
+                k32.LocalFree(parts)
         finally:
             k32.CloseHandle(handle)
 
@@ -290,8 +301,15 @@ else:
                 return called if called.startswith(name) else name
         return name
 
-    def command_line(pid: int) -> str | None:
-        return subprocess.run(["ps", "-ww", "-o", "args=", "-p", str(pid)], capture_output=True, text=True).stdout.strip() or None
+    def arguments(pid: int) -> list[str] | None:
+        if Path("/proc/self/cmdline").exists():
+            try:
+                parts = Path(f"/proc/{pid}/cmdline").read_bytes().decode(errors="replace").split("\0")[:-1]
+            except OSError:
+                return None
+        else:  # an argument with spaces comes apart here
+            parts = subprocess.run(["ps", "-ww", "-o", "args=", "-p", str(pid)], capture_output=True, text=True).stdout.split()
+        return parts[1:] if parts else None
 
     def memory() -> tuple[int, int]:
         try:
@@ -367,10 +385,10 @@ def open_programs(conf: dict) -> list[dict]:
         rules = [rule for pattern, rule in conf["programs"].items() if fnmatch.fnmatch(name.lower(), pattern.lower())]
         if not rules:
             continue
-        line = command_line(pid)
-        if line is None and pid not in processes():
+        given = arguments(pid)
+        if given is None and pid not in processes():
             continue  # it closed meanwhile; another that can't be read may be the person's
-        holds = {rule["holds"] for rule in rules if line is None or not re.search(rf"""(^|[\s"']){re.escape(rule["unless"])}($|[\s"'])""", line, re.I)}
+        holds = {rule["holds"] for rule in rules if given is None or rule["unless"].lower() not in map(str.lower, given)}
         if holds:
             found.append({"program": name, "pid": pid, "holds": "jobs" if "jobs" in holds else "measure"})
     return found
@@ -876,6 +894,10 @@ def make_job(args: argparse.Namespace, conf: dict) -> dict:
     kind = kinds[args.kind]
     if min(args.memory_mib or 0, args.gpu_mib or 0) < 0:
         raise Refused("memory can't be negative")
+    takes = {*kind.get("takes", []), *args.takes}
+    for name in takes:
+        if name == "whole" or not re.fullmatch(r"[a-z][a-z0-9-]*", name):  # `blocked_by` has its own names beside these
+            raise Refused(f"a job can't take {name!r}: use a name of small letters, digits and -, other than whole")
     reclaim = None
     if args.reclaim:
         try:
@@ -891,7 +913,7 @@ def make_job(args: argparse.Namespace, conf: dict) -> dict:
     return {
         "kind": args.kind,
         "item": args.item,
-        "takes": sorted({*kind.get("takes", []), *args.takes}),
+        "takes": sorted(takes),
         "whole": kind.get("whole", False),
         "memoryMiB": kind.get("memoryMiB", 0) if args.memory_mib is None else args.memory_mib,
         "gpuMiB": kind.get("gpuMiB", 0) if args.gpu_mib is None else args.gpu_mib,
@@ -966,8 +988,9 @@ def wait_turn(job: dict, limit: float | None, runner: dict) -> dict:
                 raise Refused(f"{job['item']} was released, or its session ended, while its {job['kind']} waited")
             if not alive(runner):
                 raise Refused(f"process {runner['pid']} ended while its {job['kind']} waited")
-            skipped, (timed, inside) = (timed, inside), around(queued, now)
-            if skipped[0] and not timed or skipped[1] and not inside:
+            was_timed, was_inside = timed, inside
+            timed, inside = around(queued, now)
+            if was_timed and not timed or was_inside and not inside:
                 continue  # it ended: look again, now also at what was left out
             if until and playing:
                 until += time.time() - looked  # a person may play for hours, which is no reason to give up
@@ -1034,9 +1057,9 @@ def end(number: int, only: str | None) -> None:
     """End a job that `begin` started, or give back one thing that a running job took. Harmless when repeated."""
     with state() as now:
         job = next((j for j in now["jobs"] if j["ticket"] == number), None)
-        if job and only:
+        if job and only is not None:
             job["takes"] = [name for name in job["takes"] if name != only]
-    if not job or only:
+    if not job or only is not None:
         return
     if not job.get("begun"):
         raise Refused(f"job {number} is a command of `run`: it ends with that")
@@ -1234,8 +1257,8 @@ def setup(yes: bool, types: list[str], programs: dict[str, dict]) -> None:
             theirs = installed.exists() and re.search(r"^VERSION = (\d+)", installed.read_text(encoding="utf-8"), re.M)
             if theirs and int(theirs[1]) > VERSION:
                 raise Refused(f"{installed} is version {theirs[1]}, newer than this copy ({VERSION}): update the plugin")
-            if theirs and int(theirs[1]) < 3 and (now["queue"] or now["waiting"]):
-                raise Refused("a command of version 2 still waits for its turn, and could end a script that began a job: run setup again once `computer status` shows nothing waiting")
+            if theirs and int(theirs[1]) < 3 and (now["queue"] or now["waiting"] or now["jobs"]):
+                raise Refused("a command of version 2 still runs or waits, and doesn't know about scripts that begin a job: start none, and run setup again once `computer status` shows none")
             replace(installed, Path(__file__).read_text(encoding="utf-8"))
         # the interpreter by its full path: `python` in another shell can be a different version
         replace(HOME / "computer.cmd", f'@"{sys.executable}" "%~dp0computer.py" %*\r\n')

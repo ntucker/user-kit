@@ -27,8 +27,6 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v6
-      # version 2, for the test of an update while its commands still wait
-      - run: git fetch --depth 1 origin 42a2b2e8ab84e0b042429066d29dcc3585e84d6e
       - uses: actions/setup-python@v6
         with:
           python-version: ${{ matrix.python }}

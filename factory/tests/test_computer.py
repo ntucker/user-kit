@@ -606,23 +606,6 @@ class ComputerTest(unittest.TestCase):
         (self.home / "state.json").write_text('{"next": 7, "places": [], "waiting": [], "jobs": [], "queue": []}')
         self.assertEqual(self.job("picture", "pass", "--memory-mib", 1, "--gpu-mib", 1).wait(timeout=10), 0)
 
-    def test_a_command_that_an_older_copy_started_still_takes_turns(self):
-        old = subprocess.run(["git", "show", "42a2b2e:factory/scripts/computer.py"], cwd=SOURCE.parent, capture_output=True, text=True)
-        if old.returncode:
-            self.skipTest("a shallow checkout lacks version 2")
-        current = (self.home / "computer.py").read_text(encoding="utf-8")
-        script = self.session()
-        ticket = self.begin("package", script).communicate(timeout=10)[0].strip()
-        (self.home / "computer.py").write_text(old.stdout, encoding="utf-8")
-        waiting = [self.job(kind, "pass") for kind in ("compile", "package")]
-        self.until(lambda: len(self.state()["queue"]) == 2)
-        (self.home / "computer.py").write_text(current, encoding="utf-8")
-        self.call("end", ticket, "--only", "compiler")
-        self.assertEqual(waiting[0].wait(timeout=10), 0)
-        self.assertIsNone(waiting[1].poll())
-        self.call("end", ticket)
-        self.assertEqual(waiting[1].wait(timeout=10), 0)
-
     def test_a_command_that_runs_too_long_is_ended(self):
         self.job("compile", "import time; time.sleep(1.5)")
         self.until(lambda: len(self.state()["jobs"]) == 1)
@@ -810,7 +793,7 @@ class ComputerTest(unittest.TestCase):
         computer = self.installed()
         self.configure(programs={"MyGame*": {"unless": "-unattended", "holds": "jobs"}, "MyEditor*": {"unless": "-unattended", "holds": "measure"}})
         code = "import time; time.sleep(60)"
-        processes = [subprocess.Popen([PY, "-c", code, *flags]) for flags in ([], ["-size=1", "-Unattended"], ["-unattendedly"])]
+        processes = [subprocess.Popen([PY, "-c", code, *flags]) for flags in ([], ["-size=1", "-Unattended"], ["-unattendedly", "-label=-unattended", "a -unattended b"])]
         for each in processes:
             self.addCleanup(lambda each=each: (each.kill(), each.wait()))
         person, script, other = (each.pid for each in processes)
@@ -824,7 +807,7 @@ class ComputerTest(unittest.TestCase):
         self.assertEqual(look({person: "MyEditor.exe", script: "MyEditor.exe", other: "Other.exe"}), [(person, "measure")])
         processes[0].kill(), processes[0].wait()
         self.assertEqual(look({person: "MyGame.exe"}, later={}), [])
-        with mock.patch.object(computer, "command_line", return_value=None), mock.patch.object(computer, "started", return_value=None):
+        with mock.patch.object(computer, "arguments", return_value=None), mock.patch.object(computer, "started", return_value=None):
             self.assertEqual(look({script: "MyGame.exe"}), [(script, "jobs")], "it may be the person's")
         for rules in (("My*", "measure"), ("MyG*", "jobs")), (("MyG*", "jobs"), ("My*", "measure")):
             self.configure(programs={name: {"unless": "-unattended", "holds": holds} for name, holds in rules})
@@ -902,6 +885,13 @@ class ComputerTest(unittest.TestCase):
         self.assertIsNone(measure.poll())
         self.assertIn("a person has", self.job("measure", "pass", "--wait-minutes", 0.01).communicate(timeout=10)[1])
 
+    def test_a_job_takes_only_plain_names(self):
+        for name in ("whole", "memoryMiB", "person?", ""):
+            self.assertIn("can't take", self.call("run", "--kind", "other", f"--takes={name}", "--", PY, "-c", "pass", code=2))
+        ticket = self.begin("package", self.session()).communicate(timeout=10)[0].strip()
+        self.call("end", ticket, "--only=")
+        self.assertEqual([j["takes"] for j in self.state()["jobs"]], [["compiler", "packager"]])
+
     def test_a_turn_needs_a_real_process(self):
         self.assertIn("not running", self.call("begin", "--kind", "other", "--process", 0, code=2))
 
@@ -937,17 +927,20 @@ class ComputerTest(unittest.TestCase):
         self.assertFalse(json.loads((self.home / "computer.json").read_text())["watchGpu"])
         self.assertIn("use the installed copy", subprocess.run([PY, SOURCE, "status"], env=self.env, capture_output=True, text=True).stderr)
 
-    def test_no_update_while_a_command_waits_that_could_end_a_script(self):
+    def test_no_update_while_a_command_of_version_2_runs_or_waits(self):
         setup = lambda: subprocess.run([PY, SOURCE, "setup", "--yes"], env=self.env, capture_output=True, text=True)  # noqa: E731
         installed = self.home / "computer.py"
         installed.write_text(re.sub(r"^VERSION = \d+", "VERSION = 2", installed.read_text(encoding="utf-8"), flags=re.M), encoding="utf-8")
         self.assertIn("go ahead", self.gate("g/1", "phone", self.session()).communicate(timeout=10)[0])
         waits = self.gate("g/2", "phone", self.session())
         self.until(lambda: self.state()["waiting"])
-        self.assertIn("still waits", setup().stderr)
+        self.assertIn("still runs or waits", setup().stderr)
         self.assertIn("VERSION = 2", installed.read_text(encoding="utf-8"))
         self.call("release", "g/1")
         waits.communicate(timeout=30)
+        ticket = self.begin("other", self.session()).communicate(timeout=10)[0].strip()
+        self.assertIn("still runs or waits", setup().stderr)
+        self.call("end", ticket)
         self.assertEqual(setup().returncode, 0)
 
     def test_the_installed_command_runs_by_its_own_name(self):
