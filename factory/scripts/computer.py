@@ -249,7 +249,7 @@ if WINDOWS:
         """The processes `roots`, given with their start times, and what they started. Windows uses ids again, so
         a root counts only while its id is still its own, and a child only if it is younger than its parent."""
         born, listed = ages(), processes()
-        found = {pid: first for pid, first in roots.items() if first}
+        found = {pid: first for pid, first in roots.items() if first and started(pid, ended=True) == first}
         todo = list(found)
         for parent in todo:
             if started(parent, ended=True) != found[parent]:  # asked after the look, so the id was its own all through it
@@ -1333,7 +1333,7 @@ def main(argv: list[str]) -> int:
         each.add_argument("--item", help="<project>/<item number>, when the job belongs to one")
         each.add_argument("--memory-mib", type=int, help="its peak, when it differs from the kind's")
         each.add_argument("--gpu-mib", type=int, help="its peak, when it differs from the kind's")
-        each.add_argument("--takes", action="append", default=[], metavar="NAME", help="something that only one job has at a time, beside what the kind takes: `compiler`, or any name of small letters, digits and - that your jobs agree on, such as `desktop`")
+        each.add_argument("--takes", action="append", default=[], metavar="NAME", help="something that only one job has at a time, beside what the kind takes: `compiler`, or any name that your jobs agree on, such as `desktop`: small letters, digits and -, a letter first, and not `whole`")
         each.add_argument("--reclaim", help="for a job that can close early: a command, as a JSON list or @<file with that list>, that closes it if it is unused and exits 0 if so")
         each.add_argument("--session-pid", type=int)
         each.add_argument("--wait-minutes", type=float, help=f"give up, with exit code {GAVE_UP}, if it could not start by then")

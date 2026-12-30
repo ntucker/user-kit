@@ -67,7 +67,7 @@ Jobs run side by side as long as memory and GPU memory allow. How busy the proce
 
 | Option of `run` | What it does |
 | --- | --- |
-| `--takes desktop` | Takes turns with other jobs that name the same thing. Example: two games that each show a window. `--takes compiler` waits for compiles too. A name has small letters, digits and `-` |
+| `--takes desktop` | Takes turns with other jobs that name the same thing. Example: two games that each show a window. `--takes compiler` waits for compiles too. A name has small letters, digits and `-`, and starts with a letter. `whole` is not free |
 | `--minutes 30` | Ends the command, with exit code 124, if it runs longer. The wait to start does not count |
 | `--wait-minutes 30` | Gives up, with exit code 75, if the job could not start by then. Time in which a person plays does not count. A job that can start at its first look always does. A `measure` gives up after 60 minutes |
 | `--alone` | Exits with 76 if someone used the computer during a `measure`, and says so if that could not be told |

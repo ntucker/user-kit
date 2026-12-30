@@ -637,6 +637,7 @@ open({str(noted)!r}, "w").write(str(left))
         still = {17: (1, 50), 18: (17, 60), 19: (18, 70), 20: (17, 40)}  # 20 is older than the parent it names
         for before, after, ours in (
             (still, still, {17: 50, 18: 60, 19: 70}),
+            ({17: (1, 50), 16: (17, 60)}, {17: (1, 50), 16: (17, 60)}, {17: 50, 16: 60}),  # 16 ended, and the command got it again
             ({17: (1, 90), 18: (17, 95)}, {17: (1, 90), 18: (17, 95)}, {}),  # 17 is another program's by now
             (still, {17: (1, 90), 18: (17, 60)}, {}),  # it became that between the looks
             (still, {17: (1, 50), 18: (42, 80)}, {17: 50}),  # 18 went to another program
@@ -652,7 +653,7 @@ open({str(noted)!r}, "w").write(str(left))
                 return now[0][pid][1] if pid in now[0] else None
 
             with mock.patch.object(computer, "processes", side_effect=look), mock.patch.object(computer, "started", side_effect=started):
-                self.assertEqual(computer.tree({17: 50}), ours)
+                self.assertEqual(computer.tree({17: 50, 16: 55}), ours)
 
     def test_a_wait_that_is_cut_off_before_it_is_noted_takes_no_other_job_out(self):
         computer = self.installed()
