@@ -1,8 +1,9 @@
 # Project setup
 
 Run once, when a new Claude project starts working on this repository. The coordinator follows these
-steps; workers don't. If it can't read this repository, it starts one thread that does them and sends it
-what only the coordinator can do, such as saving the project's instructions.
+steps; workers don't. The exception is a thread that a coordinator without access to this repository starts
+for them: it does the steps, and sends the coordinator what only it can do, such as saving the project's
+instructions.
 
 ## 1. Learn the project
 

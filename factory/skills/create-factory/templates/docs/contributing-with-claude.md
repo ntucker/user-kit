@@ -56,6 +56,7 @@ You do this once per project.
 
    ```text
    Set up this project: read .agents/projects/setup.md from main in <owner>/<repo> and follow it.
+   If you can't read it, start one thread that follows it and sends you the steps only you can do.
    ```
 
 5. Answer the coordinator's questions about the project's goal and scope. The coordinator is the
