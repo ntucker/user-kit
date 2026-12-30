@@ -60,9 +60,9 @@ fallback for it ("PR lifecycle", step 6).
 
 The environment's network must also reach every host under "Websites" in `PROJECTS.md` on `main`, and the PR
 preview's site, which the autoland review opens. Request each host in the worker. An error page from the site
-itself still means that the network reaches it. A wildcard counts as reached only when `get_environment` lists
-it or shows unrestricted network access; without that tool, ask the person to look in Project settings,
-Environment. For any that isn't reached, do step 5.
+itself still means that the network reaches it. A wildcard counts as reached if the environment lists it or
+allows every website. `get_environment` shows that; without that tool, the person looks in Project settings,
+Environment, and their answer counts. For any that isn't reached, do step 5.
 
 Save any worker cap or budget the person sets to project memory.
 
@@ -103,7 +103,7 @@ worker makes the change; the person only approves it:
    website from step 4, with `create_environment`. The person selects a new one in Project settings,
    Environment. Both tools take exact host names only, so ask the person to add a wildcard there.
 4. When the person has done their part, do step 4's check again in a new worker, with every
-   website you added.
+   website that you or the person added.
 
 If the worker has no such tools, the person makes the same change in Project settings, Environment: give
 them the script and the websites.
