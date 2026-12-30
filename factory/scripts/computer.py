@@ -875,8 +875,12 @@ def make_job(args: argparse.Namespace, conf: dict) -> dict:
         raise Refused("memory can't be negative")
     reclaim = None
     if args.reclaim:
-        with contextlib.suppress(ValueError, OSError):
+        try:
             reclaim = json.loads(Path(args.reclaim[1:]).read_text(encoding="utf-8-sig") if args.reclaim[0] == "@" else args.reclaim)
+        except OSError as error:
+            raise Refused(f"can't read the --reclaim file: {error}")
+        except ValueError:
+            pass
         if not (isinstance(reclaim, list) and reclaim and all(isinstance(part, str) for part in reclaim)):
             raise Refused("--reclaim takes a command as a JSON list of strings, or @<file> with that list")
     elif kind.get("staysOpen"):

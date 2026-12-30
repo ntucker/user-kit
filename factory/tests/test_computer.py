@@ -778,8 +778,10 @@ class ComputerTest(unittest.TestCase):
         script, gone, asked = self.session(), self.session(), Path(self.home) / "asked"
         self.assertIn("--reclaim", self.call("begin", "--kind", "editor", "--process", script.pid, code=2))
         command = Path(self.home) / "reclaim.json"
+        begin = "begin", "--kind", "editor", "--process", script.pid, "--session-pid", gone.pid, "--reclaim", f"@{command}"
+        self.assertIn("can't read", self.call(*begin, code=2))
         command.write_text(json.dumps([PY, "-c", f"import os; open({str(asked)!r},'a').write(os.environ['COMPUTER_RECLAIM'])"]))
-        self.call("begin", "--kind", "editor", "--process", script.pid, "--session-pid", gone.pid, "--reclaim", f"@{command}")
+        self.call(*begin)
         gone.kill(), gone.wait()
         self.call("status")
         time.sleep(1.5)
