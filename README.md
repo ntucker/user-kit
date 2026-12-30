@@ -197,12 +197,12 @@ claude plugin install pr-steward@user-kit --scope user
 Cloud sessions, a Claude project's threads included, [load the plugins on your claude.ai account](https://code.claude.com/docs/en/claude-projects#get-skills-plugins-connectors-and-tools-into-threads). You add them once for all your projects:
 
 1. Open [claude.ai/customize](https://claude.ai/customize), or select **Customize** in the Claude app's left sidebar. Then open the **Plugins** tab.
-2. Select **Add**, then **Add marketplace**, then **Add from a repository**. Enter `ntucker/user-kit`.
+2. Select **Add**, then **Add marketplace**, then **Add from a repository**. Enter `ntucker/user-kit`. Turn on **Sync automatically** for it.
 3. From that marketplace, install `user-kit`, the pack for each kind of project you work on, and for a [factory](#set-up-a-factory) `factory`. Claude's public directory has a different plugin that is also called Factory.
 
 A plugin marked "Installed locally" is only on that computer, so cloud sessions don't get it.
 
-Don't also install the plugins in a cloud environment's setup script. That copy loads instead of your account's, and [a cached environment](https://code.claude.com/docs/en/cloud-environments#environment-caching) can keep it for days after an update. Your account's copies update by themselves.
+Don't also install the plugins in a cloud environment's setup script. That copy loads instead of your account's, and [a cached environment](https://code.claude.com/docs/en/cloud-environments#environment-caching) can keep it for days after an update. With **Sync automatically** on, your account's copies update by themselves.
 
 ### Suggest it to everyone working in a repo
 

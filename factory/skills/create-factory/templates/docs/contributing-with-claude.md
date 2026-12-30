@@ -16,7 +16,8 @@ it once the required checks and the sign-off review pass. The agents follow
 
   1. Open [claude.ai/customize](https://claude.ai/customize), or select Customize in the Claude
      app's left sidebar. Then open the Plugins tab.
-  2. Select Add, then Add marketplace, then Add from a repository. Enter `ntucker/user-kit`.
+  2. Select Add, then Add marketplace, then Add from a repository. Enter `ntucker/user-kit`. Turn on
+     Sync automatically for it, or your plugins can go out of date.
   3. From that marketplace, install `user-kit` and `factory`. Also install the skill pack for each kind
      of project you work on: `user-kit-web` for web apps, `user-kit-gamedev` for games. Claude's
      public directory has a different plugin that is also called Factory.
@@ -46,8 +47,8 @@ You do this once per project.
 4. If the project's cloud environment needs a change, such as allowing a website or turning off a skill pack,
    Claude proposes it on a card. Read the card before you approve it, because a setup script in it runs as
    root. If it creates a new environment, select that one afterwards in the project's settings (the gear at
-   the top of the chat), under Environment. If Claude asks you to allow a website that starts with `*.`, add
-   it there too.
+   the top of the chat), under Environment. If Claude names something that only you can add, such as a secret
+   or a website that starts with `*.`, select Edit there and add it.
 
    ![Project settings, Environment, with a cloud environment chosen](https://github.com/ntucker/user-kit/blob/main/factory/docs/images/environment.png?raw=true)
 

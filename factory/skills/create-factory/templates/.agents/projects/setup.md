@@ -55,17 +55,22 @@ Start a worker to check, since the project chat doesn't load all of this:
   every website: see `get_environment`, or ask the person.
 
 If a plugin has no `@synced` copy, the person adds it as "Before you start" in
-`docs/contributing-with-claude.md` says; then check in a new worker. For anything else, do step 5.
+`docs/contributing-with-claude.md` says; then check in a new worker. If the `queue` tool names another file
+though the setup script neither sets one nor installs factory, the account's copies are out of date: at
+claude.ai/customize/plugins, the person selects Check for updates for the marketplace and turns on Sync
+automatically. For anything else, do step 5.
 
 ## 5. Fix the cloud environment
 
-Only when step 4 or `PROJECTS.md` sends you here. A worker makes the change, and the person approves it:
+Only when step 4 or `PROJECTS.md` sends you here. A worker makes the change, and the person approves it.
+Attach the person's message that asked for the setup or the work, because the environment tools are only for
+what the person asked:
 
 1. Ask the person whether another project uses this environment, since it gets the change too. Make a new
    environment instead if one needs a different set of packs or must not reach the added websites, or if this
    is the Default environment.
 2. Collect the blocked websites, one that only your PR lists included. A new environment also needs all of
-   step 4's.
+   step 4's, and whatever else this project uses of the current one: websites, variables, network secrets.
 3. For a plugin or queue problem, or a new environment, also change the setup script that `get_environment`
    shows, once every plugin the project needs has its `@synced` copy. Then run it once in the worker.
    - Remove what installs user-kit's plugins, sets the queue's `file`, or turns off a pack `PROJECTS.md` names.
@@ -74,8 +79,9 @@ Only when step 4 or `PROJECTS.md` sends you here. A worker makes the change, and
      repository's own `enabledPlugins` has no effect in cloud workers.
    - Keep everything else.
 4. Propose it all at once with `update_environment` or `create_environment`, and say what each website is for.
-   In Project settings, Environment, the person selects a new environment and adds any wildcard, which these
-   tools don't take. Without the tools, give the person the finished change to make there.
+   In Project settings, Environment, the person selects a new environment and adds what you can't: a
+   wildcard, a secret, a variable whose value you don't know. Without the tools, give the person the finished
+   change to make there.
 5. Once the person has done their part, do step 4's check again in a new worker, with every website from 2
    too.
 
