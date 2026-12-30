@@ -51,8 +51,7 @@ start (these don't load in the project chat):
   another file, the environment's setup script sets that one: do step 5.
 - No skill of another `user-kit-` pack. If there is one, do step 5.
 - No `@user-kit` copy of a plugin in `claude plugin list`. The environment's setup script installs those.
-  They load instead of the account's copies and can be days older. Once the account has the plugins, do
-  step 5 for them too.
+  They load instead of the account's copies and can be days older: do step 5.
 
 For a plugin with no `@synced` copy in that list, give the person the steps under "Before you start" in
 `docs/contributing-with-claude.md`; plugins installed on their computer don't count. Then check again in
@@ -66,17 +65,20 @@ Save any worker cap or budget the person sets to project memory.
 
 ## 5. Fix the cloud environment
 
-Only when step 4 sends you here. A pack on the person's account loads in every project. Cloud workers
-ignore the repository's `enabledPlugins`, so the environment's setup script turns the pack off. The worker
-makes the change; the person only approves it:
+Only when step 4 sends you here, and only once `claude plugin list` shows a `@synced` copy of every plugin
+the project needs. A pack on the person's account loads in every project. Cloud workers ignore the
+repository's `enabledPlugins`, so the environment's setup script turns the pack off. The worker makes the
+change; the person only approves it:
 
-1. Every project on the environment gets the change. Before you turn a pack on or off, ask the person
-   whether another project on it needs that pack as it is now. If one does, or it is the Default
-   environment, make a new environment for this project instead.
-2. Read the script with the `get_environment` tool. Remove only what installs user-kit's plugins, turns one
-   of its packs off, or sets the queue's `file`. Keep the rest, and move the queue's other options from
-   `factory@user-kit` to `factory@synced`, since options apply only to the copy that loads. For another
-   pack, add this at the end, with every pack to turn off in `off`:
+1. Ask the person whether another project uses this environment, since it gets the change too. If one
+   needs other packs than this project, or this is the Default environment, make a new environment for
+   this project instead.
+2. Read the script with the `get_environment` tool and write the new one. It keeps everything else, and:
+   - It installs none of user-kit's plugins.
+   - It doesn't set the queue's `file`. The queue's other options are under `factory@synced`, since options
+     apply only to the copy that loads.
+   - It turns off every `user-kit-` pack on the person's account that `PROJECTS.md` doesn't name, and no
+     pack that it names. This block at the end does it, with those packs in `off`:
 
    ```sh
    mkdir -p ~/.claude && python3 - <<'PY'
