@@ -33,7 +33,7 @@ import sys
 import threading
 import time
 from pathlib import Path
-from typing import NamedTuple
+from typing import Iterator, NamedTuple
 
 VERSION = 3
 HOME = Path(os.environ.get("COMPUTER_HOME") or Path.home() / ".factory-computer")
@@ -443,8 +443,8 @@ def alive(process: dict | None) -> bool:
     return bool(process) and process["started"] is not None and started(process["pid"]) == process["started"]
 
 
-def session_above() -> dict | None:
-    """The agent session this command runs in: the nearest ancestor that is one."""
+def above() -> Iterator[tuple[int, str]]:
+    """The ids and names of this command's process and those it was started from, the nearest first."""
     table = processes()
     # under Git Bash the chain of parents has gaps, so the `computer` script names the outermost shell
     for pid in (os.getpid(), int(os.environ.get("COMPUTER_SHELL") or 0)):
@@ -455,10 +455,13 @@ def session_above() -> dict | None:
             if child_started and mine and mine > child_started:
                 break  # the parent has ended, and another process got its id
             parent, name = table[pid]
-            if name.lower().removesuffix(".exe") in SESSIONS:
-                return me(pid)
+            yield pid, name
             pid, child_started = parent, mine
-    return None
+
+
+def session_above() -> dict | None:
+    """The agent session this command runs in: the nearest ancestor that is one."""
+    return next((me(pid) for pid, name in above() if name.lower().removesuffix(".exe") in SESSIONS), None)
 
 
 # --- the shared state ------------------------------------------------------------------------------
@@ -509,7 +512,10 @@ def state():
 def replace(path: Path, text: str) -> None:
     """Write a whole file at once, so a reader never sees half of it."""
     fresh = path.with_name(path.name + ".new")
-    fresh.write_bytes(text.encode())
+    with open(fresh, "wb") as file:
+        file.write(text.encode())
+        file.flush()
+        os.fsync(file.fileno())  # else a power cut can leave a new file without its contents
     for last in (*[False] * 20, True):
         try:
             return os.replace(fresh, path)
@@ -717,11 +723,15 @@ def ask_to_close(job: dict, reason: str) -> bool:
         agreed = done.returncode == 0
     except (OSError, subprocess.TimeoutExpired):
         agreed = False
+    answered(job, agreed)
+    return agreed
+
+
+def answered(job: dict, agreed: bool) -> None:
     with state() as now:
         for entry in now["jobs"]:
             if entry["ticket"] == job["ticket"]:
                 entry["answer"] = {"agreed": agreed, "at": time.time()}
-    return agreed
 
 
 def together(work, jobs: list[dict]) -> None:
@@ -753,6 +763,7 @@ def end_jobs(jobs: list[dict], reason: str = "session-gone") -> None:
         if not there:
             return
         if job.get("begun"):  # its process is the caller's own script, which nobody else may end
+            answered(job, False)  # so that other jobs are asked meanwhile
             say(f"{job['kind']} of {job['item'] or 'no item'} did not close when asked: process {job['runner']['pid']} still has it")
         else:
             say(f"{job['kind']} of {job['item'] or 'no item'} did not close when asked, so it was ended")
@@ -918,7 +929,7 @@ def to_ask(job: dict, now: dict, why: dict[str, str]) -> list[dict]:
     due = sorted((j for j in can if clock - j.get("asked", 0) > ASK_AGAIN and not closing(j)), key=lambda j: j.get("asked", 0))
     if "whole" not in why:
         holders = [j for key in memory_lacked(why) for j in sharers(job, key, now)]
-        if any(ending(j) or closing(j) for j in holders):
+        if any(ending(j) and not (j.get("begun") and refused(j)) or closing(j) for j in holders):
             return []  # its room may be enough
         due = [j for j in due if j in holders][:1]
     for asked in due:
@@ -968,9 +979,14 @@ def make_job(args: argparse.Namespace, conf: dict) -> dict:
     }
 
 
-def place_inside(job: dict, now: dict) -> None:
-    """Note the job this command already runs in, and refuse what could wait for itself."""
-    outer = next((j for j in now["jobs"] if str(j["ticket"]) == os.environ.get("COMPUTER_JOB") and alive(j["runner"])), None)
+def place_inside(job: dict, now: dict, parents: list[int]) -> None:
+    """Note the job this command already runs in, and refuse what could wait for itself. `parents` are the
+    processes above it: a script can forget to set COMPUTER_JOB after `begin`."""
+    running = [j for j in now["jobs"] if alive(j["runner"])]
+    outer = next((j for j in running if str(j["ticket"]) == os.environ.get("COMPUTER_JOB")), None)
+    if outer is None:
+        around = [j for j in running if j.get("begun") and j["runner"]["pid"] in parents]
+        outer = min(around, key=lambda j: (parents.index(j["runner"]["pid"]), -j["ticket"]), default=None)
     if outer is None:
         return
     job["parent"] = outer["ticket"]
@@ -978,7 +994,7 @@ def place_inside(job: dict, now: dict) -> None:
     held = {name for j in ancestors(job, now) for name in j["takes"]}
     # a job that holds one thing never waits for a second, so no two jobs can wait for each other
     if (job["whole"] and not outer["whole"]) or (held and not set(job["takes"]) <= held) or (lends and any(job[k] > lends[k] for k in ("memoryMiB", "gpuMiB"))):
-        raise Refused(f"a {job['kind']} job inside a {outer['kind']} job would wait for itself: start it after, or give the outer job what both need")
+        raise Refused(f"a job of kind {job['kind']} inside one of kind {outer['kind']} would wait for itself: start it after, or give the outer job what both need")
 
 
 def check_fits(job: dict, conf: dict, mem: tuple[int, ...] | None, gpu: tuple[int, ...] | None) -> None:
@@ -1009,18 +1025,23 @@ def wait_turn(job: dict, limit: float | None, runner: dict) -> dict:
         outer = ancestors(mine, now)
         return any(j["whole"] for j in now["jobs"] if j not in outer), bool(outer)
 
+    parents = [pid for pid, _ in above()]
     with state() as now:
-        place_inside(job, now)
+        place_inside(job, now, parents)
         queued = {**job, "ticket": ticket(now)}
         now["queue"].append(queued)
         timed, inside = around(queued, now)
     job["ticket"] = queued["ticket"]  # only now that it is written: until then another job could get this number
-    told, why, playing, looked = None, {}, False, time.time()
+    told, why, playing, looked, gpu = None, {}, False, time.time(), None
     while True:
         conf, mem = config(), memory()
-        # reading the GPU could skew the timings of a job that has the computer to itself
-        gpu = gpu_state() if conf["watchGpu"] and not timed else None
-        look = Look(mem, gpu, [] if inside else open_programs(conf))
+        opened = [] if inside else open_programs(conf)
+        # reading the GPU could skew the timings of a job that has the computer to itself, and take frames from a player
+        if timed or not conf["watchGpu"]:
+            gpu = None
+        elif gpu is None or not any(each["holds"] == "jobs" for each in opened):
+            gpu = gpu_state()
+        look = Look(mem, gpu, opened)
         check_fits(job, conf, mem, gpu)
         with state() as now:
             sweep(now, conf)
@@ -1099,6 +1120,8 @@ def end(number: int, only: str | None) -> None:
     with state() as now:
         job = next((j for j in now["jobs"] if j["ticket"] == number), None)
         if job and only is not None:
+            if only not in job["takes"]:
+                say(f"job {number} doesn't hold {only!r}, so nothing was given back. It holds {', '.join(job['takes']) or 'nothing by name'}")
             job["takes"] = [name for name in job["takes"] if name != only]
     if not job or only is not None:
         return

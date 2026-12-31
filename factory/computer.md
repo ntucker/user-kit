@@ -89,7 +89,7 @@ try { Build-MyGame } finally { computer end $ticket }
 - `begin` waits like `run`, then prints a ticket. It takes the same options, except `--minutes` and `--alone`.
 - The turn ends with `end`, or when the process ends. What the script started then lives on, so the script must end it. Nothing here ever ends the process itself. A script whose job has `--reclaim` is only asked to close.
 - `computer end <ticket> --only compiler` gives back one thing early and keeps the rest. A job of `run` can do this too: its ticket is in `COMPUTER_JOB`. For example, an editor needs the compiler only while it starts.
-- If the script starts other jobs inside its turn, it first sets `COMPUTER_JOB` to the ticket. Else they could wait for the script itself, which `begin` refuses.
+- If the script starts other jobs inside its turn, it first sets `COMPUTER_JOB` to the ticket. That says for sure that they belong to it, also where Windows lost track of who started whom. A second `begin` for the same process is refused without it.
 - `--process` takes the id that the operating system uses. In Git Bash, `$$` is another number: use `cat /proc/$$/winpid`.
 
 ## Settings

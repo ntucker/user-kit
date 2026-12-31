@@ -788,6 +788,7 @@ open({str(noted)!r}, "w").write(str(left))
         ticket = self.begin("package", script).communicate(timeout=10)[0].strip()
         compiles, packages = self.job("compile", "pass"), self.job("package", "pass")
         self.until(lambda: len(self.state()["queue"]) == 2)
+        self.assertIn("It holds compiler, packager", self.call("end", ticket, "--only", "compile"))
         self.call("end", ticket, "--only", "compiler")
         self.assertEqual(compiles.wait(timeout=10), 0)
         self.assertIsNone(packages.poll())
@@ -808,6 +809,15 @@ open({str(noted)!r}, "w").write(str(left))
         self.env["COMPUTER_JOB"] = ticket
         self.assertEqual(self.job("compile", "pass").wait(timeout=10), 0)
 
+    def test_a_script_that_forgets_to_name_its_turn_does_not_wait_for_itself(self):
+        inner = [PY, str(self.home / "computer.py"), "run", "--kind", "compile", "--wait-minutes", "0", "--", PY, "-c", "pass"]
+        code = f"""import os, subprocess, sys
+begin = [*{inner[:2]!r}, "begin", "--kind", "compile", "--process", str(os.getpid())]
+subprocess.run(begin, check=True)
+sys.exit(subprocess.run({inner!r}).returncode)"""
+        done = subprocess.run([PY, "-c", code], env=self.env, capture_output=True, text=True, timeout=20)
+        self.assertEqual(done.returncode, 0, done.stderr)
+
     def test_a_scripts_editor_is_asked_to_close_but_never_ended(self):
         script, gone, asked = self.session(), self.session(), Path(self.home) / "asked"
         self.assertIn("--reclaim", self.call("begin", "--kind", "editor", "--process", script.pid, code=2))
@@ -823,6 +833,22 @@ open({str(noted)!r}, "w").write(str(left))
         self.assertEqual(asked.read_text(), "session-gone")
         self.assertIsNone(script.poll())
         self.assertEqual(len(self.state()["jobs"]), 1)
+
+    def test_an_editor_that_never_closes_hides_no_other(self):
+        self.configure(kinds={"editor": {"memoryMiB": 15000, "gpuMiB": 1}}, marginMiB=0)
+        self.env["COMPUTER_FAKE_MEMORY"] = "40000,40000"
+        script, gone, mark = self.session(), self.session(), Path(self.home) / "asked"
+        reclaim = json.dumps([PY, "-c", "raise SystemExit(1)"])
+        self.call("begin", "--kind", "editor", "--process", script.pid, "--session-pid", gone.pid, "--reclaim", reclaim)
+        reclaim = json.dumps([PY, "-c", f"open({str(mark)!r}, 'w').close()"])
+        idle = self.job("editor", f"import os,time\nwhile not os.path.exists({str(mark)!r}): time.sleep(.05)", "--reclaim", reclaim)
+        self.until(lambda: len(self.state()["jobs"]) == 2)
+        gone.kill(), gone.wait()
+        self.call("status")
+        time.sleep(1.5)
+        self.assertIn("still has it", self.call("status"))
+        self.assertEqual(self.job("headless", "pass", "--memory-mib", 20000).wait(timeout=10), 0)
+        self.assertEqual(idle.wait(timeout=10), 0)
 
     def test_a_script_that_ends_its_job_when_asked_holds_up_nobody(self):
         script, gone = self.session(), self.session()
