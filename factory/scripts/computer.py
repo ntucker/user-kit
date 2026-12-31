@@ -660,75 +660,78 @@ def must_wait(mine: dict, now: dict, conf: dict, here: bool) -> str:
     return "; ".join(why)
 
 
-class Closing(Exception):
-    """A job of the item is closing for good, so nobody can take it over."""
+def being_closed(item: str, now: dict) -> bool:
+    """Whether a job of the item is closing, so that nobody can take it over."""
+    return any(j["item"] == item and alive(j["runner"]) and (alive(j.get("closer")) or closing(j)) for j in now["jobs"])
 
 
 def take_over(item: str, session: dict, now: dict) -> dict | None:
     """What the item left open belongs to this session now. Returns the places among it."""
-    if any(j["item"] == item and alive(j.get("closer")) for j in now["jobs"]):
-        raise Closing
     held = next((p for p in now["places"] if p["item"] == item), None)
     for each in [*now["jobs"], *now["queue"], *([held] if held else [])]:
         if each["item"] == item:
             each["session"] = session
             each.pop("sessionGoneSince", None)
             each.pop("ending", None)
-            if each is not held:
-                print(f"the {each['kind']} job of process {each['runner']['pid']} belongs to this session now")
+            if each is not held and alive(each["runner"]):
+                print(f"the {each['kind']} job of process {each['process']['pid']} belongs to this session now")
     return held
 
 
-def take_turn(item: str, names: list[str], session: dict) -> dict | None:
-    """The item's entry in the line for its places; None when it holds them already."""
-    with state() as now:
-        held = take_over(item, session, now)
-        if held and set(names) <= set(held["needs"]):
-            return None
-        # needing more, it gives everything back first, so two items can never each hold what the other needs
-        now["places"] = [p for p in now["places"] if p["item"] != item]
-        turn = next((t for t in now["waiting"] if t["item"] == item), None)
-        if turn and turn["needs"] == names:
-            turn.update(waiter=me(), session=session)
-        else:
-            now["waiting"] = [t for t in now["waiting"] if t["item"] != item]
-            turn = {"item": item, "needs": names, "ticket": ticket(now), "session": session, "waiter": me()}
-            now["waiting"].append(turn)
+def line_up(item: str, names: list[str], session: dict, now: dict) -> dict:
+    """The item's one entry in the line for places."""
+    turn = next((t for t in now["waiting"] if t["item"] == item), None)
+    if turn and turn["needs"] == names:
+        turn.update(waiter=me(), session=session)
+    else:
+        now["waiting"] = [t for t in now["waiting"] if t["item"] != item]
+        turn = {"item": item, "needs": names, "ticket": ticket(now), "session": session, "waiter": me()}
+        now["waiting"].append(turn)
     return turn
 
 
-def once_closed(item: str, take):
-    """What `take()` returns, once no job of the item is closing any more."""
-    told = False
+def my_turn(turn: dict, now: dict) -> dict:
+    """The entry again, which only its own command may use: none goes to a command that can't hear it."""
+    mine = next((t for t in now["waiting"] if t["ticket"] == turn["ticket"] and t["waiter"] == me()), None)
+    if mine is None:
+        raise Refused(f"{turn['item']} was released, or another command took over its turn")
+    return mine
+
+
+def take_turn(item: str, names: list[str], session: dict) -> dict | None:
+    """Take over what the item left open, and line up for its places. None when it holds them already or needs none."""
+    turn = None
     while True:
-        try:
-            return take()
-        except Closing:
-            if not told:
+        with state() as now:
+            if turn:
+                my_turn(turn, now)
+            if not being_closed(item, now):
+                held = take_over(item, session, now)
+                if not names or held and set(names) <= set(held["needs"]):
+                    now["waiting"] = [t for t in now["waiting"] if t["item"] != item]
+                    return None
+                # needing more, it gives everything back first, so two items can never each hold what the other needs
+                now["places"] = [p for p in now["places"] if p["item"] != item]
+                return line_up(item, names, session, now)
+            if not turn:
                 say(f"{item} waits: a job that it left open is closing")
-                told = True
+                turn = line_up(item, names, session, now)  # already now, so that a release ends this wait too
         time.sleep(POLL)
 
 
 def gate(item: str, needs: list[str], session: dict | None) -> None:
     conf = config()
     names = limited(needs, conf)
-
-    def take_all() -> None:
-        with state() as now:
-            take_over(item, session, now)
-            now["waiting"] = [t for t in now["waiting"] if t["item"] != item]  # an earlier request, now replaced
-
     if not names:
         if session and alive(session):
-            once_closed(item, take_all)
+            take_turn(item, names, session)
         print(f"{item} needs no place: go ahead")
         return
     if session is None:
         raise Refused("found no agent session above this command: pass --session-pid with the process that does the work")
     if not alive(session):
         raise Refused(f"process {session['pid']} is not running: a place belongs to a live session")
-    turn = once_closed(item, lambda: take_turn(item, names, session))
+    turn = take_turn(item, names, session)
     if turn is None:
         print(f"{item} already holds {', '.join(names)}: go ahead")
         return
@@ -738,10 +741,7 @@ def gate(item: str, needs: list[str], session: dict | None) -> None:
         here = person_is_here(conf)
         with state() as now:
             sweep(now, conf)
-            # only its own command gives an item its places, so none goes to a command that can't hear it
-            mine = next((t for t in now["waiting"] if t["ticket"] == turn["ticket"] and t["waiter"] == me()), None)
-            if mine is None:
-                raise Refused(f"{item} was released, or another command took over its turn")
+            mine = my_turn(turn, now)
             why = must_wait(mine, now, conf, here)
             if not why:
                 now["waiting"].remove(mine)
@@ -807,22 +807,37 @@ def together(work, jobs: list[dict]) -> None:
 def end_jobs(jobs: list[dict], reason: str = "session-gone") -> None:
     """End jobs nobody owns any more: ask first, so they can save, then end what is left."""
 
-    def unowned(job: dict, **note) -> bool:
-        with state() as now:  # a session may have come back to the item, or taken it over
-            found = next((j for j in now["jobs"] if j["ticket"] == job["ticket"] and j["session"] == job["session"]), None)
-            if found:
-                found.update(note)
-            return bool(found)
+    def unowned(job: dict, now: dict) -> dict | None:
+        """The job, unless it ended, or a session came back to the item or took it over."""
+        return next((j for j in now["jobs"] if j["ticket"] == job["ticket"] and j["session"] == job["session"]), None)
+
+    def claim(job: dict) -> bool:
+        """Become its closer. While it has one, nobody can take it over, and nobody else closes it."""
+        with state() as now:
+            mine = unowned(job, now)
+            if not mine or alive(mine.get("closer")) and mine["closer"] != me():
+                return False
+            mine["closer"] = me()
+            return True
+
+    def let_go(job: dict) -> None:
+        with state() as now:
+            mine = unowned(job, now)
+            if mine and mine.get("closer") == me():
+                del mine["closer"]
+
+    def still_there(job: dict) -> bool:
+        with state() as now:
+            return alive(job["runner"]) and bool(unowned(job, now))
 
     def close(job: dict) -> None:
-        # while it has a closer, nobody can take it over: until it refuses, or has closed
-        if not unowned(job, closer=me()):
+        if not claim(job):
             return
         if not ask_to_close(job, reason):
-            unowned(job, closer=None)
+            let_go(job)
         until = time.time() + CLOSE_WAIT
         # a script that began the job ends it and goes on
-        while there := alive(job["runner"]) and unowned(job):
+        while there := still_there(job):
             if time.time() >= until:
                 break
             time.sleep(min(1, CLOSE_WAIT))
@@ -830,9 +845,9 @@ def end_jobs(jobs: list[dict], reason: str = "session-gone") -> None:
             return
         if job.get("begun"):  # its process is the caller's own script, which nobody else may end
             answered(job, False)  # so that other jobs are asked meanwhile
-            unowned(job, closer=None)
+            let_go(job)
             say(f"{job['kind']} of {job['item'] or 'no item'} did not close when asked: process {job['runner']['pid']} still has it")
-        elif unowned(job, closer=me()):
+        elif claim(job):
             say(f"{job['kind']} of {job['item'] or 'no item'} did not close when asked, so it was ended")
             with contextlib.suppress(ProcessLookupError):  # it ended just now
                 os.kill(job["runner"]["pid"], signal.SIGTERM)
@@ -1099,7 +1114,7 @@ def wait_turn(job: dict, limit: float | None, runner: dict) -> dict:
     parents = [pid for pid, _ in above()]
     with state() as now:
         place_inside(job, now, parents)
-        queued = {**job, "ticket": ticket(now)}
+        queued = {**job, "ticket": ticket(now), "process": runner}  # whose job it will be: while it waits, `runner` is this command
         now["queue"].append(queued)
         timed, inside = around(queued, now)
     job["ticket"] = queued["ticket"]  # only now that it is written: until then another job could get this number
@@ -1308,7 +1323,7 @@ def status(as_json: bool) -> None:
         holders = [p["item"] + (" (session gone)" if "sessionGoneSince" in p else "") for p in now["places"] if name in p["needs"]]
         print(f"{name}: {len(holders)} of {places_of(conf, name, here)} places held" + (f" by {', '.join(holders)}" if holders else ""))
     for t in now["waiting"]:
-        print(f"waiting: {t['item']} for {', '.join(t['needs'])}")
+        print(f"waiting: {t['item']} for {', '.join(t['needs']) or 'its job to close'}")
     for j in now["jobs"]:
         print(f"running: {j['kind']} {j['item'] or ''} for {(time.time() - j['since']) / 60:.0f} min: {j['command']}")
     for j in now["queue"]:
