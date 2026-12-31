@@ -106,7 +106,8 @@ if ($long -eq 1) { Show 'found' 'Long paths' 'on' }
 else { Show 'recommended' 'Long paths' 'off'; $script:left += 'Turn on long paths (https://learn.microsoft.com/windows/win32/fileio/maximum-file-path-limitation), or keep checkouts near the root of a drive.' }
 
 $computer = if ($env:COMPUTER_HOME) { $env:COMPUTER_HOME } else { Join-Path $HOME '.factory-computer' }
-if (Test-Path "$PSScriptRoot\checks\guard.py") { Show 'found' 'own job guard' 'Tools\checks\guard.py' }
+$guard = "$PSScriptRoot\checks\guard.py"
+if ((Test-Path $guard) -and !(Select-String -Path $guard -Pattern 'factory-computer' -Quiet)) { Show 'found' 'own job guard' 'Tools\checks\guard.py' }
 elseif ((Test-Path "$computer\computer.py") -and (Test-Path "$computer\computer.json")) { Show 'found' 'computer command' $computer }
 else { Show 'recommended' 'computer command' 'run `computer.py setup` from the factory plugin (its computer.md says how)' }
 
