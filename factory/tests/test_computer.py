@@ -487,6 +487,36 @@ class ComputerTest(unittest.TestCase):
         status.wait(timeout=10)
         self.assertEqual(reasons.read_text(), "session-gone released ")
 
+    def test_a_second_close_waits_for_the_request_of_a_command_that_was_cut_off(self):
+        script, status, go = self.closing_editor()
+        status.kill(), status.wait()
+        self.start("release", "g/1")  # which the editor would refuse at once
+        time.sleep(1)
+        gate = self.gate("g/1", "computer", self.session())
+        time.sleep(1)
+        self.assertIsNone(gate.poll())
+        go.touch()
+        script.kill(), script.wait()
+        self.assertNotIn("belongs", gate.communicate(timeout=10)[0])
+
+    def test_a_session_that_ends_during_the_wait_takes_nothing_over(self):
+        for needs in ("computer", "gpu"):
+            with self.subTest(needs):
+                self.setUp()
+                owner, script, late, asked = self.session(), self.session(), self.session(), Path(self.home) / "asked"
+                reclaim = f"import time\nopen({str(asked)!r}, 'w').close()\ntime.sleep(2)\nraise SystemExit(1)"
+                self.gate("g/1", "gpu", owner).communicate(timeout=10)
+                self.call("begin", "--kind", "editor", "--item", "g/1", "--gpu-mib", 25000, "--process", script.pid, "--session-pid", owner.pid, "--reclaim", json.dumps([PY, "-c", reclaim]))
+                self.job("picture", "pass", "--gpu-mib", 25000)
+                self.until(asked.exists)
+                gate = self.gate("g/1", needs, late)
+                self.until(lambda: self.state()["waiting"])
+                late.kill(), late.wait()
+                self.assertIn("ended while", gate.communicate(timeout=10)[1])
+                now = self.state()
+                self.assertEqual(gate.returncode, 2)
+                self.assertEqual({each["session"]["pid"] for each in now["jobs"] + now["places"]}, {owner.pid})
+
     def test_a_second_close_does_not_undo_the_first(self):
         script, status, go = self.closing_editor()
         release = self.start("release", "g/1")

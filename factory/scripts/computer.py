@@ -673,7 +673,7 @@ def take_over(item: str, session: dict, now: dict) -> dict | None:
             each["session"] = session
             each.pop("sessionGoneSince", None)
             each.pop("ending", None)
-            if each is not held and alive(each["runner"]):
+            if each is not held and alive(each["runner"]) and alive(each["process"]):
                 print(f"the {each['kind']} job of process {each['process']['pid']} belongs to this session now")
     return held
 
@@ -705,6 +705,8 @@ def take_turn(item: str, names: list[str], session: dict) -> dict | None:
         with state() as now:
             if turn:
                 my_turn(turn, now)
+            if not alive(session):
+                raise Refused(f"process {session['pid']} ended while {item} waited: a place belongs to a live session")
             if not being_closed(item, now):
                 held = take_over(item, session, now)
                 if not names or held and set(names) <= set(held["needs"]):
@@ -814,13 +816,13 @@ def end_jobs(jobs: list[dict], reason: str = "session-gone") -> None:
         return next((j for j in now["jobs"] if j["ticket"] == job["ticket"] and "ending" in j), None)
 
     def claim(job: dict) -> bool:
-        """Become its closer, after the one it may have. Meanwhile nobody can take it over."""
+        """Become its closer, after whoever else is closing it. Meanwhile nobody can take it over."""
         while True:
             with state() as now:
                 mine = unowned(job, now)
                 if not mine:
                     return False
-                if not alive(mine.get("closer")) or mine["closer"] == me():
+                if mine.get("closer") == me() or not (alive(mine.get("closer")) or closing(mine)):
                     # `closing` goes by the second: this command may be cut off, and its request go on
                     mine.update(closer=me(), asked=time.time())
                     mine.pop("answer", None)
