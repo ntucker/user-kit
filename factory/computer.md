@@ -38,7 +38,7 @@ A **place** belongs to a work item for as long as its work lasts, often hours. `
 - An item is named `<project>/<number>`, so items of two projects never mix.
 - The order is fair. An item passes an earlier one only if they need none of the same types.
 - An item that needs one more place gives back what it has and waits again. Two items can then never block each other.
-- A place belongs to the agent session that asked for it. When that process has been gone for 30 minutes, the place is free, and the item's editor closes at the next `status` or when another command waits. Running `gate` again is harmless, and tells a session that came back whether it still has its place. A new session that runs it takes over the place and the editor.
+- A place belongs to the agent session that asked for it. When that process has been gone for 30 minutes, the place is free, and the item's editor closes at the next `status` or when another command waits. Running `gate` again is harmless, and tells a session that came back whether it still has its place. A new session that runs it takes over the place and the editor, and is told which process has it. If the editor is closing already, `gate` waits until it has closed.
 - `computer` and `file:<path>`, which a [queue item](work-queue.md) can also need, take no place here.
 
 A **job** is one command that runs for minutes:
@@ -49,7 +49,7 @@ computer run --kind compile --item acme/game/41 -- Build.bat MyGameEditor Win64 
 
 `--item` is optional. With it, `release` also ends the item's open editor, and cancels one that still waits.
 
-It starts when enough memory and GPU memory are free and no other job holds what it takes. It passes the command's output and exit code through. If the command fails or is killed, everything it started ends with it. What a command that succeeded left running stays, such as a server that others share. On Windows, a job around it that fails still ends it, and what a command moved out of its reach can stay if the job itself is killed.
+It starts when enough memory and GPU memory are free and no other job holds what it takes. It passes the command's output and exit code through. If the command fails or is killed, everything it started ends with it. What a command that succeeded left running stays, such as a server that others share. On Windows, a job around it that fails still ends it, unless it broke away from its job object, as an engine's cache server does. What a Microsoft Store app started can stay there if the job itself is killed.
 
 | Kind | What it waits for |
 | --- | --- |
@@ -89,7 +89,7 @@ try { Build-MyGame } finally { computer end $ticket }
 - `begin` waits like `run`, then prints a ticket. It takes the same options, except `--minutes` and `--alone`.
 - The turn ends with `end`, or when the process ends. What the script started then lives on, so the script must end it. Nothing here ever ends the process itself. A script whose job has `--reclaim` is only asked to close.
 - `computer end <ticket> --only compiler` gives back one thing early and keeps the rest. A job of `run` can do this too: its ticket is in `COMPUTER_JOB`. For example, an editor needs the compiler only while it starts.
-- If the script starts other jobs inside its turn, it first sets `COMPUTER_JOB` to the ticket. That says for sure that they belong to it, also where Windows lost track of who started whom. A second `begin` for the same process is refused without it.
+- If the script starts other jobs inside its turn, it first sets `COMPUTER_JOB` to the ticket. Without it they are refused, because they could wait for the script itself. `COMPUTER_JOB=0` is for a job that has nothing to do with the script's turn.
 - `--process` takes the id that the operating system uses. In Git Bash, `$$` is another number: use `cat /proc/$$/winpid`.
 
 ## Settings

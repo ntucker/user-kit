@@ -391,6 +391,33 @@ class ComputerTest(unittest.TestCase):
         self.gate("g/1", "computer", third).communicate(timeout=10)
         self.assertEqual(self.state()["jobs"][0]["session"]["pid"], third.pid, "also when it needs no place")
 
+    def test_an_editor_that_is_closing_is_not_taken_over(self):
+        old, new, script = self.session(), self.session(), self.session()
+        self.env["COMPUTER_CLOSE_SECONDS"] = "20"
+        asked, go = Path(self.home) / "asked", Path(self.home) / "go"
+        reclaim = json.dumps([PY, "-c", f"import os,time\nopen({str(asked)!r}, 'w').close()\nwhile not os.path.exists({str(go)!r}): time.sleep(.05)"])
+        self.call("begin", "--kind", "editor", "--item", "g/1", "--process", script.pid, "--session-pid", old.pid, "--reclaim", reclaim)
+        self.assertIn(f"process {script.pid} belongs", self.call("gate", "g/1", "--needs", "computer", "--session-pid", old.pid))
+        old.kill(), old.wait()
+        self.call("status")
+        time.sleep(1.5)
+        status = self.start("status")
+        self.until(asked.exists)
+        for needs in ("computer", "gpu"):
+            gate = self.gate("g/1", needs, new)
+            time.sleep(0.5)
+            self.assertIsNone(gate.poll())
+            if needs == "computer":
+                gate.kill()
+        go.touch()
+        time.sleep(1)
+        self.assertIsNone(gate.poll(), "it agreed and has yet to close")
+        script.kill(), script.wait()
+        out, err = gate.communicate(timeout=10)
+        self.assertIn("is closing", err)
+        self.assertNotIn("belongs", out)
+        self.assertEqual((gate.returncode, status.wait(timeout=10), self.state()["jobs"]), (0, 0, []))
+
     def test_release_ends_the_items_editor(self):
         process = self.job("editor", "import time; time.sleep(60)", "--memory-mib", 1, "--gpu-mib", 1, "--item", "g/1", "--reclaim", json.dumps([PY, "-c", "raise SystemExit(1)"]))
         self.until(lambda: len(self.state()["jobs"]) == 1)
@@ -614,21 +641,25 @@ class ComputerTest(unittest.TestCase):
         self.assertEqual(self.job("compile", "import time; time.sleep(30)", "--minutes", 0.01).wait(timeout=10), 124)
 
     @unittest.skipUnless(os.name == "nt", "only there can a program leave the job object")
-    def test_what_left_the_job_object_ends_too(self):
+    def test_what_broke_away_from_a_job_outlives_it(self):
         for then, ends in ("time.sleep(60)", 124), ("sys.exit(3)", 3):
             noted = Path(self.home) / f"left-{ends}"
+            sleeps = '[sys.executable, "-c", "import time; time.sleep(60)"]'
             code = f"""import subprocess, sys, time
+stays = subprocess.Popen({sleeps}).pid
 try:
-    left = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"], creationflags=0x01000000).pid  # CREATE_BREAKAWAY_FROM_JOB
+    left = subprocess.Popen({sleeps}, creationflags=0x01000000).pid  # CREATE_BREAKAWAY_FROM_JOB
 except PermissionError:
-    left = "refused"
-open({str(noted)!r}, "w").write(str(left))
+    left = 0
+open({str(noted)!r}, "w").write(f"{{stays}} {{left}}")
 {then}"""
-            code = self.job("compile", code, "--minutes", 0.05).wait(timeout=30)
-            self.assertEqual(code, ends)
-            if noted.read_text() == "refused":
+            self.assertEqual(self.job("compile", code, "--minutes", 0.05).wait(timeout=30), ends)
+            stays, left = map(int, noted.read_text().split())
+            self.assertFalse(running(stays))
+            if not left:
                 self.skipTest("this computer lets nothing leave a job object")
-            self.assertFalse(running(int(noted.read_text())))
+            self.assertTrue(running(left), "others may share it, as an engine's cache server")
+            os.kill(left, signal.SIGTERM)
 
     @unittest.skipUnless(os.name == "nt", "elsewhere a process group says what belongs to a job")
     def test_an_id_that_another_program_has_by_now_is_left_alone(self):
@@ -809,14 +840,33 @@ open({str(noted)!r}, "w").write(str(left))
         self.env["COMPUTER_JOB"] = ticket
         self.assertEqual(self.job("compile", "pass").wait(timeout=10), 0)
 
-    def test_a_script_that_forgets_to_name_its_turn_does_not_wait_for_itself(self):
-        inner = [PY, str(self.home / "computer.py"), "run", "--kind", "compile", "--wait-minutes", "0", "--", PY, "-c", "pass"]
-        code = f"""import os, subprocess, sys
-begin = [*{inner[:2]!r}, "begin", "--kind", "compile", "--process", str(os.getpid())]
-subprocess.run(begin, check=True)
-sys.exit(subprocess.run({inner!r}).returncode)"""
-        done = subprocess.run([PY, "-c", code], env=self.env, capture_output=True, text=True, timeout=20)
-        self.assertEqual(done.returncode, 0, done.stderr)
+    def test_a_job_that_a_script_started_says_whether_it_is_part_of_its_turn(self):
+        # a helper that is older than the script's turn does the asking
+        code = "import os,subprocess,sys\nfor line in sys.stdin:\n name, *ask = line.split()\n env = {**os.environ, **({} if name == '-' else {'COMPUTER_JOB': name})}\n" + (
+            f" done = subprocess.run([{PY!r}, {str(self.home / 'computer.py')!r}, *ask], env=env, capture_output=True, text=True)\n print(done.returncode, done.stderr.replace(chr(10), ' '), flush=True)"
+        )
+        script = subprocess.Popen([PY, "-c", code], env=self.env, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+        self.addCleanup(lambda: (script.kill(), script.communicate()))
+        ticket = self.begin("compile", script).communicate(timeout=10)[0].strip()
+
+        def ask(job):
+            script.stdin.write(f"{job} run --kind compile --wait-minutes 0 -- {PY} -c pass\n")
+            script.stdin.flush()
+            return script.stdout.readline()
+
+        said = ask("-")
+        self.assertTrue(said.startswith("2 ") and f"COMPUTER_JOB={ticket} if" in said, said)
+        self.assertEqual(ask(ticket).split()[0], "0")
+        for other in ("0", "77"):  # 77 stands for a turn that has ended
+            self.assertEqual(ask(other).split()[0], "75", "it waits like any other")
+
+    def test_two_turns_asked_for_at_once_for_one_script_do_not_both_start(self):
+        block, script = self.begin("compile", self.session()).communicate(timeout=10)[0].strip(), self.session()
+        both = [self.begin("compile", script) for _ in range(2)]
+        self.until(lambda: len(self.state()["queue"]) == 2)
+        self.call("end", block)
+        self.assertEqual(sorted(each.wait(timeout=10) for each in both), [0, 2])
+        self.assertEqual((len(self.state()["jobs"]), self.state()["queue"]), (1, []))
 
     def test_a_scripts_editor_is_asked_to_close_but_never_ended(self):
         script, gone, asked = self.session(), self.session(), Path(self.home) / "asked"

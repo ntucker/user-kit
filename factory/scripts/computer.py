@@ -119,6 +119,8 @@ if WINDOWS:
     k32.GetTickCount.restype = w.DWORD
     k32.QueryInformationJobObject.argtypes = [w.HANDLE, ctypes.c_int, w.LPVOID, w.DWORD, ctypes.POINTER(w.DWORD)]
     k32.TerminateProcess.argtypes = [w.HANDLE, w.UINT]
+    k32.IsProcessInJob.argtypes = [w.HANDLE, w.HANDLE, ctypes.POINTER(w.BOOL)]
+    k32.GetPackageFullName.argtypes = [w.HANDLE, ctypes.POINTER(w.UINT), w.LPWSTR]
 
     def made(handle) -> int | None:
         first, *rest = times = [w.FILETIME() for _ in range(4)]
@@ -240,14 +242,32 @@ if WINDOWS:
         if together and not k32.AssignProcessToJobObject(_job, k32.GetCurrentProcess()):
             raise ctypes.WinError(ctypes.get_last_error())
 
+    def outside(pid: int) -> bool:
+        """Whether the process is not in the job object of what this process started."""
+        inside, handle = w.BOOL(), k32.OpenProcess(0x1000, False, pid)
+        if handle:
+            k32.IsProcessInJob(handle, _job, ctypes.byref(inside))
+            k32.CloseHandle(handle)
+        return not inside.value
+
+    def packaged(pid: int) -> bool:
+        """Whether it is a Microsoft Store app, which Windows starts outside the job object of its starter."""
+        size, handle = w.UINT(), k32.OpenProcess(0x1000, False, pid)
+        if not handle:
+            return False
+        found = k32.GetPackageFullName(handle, ctypes.byref(size), None) == 122  # ERROR_INSUFFICIENT_BUFFER: it has a name
+        k32.CloseHandle(handle)
+        return found
+
     def ages() -> dict[int, int | None]:
         """When each process started. Read it before anything else about them: an id that changes hands after
         this no longer fits its start time, and `end_process` leaves it alone."""
         return {pid: started(pid) for pid in processes()}
 
-    def tree(roots: dict[int, int | None]) -> dict[int, int]:
-        """The processes `roots`, given with their start times, and what they started. Windows uses ids again, so
-        a root counts only while its id is still its own, and a child only if it is younger than its parent."""
+    def tree(roots: dict[int, int | None], spare=lambda pid, parent: False) -> dict[int, int]:
+        """The processes `roots`, given with their start times, and what they started, except those that `spare`
+        names. Windows uses ids again, so a root counts only while its id is still its own, and a child only if it
+        is younger than its parent."""
         born, listed = ages(), processes()
         found = {pid: first for pid, first in roots.items() if first and started(pid, ended=True) == first}
         todo = list(found)
@@ -256,7 +276,7 @@ if WINDOWS:
                 del found[parent]
                 continue
             for pid, (above, _) in listed.items():
-                if above == parent and pid not in found and (born.get(pid) or 0) >= found[parent]:
+                if above == parent and pid not in found and (born.get(pid) or 0) >= found[parent] and not spare(pid, parent):
                     found[pid] = born[pid]
                     todo.append(pid)
         return found
@@ -267,12 +287,28 @@ if WINDOWS:
                 k32.TerminateProcess(handle, 1)
             k32.CloseHandle(handle)
 
+    def leavers(children: list[dict], in_job):
+        """For `tree`: spares what broke away from the job object on purpose, to outlive it. An engine's cache
+        server does, as others share it. A Store app left without asking, and what it started is outside with it."""
+        away = {child["pid"] for child in children if child.get("outside")}
+
+        def spare(pid: int, parent: int) -> bool:
+            if in_job(pid):
+                return False
+            if parent in away or packaged(pid):
+                away.add(pid)
+                return False
+            return True
+
+        return spare
+
     def end_children(children: list[dict]) -> None:
-        """End what this process started, however deep. The list of its job object is exact, but lacks what
-        left it, such as a program started by its Microsoft Store name. What `children` started has that too."""
+        """End what this process started, however deep, but for `leavers`. The list of its job object is exact,
+        but lacks what left it, such as a program started by its Microsoft Store name. `tree` finds that."""
         until, others = time.time() + 30, {child["pid"]: child["started"] for child in children}
+        spare = leavers(children, lambda pid: not outside(pid))
         while time.time() < until:
-            others, age = {**others, **tree(others)}, ages()
+            others, age = {**others, **tree(others, spare)}, ages()
             found = (ctypes.c_size_t * 4097)()  # two counts, which fill the first cell, then the ids
             k32.QueryInformationJobObject(_job, 3, found, ctypes.sizeof(found), None)
             left = {pid: age.get(pid) for pid in found[1 : 1 + (found[0] >> 32)] if pid != os.getpid()}
@@ -286,7 +322,7 @@ if WINDOWS:
     def end_orphans(child: dict) -> None:
         """The job object of a dead runner has ended all but what left it. If the command itself is gone too,
         nothing tells for sure what that was: by now its id may have been another program's."""
-        for pid, born in tree({child["pid"]: child["started"]}).items():
+        for pid, born in tree({child["pid"]: child["started"]}, leavers([child], lambda pid: False)).items():
             end_process(pid, born)
 
     @contextlib.contextmanager
@@ -624,14 +660,22 @@ def must_wait(mine: dict, now: dict, conf: dict, here: bool) -> str:
     return "; ".join(why)
 
 
+class Closing(Exception):
+    """A job of the item is closing for good, so nobody can take it over."""
+
+
 def take_over(item: str, session: dict, now: dict) -> dict | None:
     """What the item left open belongs to this session now. Returns the places among it."""
+    if any(j["item"] == item and alive(j.get("closer")) for j in now["jobs"]):
+        raise Closing
     held = next((p for p in now["places"] if p["item"] == item), None)
     for each in [*now["jobs"], *now["queue"], *([held] if held else [])]:
         if each["item"] == item:
             each["session"] = session
             each.pop("sessionGoneSince", None)
             each.pop("ending", None)
+            if each is not held:
+                print(f"the {each['kind']} job of process {each['runner']['pid']} belongs to this session now")
     return held
 
 
@@ -653,21 +697,38 @@ def take_turn(item: str, names: list[str], session: dict) -> dict | None:
     return turn
 
 
+def once_closed(item: str, take):
+    """What `take()` returns, once no job of the item is closing any more."""
+    told = False
+    while True:
+        try:
+            return take()
+        except Closing:
+            if not told:
+                say(f"{item} waits: a job that it left open is closing")
+                told = True
+        time.sleep(POLL)
+
+
 def gate(item: str, needs: list[str], session: dict | None) -> None:
     conf = config()
     names = limited(needs, conf)
+
+    def take_all() -> None:
+        with state() as now:
+            take_over(item, session, now)
+            now["waiting"] = [t for t in now["waiting"] if t["item"] != item]  # an earlier request, now replaced
+
     if not names:
         if session and alive(session):
-            with state() as now:
-                take_over(item, session, now)
-                now["waiting"] = [t for t in now["waiting"] if t["item"] != item]  # an earlier request, now replaced
+            once_closed(item, take_all)
         print(f"{item} needs no place: go ahead")
         return
     if session is None:
         raise Refused("found no agent session above this command: pass --session-pid with the process that does the work")
     if not alive(session):
         raise Refused(f"process {session['pid']} is not running: a place belongs to a live session")
-    turn = take_turn(item, names, session)
+    turn = once_closed(item, lambda: take_turn(item, names, session))
     if turn is None:
         print(f"{item} already holds {', '.join(names)}: go ahead")
         return
@@ -746,14 +807,19 @@ def together(work, jobs: list[dict]) -> None:
 def end_jobs(jobs: list[dict], reason: str = "session-gone") -> None:
     """End jobs nobody owns any more: ask first, so they can save, then end what is left."""
 
-    def unowned(job: dict) -> bool:
+    def unowned(job: dict, **note) -> bool:
         with state() as now:  # a session may have come back to the item, or taken it over
-            return any(j["ticket"] == job["ticket"] and j["session"] == job["session"] for j in now["jobs"])
+            found = next((j for j in now["jobs"] if j["ticket"] == job["ticket"] and j["session"] == job["session"]), None)
+            if found:
+                found.update(note)
+            return bool(found)
 
     def close(job: dict) -> None:
-        if not unowned(job):
+        # while it has a closer, nobody can take it over: until it refuses, or has closed
+        if not unowned(job, closer=me()):
             return
-        ask_to_close(job, reason)
+        if not ask_to_close(job, reason):
+            unowned(job, closer=None)
         until = time.time() + CLOSE_WAIT
         # a script that began the job ends it and goes on
         while there := alive(job["runner"]) and unowned(job):
@@ -764,8 +830,9 @@ def end_jobs(jobs: list[dict], reason: str = "session-gone") -> None:
             return
         if job.get("begun"):  # its process is the caller's own script, which nobody else may end
             answered(job, False)  # so that other jobs are asked meanwhile
+            unowned(job, closer=None)
             say(f"{job['kind']} of {job['item'] or 'no item'} did not close when asked: process {job['runner']['pid']} still has it")
-        else:
+        elif unowned(job, closer=me()):
             say(f"{job['kind']} of {job['item'] or 'no item'} did not close when asked, so it was ended")
             with contextlib.suppress(ProcessLookupError):  # it ended just now
                 os.kill(job["runner"]["pid"], signal.SIGTERM)
@@ -929,7 +996,7 @@ def to_ask(job: dict, now: dict, why: dict[str, str]) -> list[dict]:
     due = sorted((j for j in can if clock - j.get("asked", 0) > ASK_AGAIN and not closing(j)), key=lambda j: j.get("asked", 0))
     if "whole" not in why:
         holders = [j for key in memory_lacked(why) for j in sharers(job, key, now)]
-        if any(ending(j) and not (j.get("begun") and refused(j)) or closing(j) for j in holders):
+        if any((ending(j) and not (j.get("begun") and refused(j))) or closing(j) for j in holders):
             return []  # its room may be enough
         due = [j for j in due if j in holders][:1]
     for asked in due:
@@ -982,12 +1049,16 @@ def make_job(args: argparse.Namespace, conf: dict) -> dict:
 def place_inside(job: dict, now: dict, parents: list[int]) -> None:
     """Note the job this command already runs in, and refuse what could wait for itself. `parents` are the
     processes above it: a script can forget to set COMPUTER_JOB after `begin`."""
+    named = os.environ.get("COMPUTER_JOB")
     running = [j for j in now["jobs"] if alive(j["runner"])]
-    outer = next((j for j in running if str(j["ticket"]) == os.environ.get("COMPUTER_JOB")), None)
+    outer = next((j for j in running if str(j["ticket"]) == named), None)
     if outer is None:
-        around = [j for j in running if j.get("begun") and j["runner"]["pid"] in parents]
-        outer = min(around, key=lambda j: (parents.index(j["runner"]["pid"]), -j["ticket"]), default=None)
-    if outer is None:
+        around = next((j for j in reversed(running) if j.get("begun") and j["runner"]["pid"] in parents), None)
+        if around and not named:  # it may be older than that turn and have nothing to do with it: only the caller knows
+            raise Refused(
+                f"process {around['runner']['pid']}, which started this, has the turn of a {around['kind']} job, so this could wait for itself: "
+                f"set COMPUTER_JOB={around['ticket']} if it is part of that job, else COMPUTER_JOB=0"
+            )
         return
     job["parent"] = outer["ticket"]
     lends = lender(job, now)
@@ -1032,15 +1103,15 @@ def wait_turn(job: dict, limit: float | None, runner: dict) -> dict:
         now["queue"].append(queued)
         timed, inside = around(queued, now)
     job["ticket"] = queued["ticket"]  # only now that it is written: until then another job could get this number
-    told, why, playing, looked, gpu = None, {}, False, time.time(), None
+    told, why, playing, looked, gpu, gpu_read = None, {}, False, time.time(), None, False
     while True:
         conf, mem = config(), memory()
         opened = [] if inside else open_programs(conf)
         # reading the GPU could skew the timings of a job that has the computer to itself, and take frames from a player
         if timed or not conf["watchGpu"]:
-            gpu = None
-        elif gpu is None or not any(each["holds"] == "jobs" for each in opened):
-            gpu = gpu_state()
+            gpu, gpu_read = None, False
+        elif not gpu_read or not any(each["holds"] == "jobs" for each in opened):
+            gpu, gpu_read = gpu_state(), True
         look = Look(mem, gpu, opened)
         check_fits(job, conf, mem, gpu)
         with state() as now:
@@ -1048,6 +1119,9 @@ def wait_turn(job: dict, limit: float | None, runner: dict) -> dict:
             queued = next((t for t in now["queue"] if t["ticket"] == job["ticket"]), None)
             if queued is None:
                 raise Refused(f"{job['item']} was released, or its session ended, while its {job['kind']} waited")
+            own = next((j for j in reversed(now["jobs"]) if j["runner"] == runner), None)  # the innermost
+            if own and own["ticket"] != queued.get("parent"):
+                raise Refused(f"process {runner['pid']} already has a {own['kind']} job, so this one could wait for itself: `end` that first, or set COMPUTER_JOB={own['ticket']} for what runs inside it")
             if not alive(runner):
                 raise Refused(f"process {runner['pid']} ended while its {job['kind']} waited")
             was_timed, was_inside = timed, inside
@@ -1102,10 +1176,6 @@ def begin(args: argparse.Namespace) -> None:
     if args.process < 1 or not alive(runner):
         raise Refused(f"process {args.process} is not running: name the one that does the work")
     job = make_job(args, conf)
-    with state() as now:
-        outer = next((j for j in reversed(now["jobs"]) if j["runner"] == runner), None)  # the innermost
-    if outer and str(outer["ticket"]) != os.environ.get("COMPUTER_JOB"):
-        raise Refused(f"process {args.process} already has a {outer['kind']} job, so this one could wait for itself: `end` that first, or set COMPUTER_JOB={outer['ticket']} for what runs inside it")
     try:
         wait_turn(job, wait_limit(args, conf), runner)
         print(job["ticket"], flush=True)
@@ -1168,7 +1238,7 @@ def start(job: dict, command: list[str], args: argparse.Namespace) -> int:
 
     def record(process: subprocess.Popen) -> None:
         nonlocal command_process
-        command_process = {"pid": process.pid, "started": started(process.pid, ended=True)}
+        command_process = {"pid": process.pid, "started": started(process.pid, ended=True), "outside": WINDOWS and outside(process.pid)}
         with state() as now:
             for entry in now["jobs"]:
                 if entry["ticket"] == job["ticket"]:
