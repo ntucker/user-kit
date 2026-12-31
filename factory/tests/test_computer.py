@@ -1088,6 +1088,7 @@ open({str(noted)!r}, "w").write(f"{{stays}} {{left}}")
             self.addCleanup(lambda each=each: (each.kill(), each.communicate()))
             each.stdout.readline()  # Python can start itself anew first, and meanwhile nothing can read what it was started with
         person, script, other = (each.pid for each in processes)
+        self.assertEqual(computer.arguments(other), processes[2].args[1:])  # one that can't be read would count as a person's too
 
         def look(names, later=None):
             lists = [{pid: (1, name) for pid, name in each.items()} for each in (names, names if later is None else later)]
