@@ -506,8 +506,8 @@ class ComputerTest(unittest.TestCase):
         self.end_a_session_while_it_waits("gpu")
 
     def end_a_session_while_it_waits(self, needs):
-        owner, script, late, asked = self.session(), self.session(), self.session(), Path(self.home) / "asked"
-        reclaim = f"import time\nopen({str(asked)!r}, 'w').close()\ntime.sleep(2)\nraise SystemExit(1)"
+        owner, script, late, asked, go = self.session(), self.session(), self.session(), Path(self.home) / "asked", Path(self.home) / "go"
+        reclaim = f"import os,time\nopen({str(asked)!r}, 'w').close()\nwhile os.path.exists({str(asked)!r}) and not os.path.exists({str(go)!r}): time.sleep(.05)\nraise SystemExit(1)"
         self.gate("g/1", "gpu", owner).communicate(timeout=10)
         self.call("begin", "--kind", "editor", "--item", "g/1", "--gpu-mib", 25000, "--process", script.pid, "--session-pid", owner.pid, "--reclaim", json.dumps([PY, "-c", reclaim]))
         self.job("picture", "pass", "--gpu-mib", 25000)
@@ -515,6 +515,7 @@ class ComputerTest(unittest.TestCase):
         gate = self.gate("g/1", needs, late)
         self.until(lambda: self.state()["waiting"])
         late.kill(), late.wait()
+        go.touch()
         self.assertIn("ended while", gate.communicate(timeout=10)[1])
         now = self.state()
         self.assertEqual(gate.returncode, 2)
