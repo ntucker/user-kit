@@ -59,7 +59,7 @@ Every push restarts CI, step 6 and, once the PR is ready, Bugbot and the sign-of
 
 ## PR descriptions
 
-- A description states what landing the PR does. Its numbers (test counts, timings, match rates) come from one measurement of the PR's final head against its base. Never report or pool runs made while iterating. Say plainly when a case shows no difference.
+- A description states what landing the PR does. Measure what the PR aims to change or is likely to harm. Name each number's commit; an older one is fine while it likely still holds.
 - Visible UI changes include screenshots of it built and served locally as the repository's README describes. Add light and dark versions only when the change looks different between the two (colors, theme tokens, images).
 - PRs the "Device checks" value covers are checked on a device and say what was checked. Other PRs say they did not need it.
 
