@@ -1068,7 +1068,7 @@ def place_inside(job: dict, now: dict, parents: list[int]) -> None:
     running = [j for j in now["jobs"] if alive(j["runner"])]
     outer = next((j for j in running if str(j["ticket"]) == named), None)
     if outer is None:
-        around = next((j for j in reversed(running) if j.get("begun") and j["runner"]["pid"] in parents), None)
+        around = next((j for pid in parents for j in reversed(running) if j.get("begun") and j["runner"]["pid"] == pid), None)  # the innermost
         if around and not named:  # it may be older than that turn and have nothing to do with it: only the caller knows
             raise Refused(
                 f"process {around['runner']['pid']}, which started this, has the turn of a {around['kind']} job, so this could wait for itself: "
