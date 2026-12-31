@@ -462,6 +462,31 @@ class ComputerTest(unittest.TestCase):
         self.assertNotIn("belongs", gate.communicate(timeout=10)[0])
         go.touch()
 
+    def test_a_gate_after_a_release_keeps_the_editor(self):
+        self.env["COMPUTER_CLOSE_SECONDS"] = "4"
+        session = self.session()
+        options = "--memory-mib", 1, "--gpu-mib", 1, "--item", "g/1", "--session-pid", session.pid, "--reclaim", json.dumps([PY, "-c", "raise SystemExit(1)"])
+        editor = self.job("editor", "import time; time.sleep(60)", *options)
+        self.until(lambda: len(self.state()["jobs"]) == 1)
+        release = self.start("release", "g/1")
+        self.until(lambda: self.state()["jobs"][0].get("answer"))
+        self.assertIn("belongs", self.call("gate", "g/1", "--needs", "computer", "--session-pid", session.pid))
+        self.assertEqual(release.wait(timeout=15), 0)
+        self.assertIsNone(editor.poll())
+
+    def test_a_release_closes_what_refused_another_reason(self):
+        session, script, reasons = self.session(), self.session(), Path(self.home) / "reasons"
+        reclaim = f"import os,time\nwhy = os.environ['COMPUTER_RECLAIM']\nopen({str(reasons)!r}, 'a').write(why + ' ')\ntime.sleep(1.5)\nraise SystemExit(why != 'released')"
+        self.call("begin", "--kind", "editor", "--item", "g/1", "--process", script.pid, "--session-pid", session.pid, "--reclaim", json.dumps([PY, "-c", reclaim]))
+        session.kill(), session.wait()
+        self.call("status")
+        time.sleep(1.5)
+        status = self.start("status")
+        self.until(reasons.exists)
+        self.call("release", "g/1")
+        status.wait(timeout=10)
+        self.assertEqual(reasons.read_text(), "session-gone released ")
+
     def test_a_second_close_does_not_undo_the_first(self):
         script, status, go = self.closing_editor()
         release = self.start("release", "g/1")

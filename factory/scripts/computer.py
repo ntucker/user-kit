@@ -725,6 +725,8 @@ def gate(item: str, needs: list[str], session: dict | None) -> None:
     if not names:
         if session and alive(session):
             take_turn(item, names, session)
+        elif not session:
+            print("found no agent session above this command, so no job changed hands")
         print(f"{item} needs no place: go ahead")
         return
     if session is None:
@@ -782,7 +784,7 @@ def ask_to_close(job: dict, reason: str) -> bool:
             stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
         )
         agreed = done.returncode == 0
-    except (OSError, subprocess.TimeoutExpired):
+    except (OSError, ValueError, subprocess.TimeoutExpired):
         agreed = False
     answered(job, agreed)
     return agreed
@@ -808,18 +810,22 @@ def end_jobs(jobs: list[dict], reason: str = "session-gone") -> None:
     """End jobs nobody owns any more: ask first, so they can save, then end what is left."""
 
     def unowned(job: dict, now: dict) -> dict | None:
-        """The job, unless it ended, or a session came back to the item or took it over."""
-        return next((j for j in now["jobs"] if j["ticket"] == job["ticket"] and j["session"] == job["session"]), None)
+        """The job, unless it ended, or a session came back to the item or took it over, which clears the mark."""
+        return next((j for j in now["jobs"] if j["ticket"] == job["ticket"] and "ending" in j), None)
 
     def claim(job: dict) -> bool:
-        """Become its closer. While it has one, nobody can take it over, and nobody else closes it."""
-        with state() as now:
-            mine = unowned(job, now)
-            if not mine or alive(mine.get("closer")) and mine["closer"] != me():
-                return False
-            mine.update(closer=me(), asked=time.time())  # `closing` goes by the second: this command may be cut off, and its request go on
-            mine.pop("answer", None)
-            return True
+        """Become its closer, after the one it may have. Meanwhile nobody can take it over."""
+        while True:
+            with state() as now:
+                mine = unowned(job, now)
+                if not mine:
+                    return False
+                if not alive(mine.get("closer")) or mine["closer"] == me():
+                    # `closing` goes by the second: this command may be cut off, and its request go on
+                    mine.update(closer=me(), asked=time.time())
+                    mine.pop("answer", None)
+                    return True
+            time.sleep(POLL)
 
     def let_go(job: dict) -> None:
         with state() as now:
