@@ -1183,6 +1183,8 @@ def run(args: argparse.Namespace) -> int:
     job = make_job(args, conf)
     if not (program := shutil.which(args.command[0])):
         raise Refused(f"found no program {args.command[0]!r}")
+    if WINDOWS and "windowsapps" in program.lower():
+        say(f"{program} is a Microsoft Store app: if it fails, what it started can live on. Better give the full path of a program that isn't one, for Python its `sys.executable`")
     try:
         job = wait_turn(job, wait_limit(args, conf), me())
         return start(job, [program, *args.command[1:]], args)
