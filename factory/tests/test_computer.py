@@ -452,6 +452,16 @@ class ComputerTest(unittest.TestCase):
         script.kill(), script.wait()
         self.assertEqual((gate.returncode, status.wait(timeout=10), self.state()["places"]), (2, 0, []))
 
+    def test_an_editor_is_not_taken_over_because_the_closing_command_was_cut_off(self):
+        script, status, go = self.closing_editor()
+        status.kill(), status.wait()
+        gate = self.gate("g/1", "computer", self.session())
+        time.sleep(1)
+        self.assertIsNone(gate.poll())
+        script.kill(), script.wait()
+        self.assertNotIn("belongs", gate.communicate(timeout=10)[0])
+        go.touch()
+
     def test_a_second_close_does_not_undo_the_first(self):
         script, status, go = self.closing_editor()
         release = self.start("release", "g/1")

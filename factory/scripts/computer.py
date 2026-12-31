@@ -817,7 +817,8 @@ def end_jobs(jobs: list[dict], reason: str = "session-gone") -> None:
             mine = unowned(job, now)
             if not mine or alive(mine.get("closer")) and mine["closer"] != me():
                 return False
-            mine["closer"] = me()
+            mine.update(closer=me(), asked=time.time())  # `closing` goes by the second: this command may be cut off, and its request go on
+            mine.pop("answer", None)
             return True
 
     def let_go(job: dict) -> None:
