@@ -401,6 +401,11 @@ else:
     def bind_children(together: bool) -> None:
         """The child leads its own process group here, and a dead job's group is ended by `sweep`."""
 
+    def end_process(pid: int, born: int | None) -> None:
+        if born and started(pid) == born:
+            with contextlib.suppress(ProcessLookupError):  # it ended just now
+                os.kill(pid, signal.SIGTERM)
+
     def end_orphans(child: dict) -> None:
         """End the process group a job's command leads, also what is left of it once the command is gone."""
         if started(child["pid"]) not in (None, child["started"]):
@@ -813,7 +818,7 @@ def end_jobs(jobs: list[dict], reason: str = "session-gone") -> None:
 
     def unowned(job: dict, now: dict) -> dict | None:
         """The job, unless it ended, or a session came back to the item or took it over, which clears the mark."""
-        return next((j for j in now["jobs"] if j["ticket"] == job["ticket"] and "ending" in j), None)
+        return next((j for j in now["jobs"] if j["ticket"] == job["ticket"] and "ending" in j and alive(j["runner"])), None)
 
     def claim(job: dict) -> bool:
         """Become its closer, after whoever else is closing it. Meanwhile nobody can take it over."""
@@ -837,7 +842,7 @@ def end_jobs(jobs: list[dict], reason: str = "session-gone") -> None:
 
     def still_there(job: dict) -> bool:
         with state() as now:
-            return alive(job["runner"]) and bool(unowned(job, now))
+            return bool(unowned(job, now))
 
     def close(job: dict) -> None:
         if not claim(job):
@@ -858,8 +863,7 @@ def end_jobs(jobs: list[dict], reason: str = "session-gone") -> None:
             say(f"{job['kind']} of {job['item'] or 'no item'} did not close when asked: process {job['runner']['pid']} still has it")
         elif claim(job):
             say(f"{job['kind']} of {job['item'] or 'no item'} did not close when asked, so it was ended")
-            with contextlib.suppress(ProcessLookupError):  # it ended just now
-                os.kill(job["runner"]["pid"], signal.SIGTERM)
+            end_process(job["runner"]["pid"], job["runner"]["started"])
 
     together(close, jobs)
 
@@ -1166,7 +1170,7 @@ def wait_turn(job: dict, limit: float | None, runner: dict) -> dict:
                 now["jobs"].append(started_job)
                 return started_job
             stale = claim_stale(now, conf)
-            asked = to_ask(queued, now, why)
+            asked = [] if stale else to_ask(queued, now, why)  # whoever is asked counts as closing from now on, and ending those can take minutes
         text = "; ".join(why.values())
         end_jobs(stale)
         together(lambda other: ask_to_close(other, "needed"), asked)

@@ -499,23 +499,64 @@ class ComputerTest(unittest.TestCase):
         script.kill(), script.wait()
         self.assertNotIn("belongs", gate.communicate(timeout=10)[0])
 
-    def test_a_session_that_ends_during_the_wait_takes_nothing_over(self):
-        for needs in ("computer", "gpu"):
-            with self.subTest(needs):
-                self.setUp()
-                owner, script, late, asked = self.session(), self.session(), self.session(), Path(self.home) / "asked"
-                reclaim = f"import time\nopen({str(asked)!r}, 'w').close()\ntime.sleep(2)\nraise SystemExit(1)"
-                self.gate("g/1", "gpu", owner).communicate(timeout=10)
-                self.call("begin", "--kind", "editor", "--item", "g/1", "--gpu-mib", 25000, "--process", script.pid, "--session-pid", owner.pid, "--reclaim", json.dumps([PY, "-c", reclaim]))
-                self.job("picture", "pass", "--gpu-mib", 25000)
-                self.until(asked.exists)
-                gate = self.gate("g/1", needs, late)
-                self.until(lambda: self.state()["waiting"])
-                late.kill(), late.wait()
-                self.assertIn("ended while", gate.communicate(timeout=10)[1])
-                now = self.state()
-                self.assertEqual(gate.returncode, 2)
-                self.assertEqual({each["session"]["pid"] for each in now["jobs"] + now["places"]}, {owner.pid})
+    def test_a_session_that_ends_during_the_wait_takes_no_job_over(self):
+        self.end_a_session_while_it_waits("computer")
+
+    def test_a_session_that_ends_during_the_wait_takes_no_place_over(self):
+        self.end_a_session_while_it_waits("gpu")
+
+    def end_a_session_while_it_waits(self, needs):
+        owner, script, late, asked = self.session(), self.session(), self.session(), Path(self.home) / "asked"
+        reclaim = f"import time\nopen({str(asked)!r}, 'w').close()\ntime.sleep(2)\nraise SystemExit(1)"
+        self.gate("g/1", "gpu", owner).communicate(timeout=10)
+        self.call("begin", "--kind", "editor", "--item", "g/1", "--gpu-mib", 25000, "--process", script.pid, "--session-pid", owner.pid, "--reclaim", json.dumps([PY, "-c", reclaim]))
+        self.job("picture", "pass", "--gpu-mib", 25000)
+        self.until(asked.exists)
+        gate = self.gate("g/1", needs, late)
+        self.until(lambda: self.state()["waiting"])
+        late.kill(), late.wait()
+        self.assertIn("ended while", gate.communicate(timeout=10)[1])
+        now = self.state()
+        self.assertEqual(gate.returncode, 2)
+        self.assertEqual({each["session"]["pid"] for each in now["jobs"] + now["places"]}, {owner.pid})
+
+    def test_a_job_counts_as_asked_only_once_it_is_asked(self):
+        gone, asked, go = self.session(), Path(self.home) / "asked", Path(self.home) / "go"
+        slow = f"import os,time\nopen({str(asked)!r}, 'w').close()\nwhile not os.path.exists({str(go)!r}): time.sleep(.05)\nraise SystemExit(1)"
+        for item, session, reclaim in (("g/1", gone, slow), ("g/2", self.session(), "raise SystemExit(1)")):
+            self.call("begin", "--kind", "editor", "--item", item, "--process", self.session().pid, "--session-pid", session.pid, "--reclaim", json.dumps([PY, "-c", reclaim]))
+        gone.kill(), gone.wait()
+        self.call("status")
+        time.sleep(1.5)
+        self.job("measure", "pass")
+        self.until(asked.exists)
+        self.assertNotIn("asked", self.state()["jobs"][1])
+        go.touch()
+        self.until(lambda: "asked" in self.state()["jobs"][1])
+
+    def test_a_program_that_got_the_id_of_a_dead_job_is_not_ended(self):
+        editor = self.job("editor", "import time; time.sleep(60)", "--item", "g/1", "--reclaim", json.dumps([PY, "-c", "raise SystemExit(1)"]))
+        self.until(lambda: len(self.state()["jobs"]) == 1)
+        other = self.session()
+        with mock.patch.dict(os.environ, self.env):
+            computer = self.installed()
+
+        def sleep(seconds):
+            """While this close waits for the job, another one starts. Before that one is done, the job dies and its id goes to a new program."""
+            with computer.state() as now:
+                job = now["jobs"][0]
+                if seconds == computer.POLL:
+                    job["runner"]["started"] -= 1
+                    job.pop("closer", None)
+                else:
+                    job["closer"] = computer.me(other.pid)
+            real(seconds)
+
+        real = time.sleep
+        with mock.patch.object(computer.time, "sleep", side_effect=sleep):
+            computer.release("g/1")
+        real(0.5)
+        self.assertIsNone(editor.poll())
 
     def test_a_second_close_does_not_undo_the_first(self):
         script, status, go = self.closing_editor()
