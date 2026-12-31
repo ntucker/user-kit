@@ -59,7 +59,7 @@ Every push restarts CI, step 6 and, once the PR is ready, Bugbot and the sign-of
 
 ## PR descriptions
 
-- A description states what landing the PR does. Measuring can hold up other work, so measure only what the PR sets out to change or is likely to make worse. Say which commits each number comes from. Numbers from before the final head are fine while you have good reason to think they still hold. Never pool runs of different versions. Say plainly when a case shows no difference.
+- A description states what landing the PR does. Measure only what the PR aims to change or is likely to harm. Name each number's commit; an older one is fine while it likely still holds.
 - Visible UI changes include screenshots of it built and served locally as the repository's README describes. Add light and dark versions only when the change looks different between the two (colors, theme tokens, images).
 - PRs the "Device checks" value covers are checked on a device and say what was checked. Other PRs say they did not need it.
 
