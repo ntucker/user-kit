@@ -405,7 +405,7 @@ class ComputerTest(unittest.TestCase):
         old, new, script = self.session(), self.session(), self.session()
         self.env["COMPUTER_CLOSE_SECONDS"] = "20"
         asked, go = Path(self.home) / "asked", Path(self.home) / "go"
-        reclaim = json.dumps([PY, "-c", f"import os,time\nopen({str(asked)!r}, 'w').close()\nwhile not os.path.exists({str(go)!r}): time.sleep(.05)"])
+        reclaim = json.dumps([PY, "-c", f"import os,time\nopen({str(asked)!r}, 'w').close()\nwhile os.path.exists({str(asked)!r}) and not os.path.exists({str(go)!r}): time.sleep(.05)"])
         self.call("begin", "--kind", "editor", "--item", "g/1", "--process", script.pid, "--session-pid", old.pid, "--reclaim", reclaim)
         self.assertIn(f"process {script.pid} belongs", self.call("gate", "g/1", "--needs", "computer", "--session-pid", old.pid))
         old.kill(), old.wait()
@@ -433,7 +433,7 @@ class ComputerTest(unittest.TestCase):
         old, script, asked, go = self.session(), self.session(), Path(self.home) / "asked", Path(self.home) / "go"
         self.env["COMPUTER_CLOSE_SECONDS"] = "20"
         # `released` is refused at once
-        reclaim = f"import os,time\nif os.environ['COMPUTER_RECLAIM'] == 'released': raise SystemExit(1)\nopen({str(asked)!r}, 'w').close()\nwhile not os.path.exists({str(go)!r}): time.sleep(.05)"
+        reclaim = f"import os,time\nif os.environ['COMPUTER_RECLAIM'] == 'released': raise SystemExit(1)\nopen({str(asked)!r}, 'w').close()\nwhile os.path.exists({str(asked)!r}) and not os.path.exists({str(go)!r}): time.sleep(.05)"
         self.call("begin", "--kind", "editor", "--item", "g/1", "--process", script.pid, "--session-pid", old.pid, "--reclaim", json.dumps([PY, "-c", reclaim]))
         old.kill(), old.wait()
         self.call("status")
@@ -522,7 +522,7 @@ class ComputerTest(unittest.TestCase):
 
     def test_a_job_counts_as_asked_only_once_it_is_asked(self):
         gone, asked, go = self.session(), Path(self.home) / "asked", Path(self.home) / "go"
-        slow = f"import os,time\nopen({str(asked)!r}, 'w').close()\nwhile not os.path.exists({str(go)!r}): time.sleep(.05)\nraise SystemExit(1)"
+        slow = f"import os,time\nopen({str(asked)!r}, 'w').close()\nwhile os.path.exists({str(asked)!r}) and not os.path.exists({str(go)!r}): time.sleep(.05)\nraise SystemExit(1)"
         for item, session, reclaim in (("g/1", gone, slow), ("g/2", self.session(), "raise SystemExit(1)")):
             self.call("begin", "--kind", "editor", "--item", item, "--process", self.session().pid, "--session-pid", session.pid, "--reclaim", json.dumps([PY, "-c", reclaim]))
         gone.kill(), gone.wait()
@@ -1082,12 +1082,12 @@ open({str(noted)!r}, "w").write(f"{{stays}} {{left}}")
     def test_a_program_counts_as_a_persons_unless_a_script_marked_it(self):
         computer = self.installed()
         self.configure(programs={"MyGame*": {"unless": "-unattended", "holds": "jobs"}, "MyEditor*": {"unless": "-unattended", "holds": "measure"}})
-        code = "import time; time.sleep(60)"
-        processes = [subprocess.Popen([PY, "-c", code, *flags]) for flags in ([], ["-size=1", "-Unattended"], ["-unattendedly", "-label=-unattended", "a -unattended b"])]
+        code = "import time; print('up', flush=True); time.sleep(60)"
+        processes = [subprocess.Popen([PY, "-c", code, *flags], stdout=subprocess.PIPE) for flags in ([], ["-size=1", "-Unattended"], ["-unattendedly", "-label=-unattended", "a -unattended b"])]
         for each in processes:
-            self.addCleanup(lambda each=each: (each.kill(), each.wait()))
+            self.addCleanup(lambda each=each: (each.kill(), each.communicate()))
+            each.stdout.readline()  # Python can start itself anew first, and meanwhile nothing can read what it was started with
         person, script, other = (each.pid for each in processes)
-        self.until(lambda: all(computer.arguments(each.pid) for each in processes))  # not yet, right after a start
 
         def look(names, later=None):
             lists = [{pid: (1, name) for pid, name in each.items()} for each in (names, names if later is None else later)]
