@@ -39,6 +39,11 @@ TO_RELEASE = (
     (re.compile(r"ntucker/user-kit/(tree|blob)/main/"), r"ntucker/user-kit/\1/release/", None),
     (re.compile(r"--branch main (https://github\.com/ntucker/user-kit)(?![\w.-])"), r"--branch release \1", "setup.md's weekly version check"),
     (re.compile(r'^BRANCH = "main"', re.M), 'BRANCH = "release"', "sync_process.py's clone"),
+    (
+        re.compile(r"Clone its `main` afresh into a scratch folder \(`git clone -q --depth 1 (https://github\.com/ntucker/user-kit)`\)"),
+        r"Clone its `release` afresh into a scratch folder (`git clone -q --depth 1 --branch release \1`)",
+        "create-factory's AGENTS.md paragraph",
+    ),
 )
 VERSION = re.compile(r"(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)")
 

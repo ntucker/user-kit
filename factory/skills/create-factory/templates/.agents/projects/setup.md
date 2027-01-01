@@ -11,6 +11,8 @@ Ask the person for anything you cannot find in the project's settings:
 - Scope: what is in the goal. Other work on the repository becomes a GitHub issue ("Follow-ups").
   Fixes in the upstream repositories `PROJECTS.md` lists are in scope when the repository needs
   them ("Upstream fixes"). Ask the person to attach any of them the project lacks.
+- If `PROJECTS.md` gives a PR preview: whether the cloud environment's network reaches that site, which
+  the autoland review opens. If not, ask them to allow it.
 
 ## 2. Point every agent at `PROJECTS.md` (Claude project only)
 
@@ -56,9 +58,6 @@ claude plugin marketplace add ntucker/user-kit
 claude plugin install factory@user-kit --scope user
 claude plugin install user-kit-web@user-kit --scope user
 ```
-
-If `PROJECTS.md` gives a PR preview, the environment's network must also reach that site, which the
-autoland review opens.
 
 ## 5. Work queue (Claude project only)
 
