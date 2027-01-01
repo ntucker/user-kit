@@ -393,9 +393,12 @@ def check_cursor_plugin() -> None:
     plugins = [(plugin.get("name"), plugin.get("source")) for plugin in market["plugins"]]
     if (manifest["name"], market["name"], plugins) != ("user-kit", "user-kit", [("user-kit", ".")]):
         sys.exit(".cursor-plugin: the plugin, the marketplace and its one entry must be named 'user-kit', and the entry's source must be '.'")
-    if declared := sorted(CURSOR_COMPONENTS & manifest.keys()):
-        sys.exit(f".cursor-plugin/plugin.json declares {declared}: Cursor would then stop looking in the default folder")
-    for source in sorted(SOURCE.glob("*.md")):
+    for name, fields in (("plugin.json", manifest), ("marketplace.json", market["plugins"][0])):  # Cursor merges the two
+        if declared := sorted(CURSOR_COMPONENTS & fields.keys()):
+            sys.exit(f".cursor-plugin/{name} declares {declared}: Cursor would then stop looking in the default folder")
+    for source in sorted(path for path in SOURCE.iterdir() if path.suffix in (".md", ".mdc", ".markdown")):  # what Cursor loads
+        if source.suffix != ".md":
+            sys.exit(f"agents/{source.name}: name it {source.stem}.md, the only ending that Claude Code's copies are made from")
         fields = check_frontmatter(source, source.read_text())
         description = fields.get("description")
         if fields.get("name") != source.stem or not (isinstance(description, str) and description):

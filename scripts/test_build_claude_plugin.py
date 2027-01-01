@@ -315,7 +315,8 @@ class CursorPluginTests(unittest.TestCase):
             ({"manifest": {"name": "kit"}}, "must be named"),
             ({"plugins": []}, "must be named"),
             ({"plugins": [entry, {"name": "factory", "source": "factory"}]}, "must be named"),
-            ({"manifest": {"skills": "./claude/skills"}}, "declares"),
+            ({"manifest": {"skills": "./claude/skills"}}, "plugin.json declares"),
+            ({"plugins": [{**entry, "agents": "./claude/agents"}]}, "marketplace.json declares"),
             ({"agent": "other"}, "Cursor needs the name"),
             ({"description": ""}, "and a description"),
             ({"description": "\n  - Advises"}, "and a description"),
@@ -324,6 +325,15 @@ class CursorPluginTests(unittest.TestCase):
                 self.write(**change)
                 with self.assertRaisesRegex(SystemExit, said):
                     build.check_cursor_plugin()
+
+    def test_rejects_an_agent_that_only_cursor_would_load(self):
+        for name in ("hidden.mdc", "hidden.markdown"):
+            with self.subTest(name):
+                file = self.root / "agents" / name
+                file.write_text("---\nname: hidden\ndescription: Advises\n---\n")
+                with self.assertRaisesRegex(SystemExit, "hidden.md"):
+                    build.check_cursor_plugin()
+                file.unlink()
 
 
 class ReleaseContentsTests(unittest.TestCase):
