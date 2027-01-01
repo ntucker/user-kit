@@ -301,15 +301,21 @@ class CursorPluginTests(unittest.TestCase):
         self.write()
         self.enterContext(patch.multiple(build, ROOT=self.root, SOURCE=self.root / "agents"))
 
-    def write(self, manifest=None, plugins=({"name": "user-kit", "source": "."},), agent="advisor", description="Advises"):
+    def write(self, manifest=None, plugins=({"name": "user-kit", "source": "."},), agent="advisor", description="Advises", key="description", body=""):
         (self.root / ".cursor-plugin/plugin.json").write_text(json.dumps({"name": "user-kit", **(manifest or {})}))
         (self.root / ".cursor-plugin/marketplace.json").write_text(json.dumps({"name": "user-kit", "plugins": plugins}))
-        (self.root / "agents/advisor.md").write_text(f"---\nname: {agent}\ndescription: {description}\n---\n")
+        (self.root / "agents/advisor.md").write_text(f"---\nname: {agent}\n{key}: {description}\n---\n{body}")
 
     def test_accepts_the_shape_the_snapshot_and_cursor_need(self):
         build.check_cursor_plugin()
-        self.write(description='"[Advises] # on design"')
-        build.check_cursor_plugin()
+        for change in (
+            {"description": '"[Advises] # on design"'},
+            {"description": "Null results explained"},
+            {"body": "```yaml\ndescription: # TODO\n```\n"},
+        ):
+            with self.subTest(change):
+                self.write(**change)
+                build.check_cursor_plugin()
 
     def test_rejects_what_breaks_a_snapshot_or_hides_a_part_from_cursor(self):
         entry = {"name": "user-kit", "source": "."}
@@ -323,6 +329,8 @@ class CursorPluginTests(unittest.TestCase):
             ({"description": ""}, "and a description"),
             ({"description": "\n  - Advises"}, "and a description"),
             ({"description": "# TODO"}, "and a description"),
+            ({"description": "null"}, "and a description"),
+            ({"description": "[Advises]", "key": "description "}, "and a description"),
             ({"description": "[Advises]"}, "and a description"),
             ({"description": "{to: advise}"}, "and a description"),
             ({"description": '"  "'}, "and a description"),
