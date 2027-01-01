@@ -24,6 +24,7 @@ class CodexInvocationPolicyTests(unittest.TestCase):
             GENERATED=(self.plugin / "skills",),
         ))
         self.enterContext(patch.object(build, "check_session_line"))
+        self.enterContext(patch.object(build, "check_cursor_plugin"))
         self.enterContext(patch.object(build, "mirrored_sources", self.sources))
         self.enterContext(patch.object(build, "pack_mod_sources", lambda: []))
 
@@ -80,6 +81,7 @@ class ClaudeModelFallbackTests(unittest.TestCase):
             TARGET=self.plugin / "agents", GENERATED=(self.plugin / "agents",),
         ))
         self.enterContext(patch.object(build, "check_session_line"))
+        self.enterContext(patch.object(build, "check_cursor_plugin"))
         self.enterContext(patch.object(build, "mirrored_sources", lambda: []))
         self.enterContext(patch.object(build, "pack_mod_sources", lambda: []))
 
@@ -195,6 +197,7 @@ class SkillPackTests(unittest.TestCase):
             PACK_MODS=self.root / "pack-mods", GENERATED=(self.plugin / "skills", self.packs),
         ))
         self.enterContext(patch.object(build, "check_session_line"))
+        self.enterContext(patch.object(build, "check_cursor_plugin"))
         self.enterContext(patch.object(build, "mirrored_sources", lambda: sorted((self.root / "skills").rglob("*.md"))))
         self.enterContext(patch.object(
             build, "pack_mod_sources", lambda: sorted(p for p in (self.root / "pack-mods").rglob("*") if p.is_file()),
@@ -288,6 +291,65 @@ class SkillPackTests(unittest.TestCase):
         self.write_packs({"web": {"description": "d", "skills": ["ui"]}, "game": {"description": "d", "skills": ["ui"]}})
         with self.assertRaisesRegex(SystemExit, "in both"):
             self.run_build()
+
+
+class CursorPluginTests(unittest.TestCase):
+    def setUp(self):
+        self.root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        for folder in (".cursor-plugin", "agents"):
+            (self.root / folder).mkdir()
+        self.write()
+        self.enterContext(patch.multiple(build, ROOT=self.root, SOURCE=self.root / "agents"))
+
+    def write(self, manifest=None, plugins=({"name": "user-kit", "source": "."},), agent="advisor", description="Advises on design", body=""):
+        (self.root / ".cursor-plugin/plugin.json").write_text(json.dumps({"name": "user-kit", **(manifest or {})}))
+        (self.root / ".cursor-plugin/marketplace.json").write_text(json.dumps({"name": "user-kit", "plugins": plugins}))
+        (self.root / "agents/advisor.md").write_text(f"---\nname: {agent}\ndescription: {description}\n---\n{body}")
+
+    def test_accepts_the_shape_the_snapshot_and_cursor_need(self):
+        build.check_cursor_plugin()
+        for change in (
+            {"description": '"Advises: design"'},
+            {"description": "Null\n  results explained"},
+            {"description": ">\n  Advises\n  on design"},
+            {"body": "```yaml\ndescription: # TODO\n```\n"},
+        ):
+            with self.subTest(change):
+                self.write(**change)
+                build.check_cursor_plugin()
+
+    def test_rejects_what_breaks_a_snapshot_or_hides_a_part_from_cursor(self):
+        entry = {"name": "user-kit", "source": "."}
+        for change, said in (
+            ({"manifest": {"name": "kit"}}, "must be named"),
+            ({"plugins": []}, "must be named"),
+            ({"plugins": [entry, {"name": "factory", "source": "factory"}]}, "must be named"),
+            ({"manifest": {"skills": "./claude/skills"}}, "plugin.json declares"),
+            ({"plugins": [{**entry, "agents": "./claude/agents"}]}, "marketplace.json declares"),
+            ({"agent": "other"}, "Cursor needs the name"),
+            ({"description": ""}, "and a description"),
+            ({"description": "\n  - Advises"}, "and a description"),
+            ({"description": "# TODO"}, "and a description"),
+            ({"description": "null"}, "and a description"),
+            ({"description": "false"}, "and a description"),
+            ({"description": "12"}, "and a description"),
+            ({"description": "[Advises, designs]"}, "and a description"),
+            ({"description": "{to: advise}"}, "and a description"),
+            ({"description": '"  "'}, "and a description"),
+        ):
+            with self.subTest(change):
+                self.write(**change)
+                with self.assertRaisesRegex(SystemExit, said):
+                    build.check_cursor_plugin()
+
+    def test_rejects_an_agent_that_only_cursor_would_load(self):
+        for name in ("hidden.mdc", "hidden.markdown"):
+            with self.subTest(name):
+                file = self.root / "agents" / name
+                file.write_text("---\nname: hidden\ndescription: Advises\n---\n")
+                with self.assertRaisesRegex(SystemExit, "hidden.md"):
+                    build.check_cursor_plugin()
+                file.unlink()
 
 
 class ReleaseContentsTests(unittest.TestCase):

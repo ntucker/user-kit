@@ -4,7 +4,7 @@ Cloud Agents load a dated snapshot, so check cloud only with a snapshot that `/c
 
 ## The audit hook
 
-Untested: whether desktop and cloud run this plugin's `hooks.json` and turn `{"decision": "block", "reason": …}` into a follow-up. Running the script is not that check.
+Untested: whether desktop and cloud run this plugin's `hooks.json` and turn `{"decision": "block", "reason": …}` into a follow-up. Running the script is not that check. For cloud, Cursor's docs list `stop` as supported but name only project, team and enterprise hooks as loaded, not a plugin's. Until this check passes there, don't rely on the audit in cloud: ask for it in the repository's own process.
 
 The hook command is only the `python3` invocation. Don't append `|| true`: when the hook's input arrives as a heredoc, the heredoc binds to `true` and the script reads empty stdin. The script exits 0 when it prints the block. A missing script makes python exit 2, which is recorded as blocked with an empty response, so there is no follow-up.
 
@@ -14,7 +14,7 @@ If it fails, first check that the stop payload there has a `transcript_path` the
 
 ## The skill rule
 
-Untested: whether desktop and cloud load `rules/load-related-skills.mdc`. Cursor's plugin docs say a plugin's `rules/` folder ships rules and that plugin rules appear in Customize → Rules. The `agent` CLI ignores plugin rules (checked on 2.0.13), so there the audit hook above is the fix.
+Untested: whether desktop and cloud load `rules/load-related-skills.mdc`. Cloud should: on 1 January 2027 a Cloud Agent without this plugin had another plugin's `alwaysApply: true` rule in its context. Cursor's plugin docs say a plugin's `rules/` folder ships rules and that plugin rules appear in Customize → Rules. The `agent` CLI ignores plugin rules (checked on 2.0.13), so there the audit hook above is the fix.
 
 The rule loads in a place when it is listed in Customize → Rules there. To confirm the line also reaches the model, ask an agent in a fresh chat, in a workspace other than this repo and without tools, to quote any rule that tells it to load more than one skill. The session-start hook may deliver the same line, so the quote confirms delivery, not the rule.
 

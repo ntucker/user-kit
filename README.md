@@ -58,7 +58,15 @@ Cursor reads the plugin from `.cursor-plugin/plugin.json` and loads skills from 
 
 ### Cursor cloud
 
-Cloud Agents, Projects, and Grok Bot cannot see `~/.cursor/plugins/local`. Install the newest dated snapshot repo instead, named `user-kit-YYYY-MM-DD` (or `user-kit-YYYY-MM-DD-HHMM`). `/cut-cloud` in `cursor-skills-sync` publishes a new snapshot. To pick up new commits, install the newer snapshot. Reinstalling an older one does not update it.
+Cloud Agents, Projects, and Grok Bot cannot see `~/.cursor/plugins/local`. Install the newest dated snapshot repo instead, named `user-kit-YYYY-MM-DD` (or `user-kit-YYYY-MM-DD-HHMM`). `/cut-cloud` in `cursor-skills-sync` publishes a new snapshot. To pick up new commits, install the newer snapshot. Reinstalling an older one does not update it. An agent keeps the plugin versions it started with, so start a new one after an install.
+
+An agent without the snapshot can still read any skill or subagent from this repository, which is public:
+
+```sh
+git clone -q --depth 1 https://github.com/ntucker/user-kit /tmp/user-kit   # then read skills/<name>/SKILL.md
+```
+
+A repository's instructions for Cursor should name this clone, not a dated snapshot, so that they never fall behind.
 
 ## Install in Claude Code
 
@@ -260,7 +268,7 @@ To bring a factory up to the latest process later, send `/factory:create-factory
 - `packs/<pack>/` — the generated Claude Code plugin `user-kit-<pack>`: its skills (moved out of `claude/skills/`), manifest and README, and its mod if it has one
 - `pack-mods/<pack>/` — the Claude Code mod a pack carries, such as the game pack's tool `unreal`, which calls a running Unreal editor's MCP tools: `hooks/`, `tests/` and `types/`, mirrored into the pack. Test it with `claude plugin test packs/<pack>` after the build script
 - `hooks/` — plugin hooks in Claude Code's format, which Cursor's `agent` CLI also runs:
-  - at session start, tell the model to load every skill a task needs, not only the first (Cursor's `agent` CLI drops the output; Cursor desktop should get the line from `rules/`, untested)
+  - at session start, tell the model to load every skill a task needs, not only the first (Cursor's `agent` CLI drops the output; Cloud Agents and Cursor desktop should get the line from `rules/`, untested with this plugin)
   - when an agent that changed a skill tries to finish without having loaded skill "agent-instructions", have it load that skill and audit the change
 - `evals/load-related-skills/` — measures whether Claude still needs the session-start line, and says when to remove it (`python3 evals/load-related-skills/run.py`)
 - `rules/` — always-applied Cursor rules

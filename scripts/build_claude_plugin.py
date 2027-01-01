@@ -72,6 +72,9 @@ PACKS = ROOT / "packs"
 PACK_MODS = ROOT / "pack-mods"
 PACK_MOD_FOLDERS = ("hooks", "tests", "types")  # what a pack's mod is made of; the rest of a pack is generated
 GENERATED = (TARGET, *(PLUGIN / name for name in MIRRORED), PACKS)
+CURSOR_COMPONENTS = {"skills", "agents", "rules", "hooks", "commands", "mcpServers"}  # manifest fields that replace a default folder
+# More than one word, and no opening of a comment, list or mapping: the frontmatter parser returns those, null and numbers as text
+IN_WORDS = re.compile(r"[^\s#\[{]\S*\s+\S")
 PACK_NAME = re.compile(r"[a-z0-9]+(-[a-z0-9]+)*")
 
 MODEL_LINE = re.compile(r"^model:\s*(\S+?)(?:\[effort=([\w-]+)\])?\s*$", re.M)
@@ -385,8 +388,28 @@ def check_session_line() -> None:
         )
 
 
+def check_cursor_plugin() -> None:
+    """Fail on a Cursor manifest, marketplace or agent that GOALS.md rules 5 to 7 rule out: nothing else here
+    reads them, so a break would first show in a cloud snapshot or on the desktop."""
+    manifest, market = (json.loads((ROOT / ".cursor-plugin" / name).read_text()) for name in ("plugin.json", "marketplace.json"))
+    plugins = [(plugin.get("name"), plugin.get("source")) for plugin in market["plugins"]]
+    if (manifest["name"], market["name"], plugins) != ("user-kit", "user-kit", [("user-kit", ".")]):
+        sys.exit(".cursor-plugin: the plugin, the marketplace and its one entry must be named 'user-kit', and the entry's source must be '.'")
+    for name, fields in (("plugin.json", manifest), ("marketplace.json", market["plugins"][0])):  # Cursor merges the two
+        if declared := sorted(CURSOR_COMPONENTS & fields.keys()):
+            sys.exit(f".cursor-plugin/{name} declares {declared}: Cursor would then stop looking in the default folder")
+    for source in sorted(path for path in SOURCE.iterdir() if path.suffix in (".md", ".mdc", ".markdown")):  # what Cursor loads
+        if source.suffix != ".md":
+            sys.exit(f"agents/{source.name}: name it {source.stem}.md, the only ending that Claude Code's copies are made from")
+        fields = check_frontmatter(source, source.read_text())
+        description = fields.get("description")
+        if fields.get("name") != source.stem or not (isinstance(description, str) and IN_WORDS.match(description)):
+            sys.exit(f"agents/{source.name}: Cursor needs the name {source.stem!r} and a description in words")
+
+
 def main() -> int:
     check_session_line()
+    check_cursor_plugin()
     files = expected()
     existing = existing_codex_metadata() | {
         path for directory in GENERATED for path in directory.rglob("*") if path.is_file() and not laid_by_claude_code(path)
