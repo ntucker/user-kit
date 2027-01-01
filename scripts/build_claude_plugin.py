@@ -73,8 +73,8 @@ PACK_MODS = ROOT / "pack-mods"
 PACK_MOD_FOLDERS = ("hooks", "tests", "types")  # what a pack's mod is made of; the rest of a pack is generated
 GENERATED = (TARGET, *(PLUGIN / name for name in MIRRORED), PACKS)
 CURSOR_COMPONENTS = {"skills", "agents", "rules", "hooks", "commands", "mcpServers"}  # manifest fields that replace a default folder
-# a description that is a comment, list, mapping or null, which the frontmatter parser returns as text
-NOT_WORDS = re.compile(r"^description[ \t]*:[ \t]*(?:[#\[{]|(?:null|~)[ \t]*(?:#.*)?$)", re.M | re.I)
+# More than one word, and no opening of a comment, list or mapping: the frontmatter parser returns those, null and numbers as text
+IN_WORDS = re.compile(r"[^\s#\[{]\S*\s+\S")
 PACK_NAME = re.compile(r"[a-z0-9]+(-[a-z0-9]+)*")
 
 MODEL_LINE = re.compile(r"^model:\s*(\S+?)(?:\[effort=([\w-]+)\])?\s*$", re.M)
@@ -401,11 +401,9 @@ def check_cursor_plugin() -> None:
     for source in sorted(path for path in SOURCE.iterdir() if path.suffix in (".md", ".mdc", ".markdown")):  # what Cursor loads
         if source.suffix != ".md":
             sys.exit(f"agents/{source.name}: name it {source.stem}.md, the only ending that Claude Code's copies are made from")
-        text = source.read_text()
-        fields, header = check_frontmatter(source, text), text.split("\n---", 1)[0]
+        fields = check_frontmatter(source, source.read_text())
         description = fields.get("description")
-        in_words = isinstance(description, str) and description.strip() and not NOT_WORDS.search(header)
-        if fields.get("name") != source.stem or not in_words:
+        if fields.get("name") != source.stem or not (isinstance(description, str) and IN_WORDS.match(description)):
             sys.exit(f"agents/{source.name}: Cursor needs the name {source.stem!r} and a description in words")
 
 
