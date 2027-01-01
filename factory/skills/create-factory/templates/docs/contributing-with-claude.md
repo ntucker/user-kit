@@ -54,7 +54,7 @@ You do this once per project.
 
 ## Use a Cursor project instead
 
-In Cursor, open Projects, then New Project, and choose `<owner>/<repo>` under Workspace. Then do step 4
+In Cursor, open Projects, then New Project, and choose this repository under Workspace. Then do step 4
 above, and answer the coordinator's questions. The rest of the setup is Claude's.
 
 ## Work in the project

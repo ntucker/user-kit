@@ -76,7 +76,7 @@ Handed-on work goes to exactly one place:
 The queue is one list that the whole project shares:
 
 - In a Claude project, it is the file `/mnt/project-files/work-queue/work-queue.json`. Workers change it, only through the `queue` tool; the coordinator, which lacks that tool, reads the file. If the tool's description names a bare `work-queue.json`, it would use a private file: `ln -sfn` the shared file into each directory you call it from, and tell the coordinator ([Project setup](.agents/projects/setup.md), step 5).
-- In a Cursor project, it is the project's tracked tasks. Only the coordinator changes them, so a worker sends it each new item and each change to one, and it records them at once. What a task has no field for goes in its text. The coordinator refuses what the `queue` tool would: a change to an item that another thread runs (except to take it over, as "When one stalls" in [Limited resources](.agents/projects/limited-resources.md) says), and a file that another open item holds.
+- In a Cursor project, it is the project's tracked tasks. Only the coordinator changes them, so a worker sends it each new item and each change to one, and it records them at once. What a task has no field for goes in its text. The coordinator refuses what the `queue` tool would: marking an item `running` while another thread runs it, and a file that another open item holds.
 
 What follows holds for both:
 
