@@ -52,6 +52,11 @@ You do this once per project.
 6. Paste the text the coordinator gives you into the settings, under General, "What do you want to
    work on?". Add the block it gives you to the setup script.
 
+## Use a Cursor project instead
+
+In Cursor, open Projects, then New Project, and choose `<owner>/<repo>` under Workspace. Then do step 4
+above, and answer the coordinator's questions. The rest of the setup is Claude's.
+
 ## Work in the project
 
 - Ask for a change in the project chat. The coordinator starts a worker thread for it. It also
@@ -60,7 +65,7 @@ You do this once per project.
   links. To limit how many workers run or how many tokens they spend, tell the coordinator.
 - Answer the decision cards that workers post in their threads. They ask when a choice changes what
   you asked for, or needs access only you can give.
-- A pull request for work you asked for merges on its own once every check `PROJECTS.md` requires,
+- A pull request for work you asked for is merged by its worker, in a Cursor project after asking for your word, once every check `PROJECTS.md` requires,
   the sign-off review, and a last automated review before merging all pass. If `PROJECTS.md` names
   no required check or no sign-off review, the pull request waits for a person to merge it. It also
   waits if it changes a file that sets the rules, such as `PROJECTS.md`, `AGENTS.md` or `.github/`

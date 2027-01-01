@@ -27,7 +27,7 @@ Work inside an open editor costs seconds; a package for every look costs minutes
    - After `--`, flags the project needs.
 3. Work through `call` and `python` of the same script. `call` alone lists the toolsets, and with a toolset's name describes it. From `python`, only a last expression comes back; what the code prints goes to the editor's log.
 
-`call` returns text only. To see a capture, call the editor with tool `mcp__user-kit-gamedev__unreal`, if the session has it, at the URL that `address` prints: it returns the picture as an image. The script can't see all the calls that another MCP client makes, so the editor then counts as in use for 60 minutes (`keep` extends that), and nothing saves before a game starts: save first. `--help` lists the rest.
+`call` returns text only. To see a capture, call the editor with the game pack's tool `unreal`, at the URL that `address` prints: it returns the picture as an image. The script can't see all the calls that another MCP client makes, so the editor then counts as in use for 60 minutes (`keep` extends that), and nothing saves before a game starts: save first. A session without that tool writes the capture to a file from `python`, as "Play at the player's size" says, and reads the file. `--help` lists the rest.
 
 Each checkout's editor has an address of its own; the default port, 8000, may be another project's. Never drive an editor someone else opened, and never run a normal build of a checkout while its own editor is open.
 
@@ -38,7 +38,7 @@ The size given to `--view` is the editor's, not the game's. Started at 5120 × 2
 1. Set `new_window_width` and `new_window_height` of `LevelEditorPlaySettings`.
 2. Call `StartPIE` with `playMode` `PlayMode_InEditorFloating`.
 
-`CaptureGameViewport` returns at most 1024 pixels on the long edge unless `maxResolution` asks for more, up to 4096. An answer of tool `mcp__user-kit-gamedev__unreal` carries 4 MiB, which is about 3 MB of picture. One race frame was 8 MB as PNG at 4096, and 2.5 MB at 2048. To keep a picture that is too large, capture inside `execute_python` with `await call_tool(...)` and write its `image['data']`, which is base64, to a file. A window larger than the screen is untested.
+`CaptureGameViewport` returns at most 1024 pixels on the long edge unless `maxResolution` asks for more, up to 4096. An answer of the game pack's tool `unreal` carries 4 MiB, which is about 3 MB of picture. One race frame was 8 MB as PNG at 4096, and 2.5 MB at 2048. To keep a picture that is too large, capture inside `execute_python` with `await call_tool(...)` and write its `image['data']`, which is base64, to a file. A window larger than the screen is untested.
 
 The editor can draw HDR without a window. Skill "hdr-and-display" says how to turn it on and keep its values.
 

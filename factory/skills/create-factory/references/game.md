@@ -5,7 +5,7 @@ The person's games start from these choices. Each holds unless they say otherwis
 Ask with the rest in "Before starting":
 
 - The engine version, and which of the choices below they want otherwise. Unanswered, assume the latest Unreal release and all of them.
-- The computer that builds and draws the game: it needs the engine and a strong GPU. Check with `list_devices` that it can be reached, and ask which folder there the project goes in.
+- The computer that builds and draws the game: it needs the engine and a strong GPU. Check that it can be reached, and ask which folder there the project goes in.
 - Where sound comes from, and a budget for paid generation. Assume ElevenLabs, without asking which, when its connector is there; still ask for the budget.
 - Whether Codex, when that computer or the repository has it, is the second reviewer.
 - Which model reviews ideas that workers have on their own. Assume the latest Fable.
@@ -38,7 +38,7 @@ They need `computer run`, from the `factory` plugin on that computer, or the gam
 
 Beyond what every factory's `AGENTS.md` has, it carries the choices above that later work must keep, and these:
 
-- For making and judging the game, use the skills of user-kit's game pack, `user-kit-gamedev:<name>`. A tool of the game's own for a job, such as a launcher for live editors, is named here and comes before the command a skill gives for that job; the skill still says how the job behaves.
+- For making and judging the game, use the skills of user-kit's game pack (`user-kit-gamedev`). A tool of the game's own for a job, such as a launcher for live editors, is named here and comes before the command a skill gives for that job; the skill still says how the job behaves.
 - Read the installed engine's own source and headers before using an engine API: it changes with every release.
 - What a placeholder may be here, and the budget for paid generation, with who to ask beyond it.
 - Never run a normal build of a checkout while its own editor is open.
