@@ -301,10 +301,10 @@ class CursorPluginTests(unittest.TestCase):
         self.write()
         self.enterContext(patch.multiple(build, ROOT=self.root, SOURCE=self.root / "agents"))
 
-    def write(self, manifest=None, plugins=({"name": "user-kit", "source": "."},), agent="advisor"):
+    def write(self, manifest=None, plugins=({"name": "user-kit", "source": "."},), agent="advisor", description="Advises"):
         (self.root / ".cursor-plugin/plugin.json").write_text(json.dumps({"name": "user-kit", **(manifest or {})}))
         (self.root / ".cursor-plugin/marketplace.json").write_text(json.dumps({"name": "user-kit", "plugins": plugins}))
-        (self.root / "agents/advisor.md").write_text(f"---\nname: {agent}\ndescription: Advises\n---\n")
+        (self.root / "agents/advisor.md").write_text(f"---\nname: {agent}\ndescription: {description}\n---\n")
 
     def test_accepts_the_shape_the_snapshot_and_cursor_need(self):
         build.check_cursor_plugin()
@@ -317,6 +317,8 @@ class CursorPluginTests(unittest.TestCase):
             ({"plugins": [entry, {"name": "factory", "source": "factory"}]}, "must be named"),
             ({"manifest": {"skills": "./claude/skills"}}, "declares"),
             ({"agent": "other"}, "Cursor needs the name"),
+            ({"description": ""}, "and a description"),
+            ({"description": "\n  - Advises"}, "and a description"),
         ):
             with self.subTest(change):
                 self.write(**change)

@@ -397,8 +397,9 @@ def check_cursor_plugin() -> None:
         sys.exit(f".cursor-plugin/plugin.json declares {declared}: Cursor would then stop looking in the default folder")
     for source in sorted(SOURCE.glob("*.md")):
         fields = check_frontmatter(source, source.read_text())
-        if fields.get("name") != source.stem or not fields.get("description"):
-            sys.exit(f"agents/{source.name}: Cursor needs the name {source.stem!r} and a description")
+        description = fields.get("description")
+        if fields.get("name") != source.stem or not (isinstance(description, str) and description):
+            sys.exit(f"agents/{source.name}: Cursor needs the name {source.stem!r} and a description in words")
 
 
 def main() -> int:
