@@ -308,6 +308,8 @@ class CursorPluginTests(unittest.TestCase):
 
     def test_accepts_the_shape_the_snapshot_and_cursor_need(self):
         build.check_cursor_plugin()
+        self.write(description='"[Advises] # on design"')
+        build.check_cursor_plugin()
 
     def test_rejects_what_breaks_a_snapshot_or_hides_a_part_from_cursor(self):
         entry = {"name": "user-kit", "source": "."}
@@ -320,6 +322,10 @@ class CursorPluginTests(unittest.TestCase):
             ({"agent": "other"}, "Cursor needs the name"),
             ({"description": ""}, "and a description"),
             ({"description": "\n  - Advises"}, "and a description"),
+            ({"description": "# TODO"}, "and a description"),
+            ({"description": "[Advises]"}, "and a description"),
+            ({"description": "{to: advise}"}, "and a description"),
+            ({"description": '"  "'}, "and a description"),
         ):
             with self.subTest(change):
                 self.write(**change)
