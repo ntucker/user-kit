@@ -15,7 +15,7 @@ The change is the first of these that exists:
 2. Uncommitted work: `git diff HEAD`, and each untracked file that `git status --short --untracked-files=all` lists, read whole.
 3. The branch's commits since it left its base (`git diff <base>...HEAD`).
 
-Edit only the change's own code, and code that a fix must touch to reuse it.
+Edit only the change's own code, tests that pin its behavior, and code that a fix must touch to reuse it.
 
 ## Review
 
@@ -34,4 +34,4 @@ Start three subagents at once, on your own machine so that they read your checko
 
 ## Fix
 
-A finding is a lead, because reviewers are often wrong: check each against the code before you act on it. Fix what holds as "Refactoring" in skill "clean-code" says, keeping the results, errors and side effects that callers get. Leave a finding whose fix would change those, or would restructure more than the change itself. Then run the checks that verified the change, and report the scope you took, what you fixed, and what you left with the reason.
+A finding is a lead, because reviewers are often wrong: check each against the code before you act on it. Fix what holds as "Refactoring" in skill "clean-code" says, inside the scope above, keeping the results, errors and side effects that callers get. Leave a finding whose fix would change those, or would restructure more than the change itself. Then run the checks that verified the change, and report the scope you took, what you fixed, and what you left with the reason.
