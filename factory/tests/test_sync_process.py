@@ -111,6 +111,13 @@ class SyncTest(unittest.TestCase):
         self.commit(self.repo)
         self.assertIn("added     build.md", self.sync())
 
+    def test_a_file_that_already_reads_as_its_new_template_is_not_kept(self):
+        self.set_up()
+        (self.repo / "new.md").write_text("x\n")
+        self.commit(self.repo)
+        self.kit_file("templates/new.md", "x\n")
+        self.assertNotIn("kept", self.sync())
+
     def test_recording_never_moves_a_version_or_records_files_that_are_not_there(self):
         self.kit_file("kinds/game/.agents/projects/game.md", "one\n")
         self.set_up()
@@ -132,6 +139,24 @@ class SyncTest(unittest.TestCase):
         self.assertEqual(git(self.repo, "status", "--porcelain"), "")
         self.sync("--base", start)
         self.assertEqual((self.read("new.md"), self.read(f"{RECORDS}/game.md")), ("x\n", "two\n"))
+
+    def test_an_update_brings_the_process_filter_and_its_marks(self):
+        shared = self.kit / SHARED
+        (shared / RECORDS / "read.py").unlink()
+        for path in shared.rglob("*.md"):
+            lines = path.read_text().splitlines(keepends=True)
+            path.write_text("".join(line for line in lines if "<!-- for: " not in line and "<!-- /for -->" not in line))
+        self.commit(self.kit)
+        self.set_up()
+        shutil.copytree(SKILL / "templates", shared, dirs_exist_ok=True)
+        self.commit(self.kit)
+        self.assertIn(f"added     {RECORDS}/read.py", self.sync())
+        self.commit(self.repo)
+        git(self.repo, "update-ref", "refs/remotes/origin/main", "HEAD")
+        script = git(self.repo, "show", f"origin/main:{RECORDS}/read.py")
+        part = subprocess.run([sys.executable, "-", "coordinator", "cursor"], input=script, cwd=self.repo, check=True, capture_output=True, text=True).stdout
+        self.assertIn("## Follow-ups", part)
+        self.assertNotIn("## PR lifecycle", part)
 
     def test_a_file_that_only_looks_like_a_record_is_left_alone(self):
         self.set_up()

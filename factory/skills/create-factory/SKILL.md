@@ -20,10 +20,22 @@ If the request is for an app, read [App scaffold](references/app.md) first, and 
 Every factory has two files, which the process and every later task read. Add whichever is missing:
 
 - `GOALS.md`: the purpose the person gave and who it is for. Which changes need a check on a device is process, so it goes in `PROJECTS.md`. The product is theirs, so features, principles and taglines come from them.
-- `AGENTS.md`: opens by pointing to `GOALS.md`, then carries the choices later work must keep and how to run the checks. A Cursor project's agents start from this file alone, so it also has these two paragraphs:
+- `AGENTS.md`: a Cursor project's agents start from this file alone, so it opens with how an agent prints its part of the process:
+
+  ````markdown
+  In a project with a coordinator, in Claude or Cursor, start with this command. Your role is `coordinator` (the project chat) or `worker` (a thread it started, or a session that a thread started on a computer), and your tool is `claude` or `cursor`. A subagent, such as a reviewer, skips this and follows its brief.
+
+  ```sh
+  git fetch -q origin +main:refs/remotes/origin/main && git show origin/main:.agents/projects/read.py | python3 - <role> <tool>
+  ```
+
+  It prints your part of the process, `PROJECTS.md`. On Windows, use `python`. If the fetch fails, retry, or stop and report it: an older copy may hold old rules. If the fetch works but you get an error or no output, read the whole file (`git show origin/main:PROJECTS.md`). Otherwise open it only to edit it, and then read all of it. Read the files it sends you to from `origin/main` too, not from your checkout.
+  ````
+
+  Next it points to `GOALS.md`, then carries the choices later work must keep, how to run the checks, and these two paragraphs:
 
   ```text
-  Work reaches `main` only as a pull request. In a project with a coordinator, in Claude or Cursor, `PROJECTS.md` says how: read it, and each file it sends you to, from a freshly fetched `origin/main` (`git fetch origin main && git show origin/main:PROJECTS.md`), not from your checkout. Otherwise branch from a freshly fetched `origin/main`, open the pull request and leave the merge to the owner.
+  Work reaches `main` only as a pull request. Without a coordinator, branch from a freshly fetched `origin/main`, open the pull request and leave the merge to the owner.
 
   A skill or subagent named here that your session doesn't list is in the public repository `ntucker/user-kit`. Clone its `main` afresh into a scratch folder (`git clone -q --depth 1 https://github.com/ntucker/user-kit`) and read `skills/<name>/SKILL.md`, `factory/skills/<name>/SKILL.md` or `agents/<name>.md` there.
   ```
@@ -42,7 +54,7 @@ For an app or a game, or when the person asks, the name, theme and logo are sett
    - the purpose, the platforms, what the person settled (it stays unless they reopen it), and a look they described as the direction;
    - where to send an approved name: this session's thread, or outside a project the person, who brings it back;
    - the model and effort it should be on; its first message names what it is running and, if that differs, asks the person to switch;
-   - the work: act only on a choice the person approves in their own words. If the name is not settled, offer a few names and send the approved one before anything else. Then offer a few distinct sets of theme (light and dark each a place in the concept) and logo, drawn so the person sees them; for an approved set, watch the setup's pull request until it merges, then replace the placeholders in one pull request, following `PROJECTS.md` from a freshly fetched `origin/main` of the new repository.
+   - the work: act only on a choice the person approves in their own words. If the name is not settled, offer a few names and send the approved one before anything else. Then offer a few distinct sets of theme (light and dark each a place in the concept) and logo, drawn so the person sees them; for an approved set, watch the setup's pull request until it merges, then replace the placeholders in one pull request, following `AGENTS.md` from a freshly fetched `origin/main` of the new repository.
 2. Once the name is settled, set up with placeholders for the theme and logo, swappable in one place as [App scaffold](references/app.md) describes: a neutral grey theme in light and dark and a monogram logo. Send the thread the setup's pull request once it is open.
 
 ## The process
@@ -55,7 +67,7 @@ python3 <skill-dir>/scripts/sync_process.py <checkout>
 
 It adds `PROJECTS.md`, `.agents/projects/`, `docs/plans/README.md`, `docs/contributing-with-claude.md` and the README's "Contributing with Claude" section, and records the template version in `.agents/projects/template-version`. For a game, add `--kind game`. Don't copy or compare the templates by hand. Then:
 
-1. In `PROJECTS.md`, fill in the title, the "This repository" list and the upstream list. In `docs/contributing-with-claude.md`, fill in `<owner>/<repo>` and the upstream repositories, dropping that clause when there are none. The required checks are the jobs that report on a pull request's head commit, by the names the workflows give them. Where the repository has none of something (a PR preview, an upstream repository), write "none": the steps that use a value say what happens without it. Leave the other angle-bracket words (`<head>`, `<N>`) and every `{word}` in the other files; the agent doing the work later fills those.
+1. In `PROJECTS.md`, fill in the title, the "This repository" list and the upstream list. In `docs/contributing-with-claude.md`, fill in `<owner>/<repo>` and the upstream repositories, dropping that clause when there are none. The required checks are the jobs that report on a pull request's head commit, by the names the workflows give them. Where the repository has none of something (a PR preview, an upstream repository), write "none": the steps that use a value say what happens without it. Leave the other angle-bracket words (`<head>`, `<N>`, `<tool>`) and every `{word}` in the other files; the agent doing the work later fills those.
 2. A PR preview comes from whatever hosts the repository's site. Its line gives the address for a PR and the signal that the preview serves the head (a bot comment or a deployment that names the commit), since autoland waits on that signal. Add the preview deploy if the repository has a site and lacks it.
 3. The README says how to build and run the project locally as CI does.
 
@@ -76,4 +88,4 @@ The setup's pull request is all this skill delivers, plus, for a brand, its thre
 
 ## Updating the process
 
-On a branch, with the process files committed, run `python3 <skill-dir>/scripts/sync_process.py <checkout>`. It merges what changed in the templates since the recorded version into the repository's files, leaves what the repository changed, and prints what to do with each file it touched and with the result. When a README section's steps moved to a file it now links, such as `docs/contributing-with-claude.md`, move the repository's own lines from those steps into that file, and fill in that file's values. Make `AGENTS.md` carry the two paragraphs that "Before starting" gives, as they read there: add a missing one, and replace an older wording. The result is one pull request for the person to merge.
+On a branch, with the process files committed, run `python3 <skill-dir>/scripts/sync_process.py <checkout>`. It merges what changed in the templates since the recorded version into the repository's files, leaves what the repository changed, and prints what to do with each file it touched and with the result. When a README section's steps moved to a file it now links, such as `docs/contributing-with-claude.md`, move the repository's own lines from those steps into that file, and fill in that file's values. Make `AGENTS.md` carry the text that "Before starting" gives for it, as it reads there and in that order: add what is missing, and replace an older wording. The result is one pull request for the person to merge.
