@@ -12,6 +12,7 @@ The sync engine's hooks and `/cut-cloud` stay in the separate `cursor-skills-syn
 | --- | --- |
 | Cursor desktop | [Clone into Cursor's local plugin folder](#cursor-desktop) |
 | Cursor cloud (Cloud Agents, Projects, Grok Bot) | [Import the newest dated snapshot](#cursor-cloud) |
+| Your own computer, for a Cursor project's agents | [Start a worker on it](#connect-a-computer) |
 | Claude Code (terminal, desktop app, or the extension in Cursor or VS Code) | [Add the marketplace and install the plugin](#install-in-claude-code) |
 | Claude Code cloud sessions | [Run the same commands in the environment setup script](#claude-code-cloud-sessions) |
 | Codex CLI or desktop | [Add the Codex marketplace and install the skills](#install-in-codex) |
@@ -49,7 +50,7 @@ These instructions are for Codex, not Cursor. Keep using the local clone in Curs
 1. Clone the repo into Cursor's local plugin folder. Keep the directory name `user-kit`.
 
    ```sh
-   git clone https://github.com/ntucker/user-kit.git ~/.cursor/plugins/local/user-kit
+   git clone https://github.com/ntucker/user-kit.git "$HOME/.cursor/plugins/local/user-kit"
    ```
 
 2. Restart Cursor, or run **Developer: Reload Window**.
@@ -59,6 +60,27 @@ Cursor reads the plugin from `.cursor-plugin/plugin.json` and loads skills from 
 ### Cursor cloud
 
 Cloud Agents, Projects, and Grok Bot cannot see `~/.cursor/plugins/local`. Install the newest dated snapshot repo instead, named `user-kit-YYYY-MM-DD` (or `user-kit-YYYY-MM-DD-HHMM`). `/cut-cloud` in `cursor-skills-sync` publishes a new snapshot. To pick up new commits, install the newer snapshot. Reinstalling an older one does not update it.
+
+### Connect a computer
+
+A Cursor project's agents run in the cloud. They can work on a computer of yours, such as one with a GPU or a game engine, while a worker runs on it ([Cursor's guide](https://docs.grok.com/build/agents-window/cloud-agent/self-hosted/my-machines)):
+
+1. Install the CLI. On Windows it also needs [Git for Windows](https://git-scm.com/download/win).
+
+   ```sh
+   curl https://cursor.com/install -fsS | bash         # macOS, Linux and WSL
+   irm 'https://cursor.com/install?win32=true' | iex   # Windows PowerShell
+   ```
+
+2. Sign in to the account that owns the project: `cursor-agent login`.
+3. Put user-kit in that computer's local plugin folder, as in step 1 of [Cursor desktop](#cursor-desktop). The worker loads its skills, subagents and rules from there when an agent starts, so `git pull` there is the update step.
+4. Start the worker in the checkout of the project's repository, and leave it running:
+
+   ```sh
+   cursor-agent worker start --name "<a name for this computer>"
+   ```
+
+   From another folder, add `--worker-dir <checkout>`.
 
 ## Install in Claude Code
 
@@ -182,7 +204,7 @@ In each cloud environment that runs a factory, add `work-queue@user-kit` beside 
 
 Then, in each factory's project chat, send `/factory:create-factory update this repo's process to the latest`. The update points `PROJECTS.md` at `factory:post-push-review` and the weekly check at the new templates path. Ask the coordinator to recreate the weekly scheduled task from step 6 of `.agents/projects/setup.md`, since the old task still names the old path.
 
-In Cursor, `create-factory` is no longer in user-kit after the pull. A Cursor version of factory is planned (issue #44).
+In Cursor, `create-factory` is no longer in user-kit after the pull. A Cursor project's agents read it from a clone of this repository ([Set up a factory](#set-up-a-factory)); loading it as a Cursor plugin is planned (issue #44).
 
 ### Mods
 
@@ -234,9 +256,9 @@ Use this instead of the GitHub marketplace on the authoring machine, not alongsi
 
 ## Set up a factory
 
-A factory is a repository where agents in a Claude project take work from idea to merged pull request. The `create-factory` skill sets one up: the project process (`PROJECTS.md`, autoland, review passes) and, for an app, the app scaffold.
+A factory is a repository where agents in a project with a coordinator, in Claude or Cursor, take work from idea to merged pull request. The `create-factory` skill sets one up: the project process (`PROJECTS.md`, autoland, review passes) and, for an app, the app scaffold.
 
-With the [factory plugin installed](#factory), for each new project you:
+In Claude, with the [factory plugin installed](#factory), for each new project you:
 
 1. Create a project on claude.ai. Attach the repository if it exists, and the upstream repositories it builds on that you own, such as `reactive/silk` for an app.
 2. Send what to build in the project chat, such as `/factory:create-factory a new app for tracking stock trades`, and answer its questions (name, purpose, repository, visibility).
@@ -245,6 +267,16 @@ With the [factory plugin installed](#factory), for each new project you:
 Claude does the rest: the repository, its goals, scaffold and process files, the setup pull request, project memory and the weekly process update.
 
 To bring a factory up to the latest process later, send `/factory:create-factory update this repo's process to the latest` in its project chat.
+
+A Cursor project runs a factory from the same files. The plugin installs in Claude only, so a Cursor project's agents read `create-factory` and the review prompts from a clone of this repository, as the factory's `AGENTS.md` tells them. In Cursor, for each new project you:
+
+1. Settle the name first, then create the repository on GitHub with a first commit, since a Cursor agent can't create one. Open a Cursor project on it: Projects, then New Project, with the repository under Workspace.
+2. Send what to build in the project chat, such as `Read factory/skills/create-factory/SKILL.md in a fresh clone of ntucker/user-kit and follow it: a new app for tracking stock trades`, and answer its questions.
+3. Add the Staff reviewer and merge the setup pull request as in step 3 above, and follow the last steps the agent gives you, in the same project.
+
+To bring a factory up to the latest process later, send `Update this repo's process to the latest with skill create-factory` in its project chat.
+
+This was tried in a Cursor session with a local folder standing in for GitHub: setting up a library, the project setup that follows, and a process update. Not tried yet: a real repository and project with their checks and reviewers, the app and game scaffolds, and a scheduled task kept going past the week that a Cursor schedule lasts. Loading the plugin in Cursor and listing it in a Cursor marketplace are still to do (issue #44).
 
 ## Layout
 
@@ -265,7 +297,7 @@ To bring a factory up to the latest process later, send `/factory:create-factory
 - `evals/load-related-skills/` — measures whether Claude still needs the session-start line, and says when to remove it (`python3 evals/load-related-skills/run.py`)
 - `rules/` — always-applied Cursor rules
 - `workflows/<name>.js` — Claude Code Workflow scripts, run as `user-kit:<name>` (Cursor ignores them; none at the moment)
-- `factory/` — the `factory` plugin: `skills/create-factory/`, `workflows/post-push-review.js` and the work queue mod (`hooks/`, `types/`, `tests/`), loaded in place by Claude Code (`factory:<name>`). It has a Cursor manifest too, but the Cursor version of the process is a follow-up (see `GOALS.md` rule 12), so neither Cursor marketplace lists it yet.
+- `factory/` — the `factory` plugin: `skills/create-factory/`, `workflows/post-push-review.js` and the work queue mod (`hooks/`, `types/`, `tests/`), loaded in place by Claude Code (`factory:<name>`). It has a Cursor manifest too, but loading it as a Cursor plugin is a follow-up (see `GOALS.md` rule 12), so neither Cursor marketplace lists it yet.
 - `mods/<name>/` — Claude Code mods, each its own plugin in the Claude marketplace (install `<name>@user-kit`; Cursor ignores them)
   - Mods run only in Claude Code sessions: the terminal, the desktop app's Code tab, IDE extensions and Cowork. In a claude.ai project, threads load them once the plugin is enabled on the account, but the project chat (the coordinator) is not a Claude Code session and never loads them.
   - A cloud session reads mod options from `~/.claude/settings.json` (`pluginConfigs`), so set them in the environment's setup script.

@@ -36,8 +36,7 @@ with it. The next one starts when that thread says its gate passed.
 ## Working on one
 
 One session on the computer does the hands-on work: the item's thread, if it runs there, or else a
-session that the thread starts with `start_remote_control` in the folder `PROJECTS.md` gives. Calling
-it again sends that session its next instructions.
+session that the thread starts there, in the folder `PROJECTS.md` gives, and sends its next instructions.
 
 No PR events reach a thread on the computer. Once its PR is open it tells the coordinator, who has
 the PR watched from the cloud and passes on its reviews and checks.
@@ -62,7 +61,7 @@ the PR watched from the cloud and passes on its reviews and checks.
    3. Run `computer release <item>`, and only then remove the worktree, which a running or queued job
       still needs.
 
-   Then end the session with `stop_remote_control`. Later work on the item starts again at step 1, as
+   Then end the session. Later work on the item starts again at step 1, as
    does a session that was away: `computer gate` returns at once if the place is still its own.
 
 If the computer can't be reached, tell the person which one and keep the item waiting. Never move its
@@ -77,7 +76,7 @@ The coordinator asks that thread to go on. If it can't, a new thread takes the i
 because two sessions in one worktree overwrite each other:
 
 1. Set the item's thread to itself, which keeps the old one from starting again at step 1.
-2. Have the earlier session ended: by the earlier thread with `stop_remote_control`, or else by the
+2. Have the earlier session ended: by the earlier thread, or else by the
    person, in the app.
 3. Start at step 1 above, from the item's branch and PR. A place still held passes to the new session; for
    an item without a type it runs `computer gate <item> --needs computer`, so that what is open counts as its own.

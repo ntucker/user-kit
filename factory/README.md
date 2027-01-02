@@ -1,6 +1,6 @@
 # factory
 
-Turn a GitHub repository into a factory: a repository where agents in a claude.ai project take each task from idea to merged pull request. For example, you ask the project for a feature. A worker thread opens a pull request, runs review passes after every push, answers the reviewers, and merges the pull request once every required check and the sign-off review pass.
+Turn a GitHub repository into a factory: a repository where agents in a Claude or Cursor project take each task from idea to merged pull request. For example, you ask the project for a feature. A worker thread opens a pull request, runs review passes after every push, answers the reviewers, and merges the pull request once every required check and the sign-off review pass.
 
 Installing factory also installs the [user-kit](https://github.com/ntucker/user-kit) skills and subagents, which the process uses. Install user-kit's web pack too, `user-kit-web`, for its React and Reactive Data Client skills, which a factory app uses.
 
@@ -15,8 +15,8 @@ Installing factory also installs the [user-kit](https://github.com/ntucker/user-
 
 ## Requirements
 
-- A Claude project on claude.ai. The process uses the project's coordinator, threads, shared files, and scheduled tasks, so it does not run in a plain Claude Code session or in Cursor yet.
-- On the repository: Claude's GitHub App, squash merging, Cursor Bugbot, and a sign-off reviewer. The setup pull request names each step.
+- A project with a coordinator: a Claude project on claude.ai, or a Cursor project. The process uses the project's coordinator, threads, shared files, and scheduled tasks, so it does not run in a plain Claude Code or Cursor session. This plugin installs in Claude only: agents in a Cursor project read its skill and its review prompts from a clone of this repository, as the factory's `AGENTS.md` says.
+- On the repository: the GitHub App of Claude or Cursor, whichever runs the project, squash merging, Cursor Bugbot, and a sign-off reviewer. The setup pull request names each step.
 
 ## Install
 
