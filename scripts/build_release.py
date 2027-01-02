@@ -6,7 +6,7 @@ when a release is cut, and so that `main` keeps the shape GOALS.md requires. The
 holds user-kit (at the root for Cursor and Codex, in `claude/` for Claude Code), its packs
 (`packs/<pack>/`, Claude Code only), and the Claude plugins in LISTED with their dependencies, laid out as on `main`, minus what users do
 not need: the skills' eval fixtures, test folders, and maintainer notes. Only user-kit is
-listed for Cursor until the Cursor version of factory exists. `public/` supplies user-kit's
+listed for Cursor until factory loads as a Cursor plugin. `public/` supplies user-kit's
 README, its public manifest fields, and the icon (`public/icon.png`, a square PNG of 512 to
 2048 px, when there is one).
 

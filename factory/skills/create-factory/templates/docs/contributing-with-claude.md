@@ -54,8 +54,9 @@ You do this once per project.
 
 ## Use a Cursor project instead
 
-In Cursor, open Projects, then New Project, and choose this repository under Workspace. Then do step 4
-above, and answer the coordinator's questions. The rest of the setup is Claude's.
+In Cursor, open Projects, then New Project, and choose this repository under Workspace. Then send
+the "Set up this project" message from the steps above in the project chat, and answer the coordinator's
+questions. The rest of the setup is Claude's.
 
 ## Work in the project
 

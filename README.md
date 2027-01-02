@@ -182,7 +182,7 @@ In each cloud environment that runs a factory, add `work-queue@user-kit` beside 
 
 Then, in each factory's project chat, send `/factory:create-factory update this repo's process to the latest`. The update points `PROJECTS.md` at `factory:post-push-review` and the weekly check at the new templates path. Ask the coordinator to recreate the weekly scheduled task from step 6 of `.agents/projects/setup.md`, since the old task still names the old path.
 
-In Cursor, `create-factory` is no longer in user-kit after the pull. A Cursor version of factory is planned (issue #44).
+In Cursor, `create-factory` is no longer in user-kit after the pull. A Cursor project's agents read it from a clone of this repository ([Set up a factory](#set-up-a-factory)); loading it as a Cursor plugin is planned (issue #44).
 
 ### Mods
 
@@ -234,9 +234,9 @@ Use this instead of the GitHub marketplace on the authoring machine, not alongsi
 
 ## Set up a factory
 
-A factory is a repository where agents in a Claude project take work from idea to merged pull request. The `create-factory` skill sets one up: the project process (`PROJECTS.md`, autoland, review passes) and, for an app, the app scaffold.
+A factory is a repository where agents in a project with a coordinator, in Claude or Cursor, take work from idea to merged pull request. The `create-factory` skill sets one up: the project process (`PROJECTS.md`, autoland, review passes) and, for an app, the app scaffold.
 
-With the [factory plugin installed](#factory), for each new project you:
+In Claude, with the [factory plugin installed](#factory), for each new project you:
 
 1. Create a project on claude.ai. Attach the repository if it exists, and the upstream repositories it builds on that you own, such as `reactive/silk` for an app.
 2. Send what to build in the project chat, such as `/factory:create-factory a new app for tracking stock trades`, and answer its questions (name, purpose, repository, visibility).
@@ -245,6 +245,8 @@ With the [factory plugin installed](#factory), for each new project you:
 Claude does the rest: the repository, its goals, scaffold and process files, the setup pull request, project memory and the weekly process update.
 
 To bring a factory up to the latest process later, send `/factory:create-factory update this repo's process to the latest` in its project chat.
+
+A Cursor project runs a factory from the same files, which say what to do, not which tool does it. The factory's `docs/contributing-with-claude.md` says how to create that project. The plugin installs in Claude only, so a Cursor project's agents read `create-factory` and the review prompts from a clone of this repository, as the factory's `AGENTS.md` tells them. Setting a new factory up from a Cursor project is untested. Loading the plugin in Cursor and listing it in a Cursor marketplace are still to do (issue #44).
 
 ## Layout
 
@@ -265,7 +267,7 @@ To bring a factory up to the latest process later, send `/factory:create-factory
 - `evals/load-related-skills/` — measures whether Claude still needs the session-start line, and says when to remove it (`python3 evals/load-related-skills/run.py`)
 - `rules/` — always-applied Cursor rules
 - `workflows/<name>.js` — Claude Code Workflow scripts, run as `user-kit:<name>` (Cursor ignores them; none at the moment)
-- `factory/` — the `factory` plugin: `skills/create-factory/`, `workflows/post-push-review.js` and the work queue mod (`hooks/`, `types/`, `tests/`), loaded in place by Claude Code (`factory:<name>`). It has a Cursor manifest too, but the Cursor version of the process is a follow-up (see `GOALS.md` rule 12), so neither Cursor marketplace lists it yet.
+- `factory/` — the `factory` plugin: `skills/create-factory/`, `workflows/post-push-review.js` and the work queue mod (`hooks/`, `types/`, `tests/`), loaded in place by Claude Code (`factory:<name>`). It has a Cursor manifest too, but loading it as a Cursor plugin is a follow-up (see `GOALS.md` rule 12), so neither Cursor marketplace lists it yet.
 - `mods/<name>/` — Claude Code mods, each its own plugin in the Claude marketplace (install `<name>@user-kit`; Cursor ignores them)
   - Mods run only in Claude Code sessions: the terminal, the desktop app's Code tab, IDE extensions and Cowork. In a claude.ai project, threads load them once the plugin is enabled on the account, but the project chat (the coordinator) is not a Claude Code session and never loads them.
   - A cloud session reads mod options from `~/.claude/settings.json` (`pluginConfigs`), so set them in the environment's setup script.
