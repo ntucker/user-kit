@@ -268,7 +268,13 @@ Claude does the rest: the repository, its goals, scaffold and process files, the
 
 To bring a factory up to the latest process later, send `/factory:create-factory update this repo's process to the latest` in its project chat.
 
-A Cursor project runs a factory from the same files, which say what to do, not which tool does it. The factory's `docs/contributing-with-claude.md` says how to create that project. The plugin installs in Claude only, so a Cursor project's agents read `create-factory` and the review prompts from a clone of this repository, as the factory's `AGENTS.md` tells them. Setting a new factory up from a Cursor project is untested. Loading the plugin in Cursor and listing it in a Cursor marketplace are still to do (issue #44).
+A Cursor project runs a factory from the same files, which say what to do, not which tool does it. The plugin installs in Claude only, so a Cursor project's agents read `create-factory` and the review prompts from a clone of this repository, as the factory's `AGENTS.md` tells them. In Cursor, for each new project you:
+
+1. Create the repository on GitHub with a first commit, since a Cursor agent can't create one. Open a Cursor project on it: Projects, then New Project, with the repository under Workspace.
+2. Send what to build in the project chat, such as `Read factory/skills/create-factory/SKILL.md in a fresh clone of ntucker/user-kit and follow it: a new app for tracking stock trades`, and answer its questions.
+3. Do step 3 above.
+
+This was tried in a Cursor session with a local folder standing in for GitHub: setting up a library, the project setup that follows, and a process update. Not tried yet: a real repository and project with their checks and reviewers, the app and game scaffolds, and a coordinator keeping project memory and the weekly update. Loading the plugin in Cursor and listing it in a Cursor marketplace are still to do (issue #44).
 
 ## Layout
 
