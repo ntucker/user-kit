@@ -1,6 +1,6 @@
 ---
 name: clean-code
-description: Write, refactor, simplify, and review code so its next change is cheap and safe. Use when writing or modifying non-trivial code, refactoring, simplifying, cleaning up, deduplicating, or reviewing code for readability, maintainability, complexity, or code smells, even if the user never says "clean code". Not for formatter or linter configuration.
+description: Write, refactor, and review code so its next change is cheap and safe. Use when writing or modifying non-trivial code, refactoring, cleaning up or deduplicating existing code, or reviewing code for readability, maintainability, complexity, or code smells, even if the user never says "clean code". Not for formatter or linter configuration, and not for a pass that simplifies a finished change, a diff or a pull request (skill "simplify-changes").
 metadata:
   sources: Clean Code (Martin, 2008) incl. ch. 17 Smells and Heuristics; PEP 20 The Zen of Python; Beck's rules of simple design; A Philosophy of Software Design (Ousterhout); Metz, The Wrong Abstraction
 ---

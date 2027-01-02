@@ -10,6 +10,7 @@ Skills for Claude Code, Cursor, and Codex that help a coding agent design, revie
 | --- | --- |
 | `advisor-workflow` | Implement a risky or design-bearing change with advisor subagents |
 | `clean-code` | Write, refactor, and review code so its next change is cheap and safe |
+| `simplify-changes` | Simplify a finished change: parallel reviewers look for missed reuse, needless complexity, and wasted work |
 | `writer` (Claude Code only) | Write documentation, READMEs, PR descriptions, and other prose a person reads |
 | `agent-instructions` | Write and audit text an agent reads: prompts, subagents, `AGENTS.md`, `CLAUDE.md`, rules |
 | `skills-best-practices` | Write, audit, and evaluate Agent Skills |
