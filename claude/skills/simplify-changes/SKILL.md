@@ -11,7 +11,7 @@ A pass over a change that already works. Reviewers in fresh contexts find what c
 
 The change is the first of these that exists:
 
-1. What the request names: paths, a commit range, a pull request.
+1. What the request, or the process step that sent you here, names: paths, commits, a pull request.
 2. Uncommitted work: `git diff HEAD`, and each untracked file that `git status --short` lists, read whole.
 3. The branch's commits since it left its base (`git diff <base>...HEAD`).
 
@@ -34,4 +34,4 @@ Start three subagents at once, on your own machine so that they read your checko
 
 ## Fix
 
-A finding is a lead, because reviewers are often wrong: check each against the code before you act on it. Fix what holds, keeping the results, errors and side effects that callers get. Leave a finding whose fix would change those, or would restructure more than the change itself. Then run the checks that verified the change, and report what you fixed and what you left, with the reason.
+A finding is a lead, because reviewers are often wrong: check each against the code before you act on it. Fix what holds, keeping the results, errors and side effects that callers get. Leave a finding whose fix would change those, or would restructure more than the change itself. Then run the checks that verified the change, and report the scope you took, what you fixed, and what you left with the reason.
