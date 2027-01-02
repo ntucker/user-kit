@@ -12,7 +12,7 @@ A pass over a change that already works. Reviewers in fresh contexts find what c
 The change is the first of these that exists:
 
 1. What the request, or the process step that sent you here, names: paths, commits, a pull request.
-2. Uncommitted work: `git diff HEAD`, and each untracked file that `git status --short` lists, read whole.
+2. Uncommitted work: `git diff HEAD`, and each untracked file that `git status --short --untracked-files=all` lists, read whole.
 3. The branch's commits since it left its base (`git diff <base>...HEAD`).
 
 Edit only the change's own code, and code that a fix must touch to reuse it.
