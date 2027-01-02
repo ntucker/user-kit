@@ -27,7 +27,12 @@ Work inside an open editor costs seconds; a package for every look costs minutes
    - After `--`, flags the project needs.
 3. Work through `call` and `python` of the same script. `call` alone lists the toolsets, and with a toolset's name describes it. From `python`, only a last expression comes back; what the code prints goes to the editor's log.
 
-`call` returns text only. To see a capture, call the editor with the game pack's tool `unreal`, at the URL that `address` prints: it returns the picture as an image. The script can't see all the calls that another MCP client makes, so the editor then counts as in use for 60 minutes (`keep` extends that), and nothing saves before a game starts: save first. A session without that tool writes the capture to a file from `python`, as "Play at the player's size" says, and reads the file. `--help` lists the rest.
+`call` returns text only. To see a capture:
+
+- With the game pack's tool `unreal`, call the editor at the URL that `address` prints: it returns the picture as an image. The script can't see all the calls that another MCP client makes, so the editor then counts as in use for 60 minutes (`keep` extends that), and nothing saves before a game starts: save first.
+- Without that tool, capture from `python` and write the picture to a file, as "Play at the player's size" says, then read the file.
+
+`--help` lists the rest.
 
 Each checkout's editor has an address of its own; the default port, 8000, may be another project's. Never drive an editor someone else opened, and never run a normal build of a checkout while its own editor is open.
 

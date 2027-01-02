@@ -16,8 +16,6 @@ Ask the person for anything you cannot find in the project's settings:
 
 ## 2. Point every agent at `PROJECTS.md` (Claude project only)
 
-Cursor gives every agent `AGENTS.md`, which leads there.
-
 Give the person this text to paste in Project settings, General, "What do you want to work on?", with the repository
 `PROJECTS.md` names in place of `{owner}/{repo}` and their goal in place of `{goal}`:
 
@@ -31,7 +29,8 @@ Do not copy `PROJECTS.md` into instructions or memory: copies go stale.
 
 ## 3. Seed project memory
 
-One file per subject, only what `PROJECTS.md` and the repo don't say:
+"Roles and models" in `PROJECTS.md` says where project memory is in a Cursor project. One file per
+subject, only what `PROJECTS.md` and the repo don't say:
 
 - `project-scope`: the goal and what's in and out of scope.
 - Any worker cap or budget the person sets.
