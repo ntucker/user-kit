@@ -98,9 +98,9 @@ The queue is one list that the whole project shares:
 
 In either kind of project:
 
-- Add: a self-contained brief, its source (the review comment's URL, else the PR), waits (a PR to merge, an item to end, an event's date, a decision) and priority. Name each item (number and title) in your reply. Once a plan is approved, its author queues one item per unbuilt piece.
+- Add: a self-contained brief, its source (the review comment's URL, else the PR), waits (a PR to merge, an item to end, an event's date, a decision; removing an event or a decision clears its wait) and priority. Name each item (number and title) in your reply. Once a plan is approved, its author queues one item per unbuilt piece.
 <!-- for: coordinator -->
-- Take: the coordinator starts every ready item (`queued`, and each wait cleared; removing an event or a decision clears its wait), in the queue's `order` where it has one, then priority, then age, naming the item in the brief. With none ready, it starts one worker at a time on the repository's oldest open issue no item links; its brief says to queue it first.
+- Take: the coordinator starts every ready item (`queued`, and each wait cleared), in the queue's `order` where it has one, then priority, then age, naming the item in the brief. With none ready, it starts one worker at a time on the repository's oldest open issue no item links; its brief says to queue it first.
 <!-- /for -->
 - Work: read your item. If it is already `running` in another thread, stop and tell the coordinator; otherwise mark it `running` with your thread and check that its premise still holds.
 - End: mark it `done` with the PR once that merges, or `dropped` with a reason, closing a stale item's issue as not planned. The PR names the item and repeats its source, and says `Closes #N` only for a GitHub issue it ends; autoland checks both.

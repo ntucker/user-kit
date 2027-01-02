@@ -51,20 +51,22 @@ def main(args):
     path = args.pop(0) if args else "PROJECTS.md"
     if args:
         return "Not understood: %s" % " ".join(args)
-    shown = subprocess.run(["git", "show", "origin/main:" + path], stdout=subprocess.PIPE)
-    if shown.returncode:
-        return shown.returncode
-    text = shown.stdout.decode("utf-8", errors="replace")
+    found = subprocess.run(["git", "rev-parse", "--verify", "origin/main:" + path], stdout=subprocess.PIPE)
+    if found.returncode:
+        return found.returncode
+    version = found.stdout.decode().strip()  # read by it, so the version printed is the one of this text
+    text = subprocess.check_output(["git", "cat-file", "blob", version]).decode("utf-8", errors="replace")
     try:
         body, left = part(text, role, tool)
     except ValueError as error:
         body, left = text.strip(), []
         print("%s: %s, so this is the whole file. Tell the coordinator." % (path, error), file=sys.stderr)
+    body += "\n\n---\n%s, version %s." % (path, version)
     if left:
         named = "; ".join("%s (%s)" % each for each in left)
         body += (
-            "\n\n---\nThis is your part of %s. Left out, with who needs it: %s. If you do that work yourself, "
-            "print that role's part too. Before you edit the file, read all of it." % (path, named)
+            " This is your part of it. Left out, with who needs it: %s. If you do that work yourself, "
+            "print that role's part too. Before you edit the file, read all of it." % named
         )
     sys.stdout.buffer.write((body + "\n").encode("utf-8"))
     return 0

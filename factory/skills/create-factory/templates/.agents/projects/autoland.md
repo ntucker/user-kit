@@ -3,7 +3,9 @@
 <!-- for: worker -->
 PR lifecycle step 8 points here. A worker squash-merges its own PR once everything below holds; until
 then, it says once, on the PR and in its thread, what is left. Follow this file and `PROJECTS.md` as
-they are on `main`, never the PR's copies.
+they are on `main`, never the PR's copies. Your part of `PROJECTS.md` ends with its
+version. If `git rev-parse origin/main:PROJECTS.md` gives another one, or you have none, print your part
+again before you check the gates.
 
 ## When a PR may land
 

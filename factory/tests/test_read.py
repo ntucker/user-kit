@@ -62,7 +62,12 @@ class Command(unittest.TestCase):
 
     def test_reads_main_and_prints_any_character(self):
         done = self.run_it("caf\u00e9 \u2192\n", "worker", "cursor")
-        self.assertEqual(done.stdout.decode("utf-8"), "caf\u00e9 \u2192\n")
+        self.assertTrue(done.stdout.decode("utf-8").startswith("caf\u00e9 \u2192\n"))
+
+    def test_ends_with_the_version_it_printed(self):
+        text = b"a rule\n"
+        blob = subprocess.run(["git", "hash-object", "--stdin"], input=text, capture_output=True, check=True).stdout.strip()
+        self.assertIn(b"PROJECTS.md, version " + blob + b".", self.run_it(text, "worker", "cursor").stdout)
 
     def test_broken_marks_print_the_whole_file(self):
         done = self.run_it("a\n<!-- for: coordinator -->\nb\n", "worker", "cursor")
@@ -85,6 +90,15 @@ class Templates(unittest.TestCase):
             with self.subTest(path.relative_to(SKILL)):
                 seen = {line for role in read.ROLES for tool in read.TOOLS for line in read.part(text, role, tool)[0].splitlines()}
                 self.assertEqual([line for line in text.splitlines() if line.strip() and not read.MARK.fullmatch(line) and line not in seen], [])
+
+    def test_autoland_gives_the_brief_to_the_last_reviewer_and_the_rest_to_the_worker(self):
+        text = (SKILL / "templates/.agents/projects/autoland.md").read_text(encoding="utf-8")
+        reviewer, worker = (read.part(text, role, "cursor")[0].splitlines() for role in ("last-reviewer", "worker"))
+        self.assertEqual(reviewer[:3], ["# Autoland", "", "Brief:"])
+        self.assertNotIn("Brief:", worker)
+        for heading in ("## When a PR may land", "## Review", "## Land"):
+            self.assertIn(heading, worker)
+            self.assertNotIn(heading, reviewer)
 
 
 if __name__ == "__main__":

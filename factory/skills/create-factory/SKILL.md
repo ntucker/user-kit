@@ -23,7 +23,7 @@ Every factory has two files, which the process and every later task read. Add wh
 - `AGENTS.md`: a Cursor project's agents start from this file alone, so it opens with how an agent prints its part of the process:
 
   ````markdown
-  In a project with a coordinator, in Claude or Cursor, start with this command. Your role is `coordinator` (the project chat) or `worker` (a thread it started), and your tool is `claude` or `cursor`. An agent that a worker starts, such as a reviewer, skips this and follows its brief.
+  In a project with a coordinator, in Claude or Cursor, start with this command. Your role is `coordinator` (the project chat) or `worker` (a thread it started, or a session that a thread started on a computer), and your tool is `claude` or `cursor`. A subagent, such as a reviewer, skips this and follows its brief.
 
   ```sh
   git fetch -q origin +main:refs/remotes/origin/main && git show origin/main:.agents/projects/read.py | python3 - <role> <tool>
