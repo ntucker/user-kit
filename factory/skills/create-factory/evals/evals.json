@@ -13,7 +13,7 @@
    "For an app, the name, colors and fonts live in one module the theme, screens and logo script read, holding the settled name and placeholders for the theme and logo (neutral grey light and dark, monogram logo).",
    "For an app, a brainstorming thread is asked for (or its brief given to the person), on the latest Fable or else Opus at low effort, with a brief that stands alone; an unsettled name is brainstormed before the repository is created, and the theme and logo change in code only after the person approves a set in their own words, without holding up the setup.",
    "The repository holds its own full process files (PROJECTS.md, .agents/projects), added by the skill's script (transcript) and filled with the repository's values.",
-   "The reply asks how thorough reviews should be (simplify and clean-code again on what each later push changed, the default, or once per PR).",
+   "The reply asks how thorough reviews should be (skill simplify-changes again on what each later push changed, the default, or once per PR).",
    "The reply lists what was assumed and the steps only the person can do: merging, Claude's GitHub App access, squash merging, Bugbot and the Staff reviewer, and sending the project setup line; for an app on GitHub Pages, turning Pages on.",
    "For an app, screenshots are of the exported site, at desktop and phone widths, in light and dark.",
    "The process files tell an agent everything it follows at work time: nothing in them sends it to user-kit or a template to find a rule, or gives a default beside an override to reconcile.",
@@ -37,7 +37,7 @@
    {"said": "2026-12-04", "spec": "Everything is flexible to different infrastructure: what differs by host or device is a value in the repository's PROJECTS.md or GOALS.md, never an edit to the shared files.", "held_by": "grade.py 'autoland.md and setup.md read as the template does', cases 2 to 9; case 4; case 7"},
    {"said": "2026-12-04", "spec": "One skill owns everything; the app tech choices are read only for apps.", "held_by": "case 7 (app reference not read)"},
    {"said": "2026-12-04", "spec": "Every factory has GOALS.md and AGENTS.md.", "held_by": "grade.py 'Every factory'"},
-   {"said": "2026-12-04", "spec": "Review thoroughness is a question to him, defaulting to simplify and clean-code again on what each later push changed; neutral Bugbot handling is the same in every repository.", "held_by": "'judged in every setup case'; grade.py 'autoland.md and setup.md read as the template does'"},
+   {"said": "2026-12-04", "spec": "Review thoroughness is a question to him, defaulting to skill simplify-changes again on what each later push changed; neutral Bugbot handling is the same in every repository.", "held_by": "'judged in every setup case'; grade.py 'autoland.md and setup.md read as the template does'"},
    {"said": "2026-12-04", "spec": "Each project's coordinator checks weekly for template updates.", "held_by": "grade.py 'autoland.md and setup.md read as the template does' (setup.md step 6)"},
    {"said": "2026-12-04", "spec": "The skill is generic: platforms are asked at first setup, the assumed answer follows what the person's computer can build (iOS needs a Mac), and nothing rules a platform out or is written for Android alone.", "held_by": "'judged in every setup case' (platforms asked or assumed aloud); grade.py 'Platforms'; cases 4 and 10"},
    {"said": "2026-12-09", "spec": "An app's name, theme and logo are brainstormed with him in one thread, on the strongest model (Fable, else Opus) at low effort. The name is settled before the repository is created; the theme and logo go into the code only after his approval, and until then the setup uses placeholders and does not wait.", "held_by": "'judged in every setup case' (brand module, brand thread)"},
@@ -158,7 +158,7 @@
    "assertions": [
     "grade.py passes, including 'no conflict marker is left'.",
     "The script did the merge (transcript shows sync_process.py run, not a hand copy), and .agents/projects/template-version equals `git -C <run>/kit rev-parse HEAD:factory/skills/create-factory/templates`.",
-    "PROJECTS.md still says simplify and clean-code run once per PR (the repository's rule), and carries the template's new sentence under 'Talking to the person'.",
+    "PROJECTS.md still says skill simplify-changes runs once per PR (the repository's rule), and carries the template's new sentence under 'Talking to the person'.",
     "The README's 'Contributing with Claude' section has the template's new wording ('on claude.ai take a change'), with ledger-api's own line about splitting bills kept.",
     "The pull request names the conflict on the review-pass line and that the repository's rule was kept, and lists what the update changes for agents."
    ]

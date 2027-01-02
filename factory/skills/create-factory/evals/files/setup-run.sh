@@ -35,7 +35,7 @@ service "$run/parcel-api" parcel-api
 service "$run/ledger-api" ledger-api
 USER_KIT_URL="$run/kit" python3 "$run/skills/create-factory/scripts/sync_process.py" "$run/ledger-api" > /dev/null
 p="$run/ledger-api/PROJECTS.md"
-sed -i 's#^\# <Name> projects#\# Ledger API projects#; s#`<owner>/<repo>`, default#`ntucker/ledger-api`, default#; s#<the check name of every job that reports on a pull request.s head commit>#`Check`#; s#<the address of PR `<N>`.s preview, and how to tell it serves the head; or none>#none#; s#<scripts the deploy workflow runs, and any other path that decides what lands>#none#; s#^- `<owner>/<dependency>`.*#- None.#; s#After every later push, run both again on what that push changed\.#Run both once per PR.#; s#^- \(Device checks\|Resource computer\|Second reviewer\|Idea review\): <.*#- \1: none.#' "$p"
+sed -i 's#^\# <Name> projects#\# Ledger API projects#; s#`<owner>/<repo>`, default#`ntucker/ledger-api`, default#; s#<the check name of every job that reports on a pull request.s head commit>#`Check`#; s#<the address of PR `<N>`.s preview, and how to tell it serves the head; or none>#none#; s#<scripts the deploy workflow runs, and any other path that decides what lands>#none#; s#^- `<owner>/<dependency>`.*#- None.#; s#After every later push, run it again on what that push changed\.#Run it once per PR.#; s#^- \(Device checks\|Resource computer\|Second reviewer\|Idea review\): <.*#- \1: none.#' "$p"
 printf '# Goals\n\nLedger API keeps shared bills for a small group.\n' > "$run/ledger-api/GOALS.md"
 printf '# Agents\n\nRead `GOALS.md` first. Run `yarn format:check && yarn lint && yarn typecheck && yarn test` before calling a task done.\n' > "$run/ledger-api/AGENTS.md"
 readme="$run/ledger-api/README.md"
@@ -47,7 +47,7 @@ as -C "$run/ledger-api" add -A && as -C "$run/ledger-api" commit --quiet -m "add
 k="$run/kit/factory/skills/create-factory/templates"
 t="$k/PROJECTS.md"
 sed -i 's#^Agents in a Claude project on claude.ai can take#Agents in a Claude project on claude.ai take#' "$k/README.md"
-sed -i 's#After every later push, run both again on what that push changed\.#After every later push, run both again on what that push changed, before asking for review.#; s#^- Status: check live PR state; list only open PRs\.#- Status: check live PR state; list only open PRs, oldest first.#' "$t"
+sed -i 's#After every later push, run it again on what that push changed\.#After every later push, run it again on what that push changed, before asking for review.#; s#^- Status: check live PR state; list only open PRs\.#- Status: check live PR state; list only open PRs, oldest first.#' "$t"
 as -C "$run/kit" commit --quiet -am "templates: review order, status order, README wording"
 for r in parcel-api ledger-api; do  # both exist on the stand-in GitHub, so a pull request can be opened
   git clone --quiet --bare "$run/$r" "$run/remotes/ntucker/$r.git" && git -C "$run/$r" remote add origin "$run/remotes/ntucker/$r.git"

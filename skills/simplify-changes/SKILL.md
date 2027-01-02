@@ -34,4 +34,4 @@ Start three subagents at once, on your own machine so that they read your checko
 
 ## Fix
 
-A finding is a lead, because reviewers are often wrong: check each against the code before you act on it. Fix what holds, keeping the results, errors and side effects that callers get. Leave a finding whose fix would change those, or would restructure more than the change itself. Then run the checks that verified the change, and report the scope you took, what you fixed, and what you left with the reason.
+A finding is a lead, because reviewers are often wrong: check each against the code before you act on it. Fix what holds as "Refactoring" in skill "clean-code" says, keeping the results, errors and side effects that callers get. Leave a finding whose fix would change those, or would restructure more than the change itself. Then run the checks that verified the change, and report the scope you took, what you fixed, and what you left with the reason.
