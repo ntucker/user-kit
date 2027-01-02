@@ -12,6 +12,7 @@ The sync engine's hooks and `/cut-cloud` stay in the separate `cursor-skills-syn
 | --- | --- |
 | Cursor desktop | [Clone into Cursor's local plugin folder](#cursor-desktop) |
 | Cursor cloud (Cloud Agents, Projects, Grok Bot) | [Import the newest dated snapshot](#cursor-cloud) |
+| Your own computer, for a Cursor project's agents | [Start a worker on it](#connect-a-computer) |
 | Claude Code (terminal, desktop app, or the extension in Cursor or VS Code) | [Add the marketplace and install the plugin](#install-in-claude-code) |
 | Claude Code cloud sessions | [Run the same commands in the environment setup script](#claude-code-cloud-sessions) |
 | Codex CLI or desktop | [Add the Codex marketplace and install the skills](#install-in-codex) |
@@ -59,6 +60,27 @@ Cursor reads the plugin from `.cursor-plugin/plugin.json` and loads skills from 
 ### Cursor cloud
 
 Cloud Agents, Projects, and Grok Bot cannot see `~/.cursor/plugins/local`. Install the newest dated snapshot repo instead, named `user-kit-YYYY-MM-DD` (or `user-kit-YYYY-MM-DD-HHMM`). `/cut-cloud` in `cursor-skills-sync` publishes a new snapshot. To pick up new commits, install the newer snapshot. Reinstalling an older one does not update it.
+
+### Connect a computer
+
+A Cursor project's agents run in the cloud. They can work on a computer of yours, such as one with a GPU or a game engine, while a worker runs on it ([Cursor's guide](https://docs.grok.com/build/agents-window/cloud-agent/self-hosted/my-machines)):
+
+1. Install the CLI. On Windows it also needs [Git for Windows](https://git-scm.com/download/win).
+
+   ```sh
+   curl https://cursor.com/install -fsS | bash         # macOS, Linux and WSL
+   irm 'https://cursor.com/install?win32=true' | iex   # Windows PowerShell
+   ```
+
+2. Sign in to the account that owns the project: `cursor-agent login`.
+3. Put user-kit in that computer's local plugin folder, as in step 1 of [Cursor desktop](#cursor-desktop). The worker loads its skills, subagents and rules from there when an agent starts, so `git pull` there is the update step.
+4. Start the worker in the checkout of the project's repository, and leave it running:
+
+   ```sh
+   cursor-agent worker start --name "<a name for this computer>"
+   ```
+
+   From another folder, add `--worker-dir <checkout>`.
 
 ## Install in Claude Code
 
