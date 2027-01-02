@@ -22,7 +22,7 @@ Edit only the change's own code, and code that a fix must touch to reuse it.
 Start three subagents at once, on your own machine so that they read your checkout. Give each the commands and paths that show the scope, its lens below, and any concern the request named. Tell each to change nothing and to report, for every finding, the file and line, the problem and the fix. A session that can't start subagents takes the lenses itself, one at a time.
 
 - **Reuse.** Search the whole repository, the standard library and the installed dependencies for what already does something the change wrote anew, and name it with its path. Report knowledge that the change states twice.
-- **Quality.** Look for what "Reviewing" in skill "clean-code" lists. Give the reviewer that file's path.
+- **Quality.** Review as "Reviewing" in skill "clean-code" says. Give the reviewer that skill's path.
 - **Efficiency.** Report work the change does more often or earlier than it needs to:
   - a value computed, parsed or fetched again when it could be kept
   - one call per item where one call takes them all
