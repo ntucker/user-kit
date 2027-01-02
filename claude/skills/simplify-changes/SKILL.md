@@ -12,17 +12,17 @@ A pass over a change that already works. Reviewers in fresh contexts find what c
 The change is the first of these that exists:
 
 1. What the request names: paths, a commit range, a pull request.
-2. Uncommitted work: staged, unstaged and untracked (`git status --short`, `git diff HEAD`).
+2. Uncommitted work: `git diff HEAD`, and each untracked file that `git status --short` lists, read whole.
 3. The branch's commits since it left its base (`git diff <base>...HEAD`).
 
 Edit only the change's own code, and code that a fix must touch to reuse it.
 
 ## Review
 
-Start three subagents at once, on your own machine so that they read your checkout. Give each the scope as a command it can run, its lens below, and any concern the request named. Each only reports, with the file and line, the problem and the fix in a sentence for every finding; none edits, formats or commits. A session that can't start subagents takes the lenses itself, one at a time.
+Start three subagents at once, on your own machine so that they read your checkout. Give each the commands and paths that show the scope, its lens below, and any concern the request named. Tell each to change nothing and to report, for every finding, the file and line, the problem and the fix. A session that can't start subagents takes the lenses itself, one at a time.
 
 - **Reuse.** Search the whole repository, the standard library and the installed dependencies for what already does something the change wrote anew, and name it with its path. Report knowledge that the change states twice.
-- **Quality.** Follow "Reviewing" in skill "clean-code".
+- **Quality.** Look for what "Reviewing" in skill "clean-code" lists. Give the reviewer that file's path.
 - **Efficiency.** Report work the change does more often or earlier than it needs to:
   - a value computed, parsed or fetched again when it could be kept
   - one call per item where one call takes them all
@@ -34,4 +34,4 @@ Start three subagents at once, on your own machine so that they read your checko
 
 ## Fix
 
-A finding is a lead, because reviewers are often wrong: check each against the code before you act on it. Fix what holds, in small steps that keep behavior. Leave a finding that needs the person's decision, or a restructuring larger than the change itself. Then run the checks that verified the change, and report what you fixed and what you left, with the reason.
+A finding is a lead, because reviewers are often wrong: check each against the code before you act on it. Fix what holds, keeping the results, errors and side effects that callers get. Leave a finding whose fix would change those, or would restructure more than the change itself. Then run the checks that verified the change, and report what you fixed and what you left, with the reason.
