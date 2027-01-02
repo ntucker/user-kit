@@ -207,7 +207,7 @@ def unresolved(repo: Path, names: Iterable[str]) -> list[str]:
 
 def merge_all(repo: Path, base: dict[str, str], new: dict[str, str], tmp: Path) -> bool:
     """Merge what changed between two versions of the templates into the repository's files. The first copy has no
-    base. False when a new template met a file of the repository's own."""
+    base. False when a new template met a file of the repository's own that reads otherwise."""
     kept = False
     for name, text in new.items():
         now = bounds_of(name, text)
@@ -218,7 +218,7 @@ def merge_all(repo: Path, base: dict[str, str], new: dict[str, str], tmp: Path) 
                 unmarked = f" {UNMARKED}" if target.appended else ""
                 target.add(text)
                 print(f"added     {target.label} (fill in this repository's values.{unmarked})")
-            else:
+            elif target.parts[1] != text:
                 kept = True
                 print(f"kept      {target.label} (the template has it too, and this one is not from it: rewrite it as the template with this repository's values, rules and added lines)")
         elif not target.exists:

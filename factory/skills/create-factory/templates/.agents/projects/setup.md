@@ -10,7 +10,7 @@ Ask the person for anything you cannot find in the project's settings:
 - Goal, in one line (it becomes the post-push review `goals`).
 - Scope: what is in the goal. Other work on the repository becomes a GitHub issue ("Follow-ups").
   Fixes in the upstream repositories `PROJECTS.md` lists are in scope when the repository needs
-  them ("Upstream fixes"). Ask the person to attach any of them the project lacks.
+  them ("Upstream fixes", in the worker's part). Ask the person to attach any of them the project lacks.
 - If `PROJECTS.md` gives a PR preview: whether the cloud environment's network reaches that site, which
   the autoland review opens. If not, ask them to allow it.
 
@@ -19,9 +19,12 @@ Ask the person for anything you cannot find in the project's settings:
 Give the person this text to paste in Project settings, General, "What do you want to work on?", with the repository
 `PROJECTS.md` names in place of `{owner}/{repo}` and their goal in place of `{goal}`:
 
-> Every agent working on {owner}/{repo}, at the start of its task: read `PROJECTS.md` from `main`
-> (`curl -fsSL https://raw.githubusercontent.com/{owner}/{repo}/main/PROJECTS.md`, or in a checkout
-> `git fetch origin main && git show FETCH_HEAD:PROJECTS.md`) and follow it. Agents editing an
+> The project chat and each thread it starts, before working on {owner}/{repo}: print your part of its
+> process and follow it. Your role is `coordinator` (the project chat) or `worker` (a thread). In a checkout, run
+> `git fetch -q origin +main:refs/remotes/origin/main && git show origin/main:.agents/projects/read.py | python3 - <role> claude`
+> (`python` on Windows). If the fetch fails, retry, or stop and report it. If it works but you get an error or no
+> output, read all of `git show origin/main:PROJECTS.md`. Without a checkout, read the whole process:
+> `curl -fsSL https://raw.githubusercontent.com/{owner}/{repo}/main/PROJECTS.md`. Agents editing an
 > upstream repository also read its `PROJECTS.md`, if it has one, and follow it for that work
 > only. This project's instructions win where they differ. Project goal: {goal}.
 

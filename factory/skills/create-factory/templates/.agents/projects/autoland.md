@@ -1,9 +1,9 @@
 # Autoland
 
+<!-- for: worker -->
 PR lifecycle step 8 points here. A worker squash-merges its own PR once everything below holds; until
 then, it says once, on the PR and in its thread, what is left. Follow this file and `PROJECTS.md` as
-they are on `main` (`git fetch origin main && git show origin/main:PROJECTS.md`), never the PR's
-copies.
+they are on `main`, never the PR's copies.
 
 ## When a PR may land
 
@@ -46,7 +46,10 @@ person all post from one account, a comment proves nothing about who wrote it.
 ## Review
 
 Run it once every other gate passes, since a push restarts everything. Note the head SHA, then run a
-Sonnet subagent at high effort that has not seen the work. Give it the brief below, the PR number,
+Sonnet subagent at high effort that has not seen the work. Its brief is in this file, for it to print
+itself from your checkout: `git fetch -q origin +main:refs/remotes/origin/main && git show origin/main:.agents/projects/read.py | python3 - last-reviewer .agents/projects/autoland.md`
+(`python` on Windows). If it couldn't print the brief, it hasn't reviewed. Give it that command to run first, with the order to
+reply only that it failed if it prints no brief, the PR number,
 that SHA, the project's name (the title of `PROJECTS.md`), how `PROJECTS.md` says to recognize the
 comments of the sign-off reviewer and of a second reviewer it names, the contract (the plan piece's section; the person's ask as they wrote it; or for a
 follow-up, the comment or report that names it and the approved work's contract; each with its link) and the PR's
@@ -57,7 +60,9 @@ the preview still serves the previous commit.
 
 One review per head: a `REJECT` stands until a push or the person. Fix what it blocks on. If it is
 wrong, say why on the PR and tell the person, who merges by hand.
+<!-- /for -->
 
+<!-- for: last-reviewer -->
 Brief:
 
 > You are the last reviewer of a pull request on the project named below. Read `GOALS.md` and
@@ -101,10 +106,13 @@ Brief:
 > since you have none: when `PROJECTS.md` on `main` asks for one, block if the PR doesn't report
 > it passing; otherwise read the code only that device runs (touch handling, its own branches,
 > native layout) for mistakes instead of running it. End with `APPROVE` or `REJECT`.
+<!-- /for -->
 
+<!-- for: worker -->
 ## Land
 
 After `APPROVE`, check every gate again on the reviewed SHA, then squash-merge with it as the
 expected head; if the merge can't take an expected head, don't merge. Keep GitHub's default title,
 which ends in `(#N)`. Watch the runs the push to `main` starts, and if one fails, open
 a revert PR for the person to merge and tell them.
+<!-- /for -->

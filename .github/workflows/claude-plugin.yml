@@ -43,6 +43,9 @@ jobs:
         name: Test updating a repository from the create-factory templates
         run: python3 factory/tests/test_sync_process.py
       - if: github.event_name == 'pull_request'
+        name: Test the process filter, and the marks in the templates it reads
+        run: python3 factory/tests/test_read.py
+      - if: github.event_name == 'pull_request'
         name: Test the game kind's checks, and that PowerShell can read its scripts
         run: |
           python3 factory/tests/test_game_checks.py
