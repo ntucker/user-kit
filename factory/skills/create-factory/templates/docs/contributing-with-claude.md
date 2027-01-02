@@ -8,6 +8,8 @@ it once the required checks and the sign-off review pass. The agents follow
 
 ## Before you start
 
+For a Cursor project, go to [Use a Cursor project instead](#use-a-cursor-project-instead).
+
 - Connect your GitHub account to Claude: [Connect GitHub](https://claude.ai/connect-github).
 - Install the [Claude GitHub App](https://github.com/apps/claude/installations/select_target) on
   the repository you will push to. If you contribute through a fork, install it on your fork.
@@ -56,7 +58,7 @@ You do this once per project.
 
 In Cursor, open Projects, then New Project, and choose this repository under Workspace. Then send
 the "Set up this project" message from the steps above in the project chat, and answer the coordinator's
-questions. The rest of the setup is Claude's.
+questions. Nothing else above applies to a Cursor project.
 
 ## Work in the project
 

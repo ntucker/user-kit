@@ -94,12 +94,17 @@ this prompt:
 > equal, or an open PR or queue item already carries the update, end with no message. Otherwise
 > start a worker to update the process with skill "create-factory".
 
+In a Cursor project, a schedule ends a week after it is made, even if it ran. So there, run this task
+twice a week, and end the prompt of every scheduled task with "Then remove this schedule and make it
+again."
+
 ## 7. Limited resources
 
 Skip this until `PROJECTS.md` names a resource computer; when it later names one, do it then. Read
 [Limited resources](limited-resources.md), check in a session on that computer that `computer status`
 answers there (if not, the README of `factory` in `ntucker/user-kit` says how to set it up, and the person
-approves the numbers), and create an hourly scheduled task with this prompt:
+approves the numbers), and create an hourly scheduled task with this prompt, which in a Cursor project
+ends as "Template updates" says:
 
 > Do "When one stalls" in `.agents/projects/limited-resources.md` on `main` of this project's
 > repository. If there was nothing to do, end with no message.

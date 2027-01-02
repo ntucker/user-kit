@@ -15,7 +15,7 @@ A factory is a repository where agents in a project with a coordinator, in Claud
 
 ## Before starting
 
-If the request is for an app, read [App scaffold](references/app.md) first, and for a game [Game scaffold](references/game.md): each adds questions. Ask once, with the answer you would assume for each: the name and one-line purpose, the repository (named for the settled name) and its visibility, and the kind of project. For an app or game whose name they have not settled, start "The brand" now. Create the repository only once the name and its visibility are settled, with an empty first commit on `main` so the setup can be a pull request. If your session can't create one, ask the person to create it with a first commit on `main` and to give your session access to it.
+If the request is for an app, read [App scaffold](references/app.md) first, and for a game [Game scaffold](references/game.md): each adds questions. Ask once, with the answer you would assume for each: the name and one-line purpose, the repository (named for the settled name) and its visibility, and the kind of project. For an app or game whose name they have not settled, start "The brand" now. Create the repository only once the name and its visibility are settled, with an empty first commit on `main` so the setup can be a pull request. If it doesn't exist and your session can't create it, ask the person to create it with a first commit on `main` and to give your session access to it.
 
 Every factory has two files, which the process and every later task read. Add whichever is missing:
 
@@ -25,7 +25,7 @@ Every factory has two files, which the process and every later task read. Add wh
   ```text
   Work reaches `main` only as a pull request. In a project with a coordinator, in Claude or Cursor, [PROJECTS.md](PROJECTS.md) says how. Otherwise branch from a freshly fetched `origin/main`, open the pull request and leave the merge to the owner.
 
-  A skill or subagent named here that your session doesn't list is in the public repository `ntucker/user-kit`. Clone its `main` afresh into a scratch folder (`git clone -q --depth 1 https://github.com/ntucker/user-kit`) and read `skills/<name>/SKILL.md` or `agents/<name>.md` there.
+  A skill or subagent named here that your session doesn't list is in the public repository `ntucker/user-kit`. Clone its `main` afresh into a scratch folder (`git clone -q --depth 1 https://github.com/ntucker/user-kit`) and read `skills/<name>/SKILL.md`, `factory/skills/<name>/SKILL.md` or `agents/<name>.md` there.
   ```
 
 ## The kind of project
@@ -67,7 +67,7 @@ The setup is one pull request, the repository's first when it is new, for the pe
 
 - Say the sign-off defaults to their Staff reviewer and ask whether they want a different one. For a different one, rewrite the "Sign-off review" value: who posts it and what its approval of a head commit looks like.
 - Ask how thorough reviews should be: simplify and clean-code again on what each later push changed (the default), or once per PR to spend fewer tokens. For once per PR, edit that step in `PROJECTS.md`.
-- List the steps only they can do. On the repository: give access to the GitHub App of the tool their project runs in (Claude's or Cursor's), allow squash merging, and add Cursor Bugbot and a Staff reviewer for it, from the bot template whose link you give them (https://x.ai/bot/qxiHkZRVsbD_Xo7-Faxxi); without these every PR waits for their merge. Then, once the pull request is merged, set up a project on the repository as its `docs/contributing-with-claude.md` says.
+- List the steps only they can do. On the repository: give access to the GitHub App of the tool their project runs in (Claude's or Cursor's), allow squash merging, and add Cursor Bugbot and a Staff reviewer for it, from the bot template whose link you give them (https://x.ai/bot/qxiHkZRVsbD_Xo7-Faxxi); without these every PR waits for their merge. Then, once the pull request is merged, send the "Set up this project" message from the repository's `docs/contributing-with-claude.md` in the chat of a project that has the repository: theirs if it does, else a new one made as that file says.
 
 The setup's pull request is all this skill delivers, plus, for a brand, its thread: link it, and say the theme and logo are placeholders until they approve a set there. Nothing of the product is started before it merges and the project is set up, because only then are the process and its skills in place. For a new repository, end the reply with:
 
